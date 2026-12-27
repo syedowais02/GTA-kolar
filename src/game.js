@@ -1,5 +1,5 @@
 import {prayerLane} from './passage.js'
-import {rise} from './bridge.js'
+import {rise,elevation} from './bridge.js'
 import {crossing,destination} from './bridge.js'
 import {Driver,home,station} from './drive.js'
 import {setupMap} from './map.js'
@@ -7,14 +7,14 @@ import {init,nearby,gap} from './roads.js'
 import {world} from './world.js'
 const el=id=>document.getElementById(id)
 async function start(){
- const [[roads,places,features,buildings],buffer,data,pilotBuildings,pins,samples,hidden,city]=await Promise.all([
+ const [[roads,places,features,buildings],buffer,data,pilotBuildings,pins,samples,hidden,city,eidgahCanopy,stadiumCanopy,stadiumLayout,busLayout,mountainData]=await Promise.all([
  fetch('./kolar.json').then(r=>r.json()), fetch('./lots.bin').then(r=>r.arrayBuffer()),fetch("./places.json").then(r=>r.json()),
  fetch('./pilot/buildings.json').then(r=>r.json()),fetch('./pilot/pins.json').then(r=>r.json()),
- fetch('./pilot/canopy.json').then(r=>r.json()),fetch('./pilot/conflicts.json').then(r=>r.json()),fetch('./city.json').then(r=>r.json())
+ fetch('./pilot/canopy.json').then(r=>r.json()),fetch('./pilot/conflicts.json').then(r=>r.json()),fetch('./city.json').then(r=>r.json()),fetch('./landmarks/eidgah-canopy.json').then(r=>r.json()),fetch('./landmarks/stadium-canopy.json').then(r=>r.json()),fetch('./landmarks/stadium-layout.json').then(r=>r.json()),fetch('./landmarks/ksrtc-layout.json').then(r=>r.json()),fetch('./mountains.json').then(r=>r.ok?r.json():null).catch(()=>null)
  ])
  init(roads)
- const conflicts=new Set(hidden),canopy=samples.filter((_,i)=>!conflicts.has(i))
- const draw=world(places,features,buildings,new Int16Array(buffer),data,pilotBuildings,canopy,city),ctx=el('map').getContext('2d')
+ const conflicts=new Set(hidden),canopy=samples.filter((_,i)=>!conflicts.has(i)).concat(eidgahCanopy,stadiumCanopy)
+ const draw=world(places,features,buildings,new Int16Array(buffer),data,pilotBuildings,canopy,city,stadiumLayout,busLayout,mountainData),ctx=el('map').getContext('2d')
  const keys={}
  let d,outbound,waiting,money=0
  try{money=Number(localStorage.chacha)||0}catch{}
@@ -51,7 +51,7 @@ async function start(){
   }
   const road=d.roads().sort((a,b)=>gap(p,a)-gap(p,b))[0]
   const forward=road.angle+Math.PI
-  d.height=crossing.has(road.id)?rise(p):0
+  d.height=crossing.has(road.id)?rise(p):elevation(p,0)
   d.site={name,p,heading:forward+(Math.cos(forward-d.r)<0&&!road.oneway?Math.PI:0)}
   el('roam').click()
  })

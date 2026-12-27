@@ -1,3 +1,6 @@
+import {tunnelCenter} from './underpass.js'
+import {stadiumCenter,trackRing} from './stadium.js'
+import {eidgahOutline,eidgahPoint} from './eidgah.js'
 import {median} from './median.js'
 import {sites} from './places.js'
 import {project,landColor} from './city.js'
@@ -45,7 +48,9 @@ export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,path
    }
    ctx.fillStyle=landColor(kind);ctx.fill('evenodd')
   }
+  trace(eidgahOutline);ctx.closePath();ctx.fillStyle='#777550';ctx.fill();ctx.setLineDash([3/scale,2/scale]);ctx.lineWidth=1/scale;ctx.strokeStyle='#e4d4a9';ctx.stroke();ctx.setLineDash([])
   if(detail){
+   trace(trackRing(49.61));ctx.closePath();ctx.fillStyle='#c35a42';ctx.fill();trace(trackRing(36.5));ctx.closePath();ctx.fillStyle='#769f50';ctx.fill()
    ctx.fillStyle='#548a50'
    ctx.beginPath()
    for(const [x,z,,r] of canopy){
@@ -74,7 +79,7 @@ export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,path
   ctx.lineWidth=1.4/scale;ctx.strokeStyle='#af9890'
   for(const [,pts] of tracks){trace(pts);ctx.stroke()}
   for(const [,pts,width,source,id] of roads){
-   trace(pts);ctx.strokeStyle=crossing.has(id)?'#f0aa47':source==='estimate'?'#678083':source==='lanes'?'#edb270':'#abefb0'
+   trace(pts);ctx.strokeStyle=id==='792828021'?'#b99be4':crossing.has(id)?'#f0aa47':source==='estimate'?'#678083':source==='lanes'?'#edb270':'#abefb0'
    ctx.lineWidth=Math.max(.7/scale,width);ctx.stroke()
   }
   if(detail){trace(median);ctx.strokeStyle="#e2b15e";ctx.lineWidth=Math.max(1,1/scale);ctx.stroke()}
@@ -95,6 +100,9 @@ export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,path
   }
   label('Clock Tower',[6/scale,0],'#ffdc78')
   if(!city)label('SH99 bridge',[-265,96])
+  label('Shahi Eidgah · approx.',eidgahPoint,'#ffe1a0')
+  label('Visvesvaraya Stadium',stadiumCenter,'#ffe1a0')
+  label('Antaragange underpass',tunnelCenter,'#ffe1a0')
   if(city)for(const [name,pt,kind] of labels)if(kind==='suburb'||name==='Tamaka')label(name,pt)
   for(const [k,pts,name] of features)if(k==='water'&&name)label(name,pts[0],'#83ebff')
   for(const [name,pt] of names)label(name,pt,'#ffe1a0')

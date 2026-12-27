@@ -148,3 +148,95 @@ for(const road of nearby([38,-20],3)){
 }
 assert.ok(blocked([51,-32.25],0,false))
 scenery.clear()
+
+import {eidgahLandmark,eidgahWalls,eidgahPoint,eidgahRoad,eidgahReserved} from '../src/eidgah.js'
+const eidgahScene=new T.Scene(),eidgah=eidgahLandmark(eidgahScene)
+assert.ok(eidgah.children.length>=5)
+for(const mesh of eidgah.children)assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite))
+assert.ok(eidgahReserved(...eidgahPoint))
+assert.ok(!eidgahReserved(-155,1),'old misplaced field removed')
+assert.ok(Math.hypot(...eidgahPoint)>500)
+assert.ok(nearby(eidgahRoad).some(s=>gap(eidgahRoad,s)<s.w/2))
+obstacles();scenery.clear()
+eidgahWalls(eidgahPoint,(x,y,z,w,h,l,c,r)=>scenery.box(x,y,z,w,h,l,r),scenery.box)
+assert.ok(blocked([-478,297],0,false),'prayer wall has collision')
+for(const road of nearby(eidgahPoint,3))for(let t=0;t<=road.length;t+=1){
+ const p=road.a.map((v,j)=>v+(road.b[j]-v)*t/road.length)
+ assert.ok(!blocked(p,0,true),'Eidgah wall blocks road '+road.id)
+}
+scenery.clear()
+const eidCanopy=JSON.parse(fs.readFileSync('public/landmarks/eidgah-canopy.json'))
+assert.ok(eidCanopy.length>0&&eidCanopy.every(([x,z,h,r])=>Math.hypot(x,z)>506&&h>=3&&h<255&&r>0&&r<=3.4))
+
+import {stadiumLandmark,stadiumCenter,stadiumRoad,stadiumCollisions,trackRing} from '../src/stadium.js'
+import {inside} from '../src/places.js'
+const stadiumLayout=JSON.parse(fs.readFileSync('public/landmarks/stadium-layout.json'))
+const stadium=stadiumLandmark(new T.Scene(),stadiumLayout)
+assert.ok(stadium.children.length>10)
+for(const mesh of stadium.children)assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite))
+assert.ok(trackRing(49.61).every(([x,z])=>inside(x,z,stadiumLayout.boundary)),'track inside mapped stadium')
+assert.ok(nearby(stadiumRoad).some(s=>gap(stadiumRoad,s)<s.w/2))
+const stadiumCanopy=JSON.parse(fs.readFileSync('public/landmarks/stadium-canopy.json'))
+assert.ok(stadiumCanopy.length>100&&stadiumCanopy.every(([x,z,h,r])=>Math.hypot(x,z)>506&&h>=3&&h<255&&r>0&&r<=3.4))
+scenery.clear();stadiumCollisions(stadiumCenter,stadiumLayout,scenery)
+for(const road of nearby(stadiumCenter,3))for(let t=0;t<=road.length;t+=1){
+ const p=road.a.map((v,j)=>v+(road.b[j]-v)*t/road.length)
+ assert.ok(!blocked(p,0,true),'Stadium gallery blocks road '+road.id)
+}
+assert.ok(stadiumLayout.buildings.filter(b=>b.height.height_m==null).length===2)
+assert.ok(blocked(stadiumLayout.buildings[0].ring[0],0,false),'gallery footprint is solid')
+scenery.clear()
+
+import {buildUnderpass,underpassDepth,tunnelCenter,tunnelStart,tunnelEnd,buildGround,tunnelGround,isUnderpassSegment} from '../src/underpass.js'
+import {stadiumBoundarySegments,stadiumGate} from '../src/stadium.js'
+assert.equal(underpassDepth(tunnelCenter),-3.25)
+assert.equal(underpassDepth(tunnelStart),0)
+assert.equal(underpassDepth(tunnelEnd),0)
+assert.equal(underpassDepth([0,0]),null)
+const cutPatch=tunnelGround(new T.Scene())
+assert.ok(cutPatch.geometry.attributes.position.array.every(Number.isFinite))
+const slabs=[]
+buildGround(tunnelCenter,(...args)=>slabs.push(args),cutPatch)
+assert.equal(cutPatch.visible,true)
+assert.equal(slabs.length,4)
+obstacles();scenery.clear()
+buildUnderpass(tunnelCenter,(x,y,z,w,h,l,c,r,pitch,solid)=>{if(solid!==false)scenery.box(x,y,z,w,h,l,r)})
+for(const [start,end] of [[tunnelStart,tunnelEnd],[tunnelEnd,tunnelStart]]){
+ const car=new Driver();car.p=start;car.height=0
+ car.r=Math.atan2(start[0]-end[0],start[1]-end[1]);car.plan(end)
+ let min=0,done=false
+ for(let i=0;i<3600&&!done;i++){const y=car.height;done=car.step(1/60,{go:true});min=Math.min(min,car.height);assert.ok(Math.abs(y-car.height)<.6)}
+ assert.ok(done&&min<-3.2,'underpass drive failed')
+}
+assert.ok(nearby(tunnelCenter).some(isUnderpassSegment))
+scenery.clear()
+stadiumCollisions(stadiumCenter,stadiumLayout,scenery)
+assert.ok(stadiumBoundarySegments(stadiumLayout).length===6)
+assert.ok(!blocked(stadiumGate,0,false),'gate opening clear')
+assert.ok(blocked(stadiumLayout.boundary[0],0,false),'stadium perimeter solid')
+for(const road of nearby(stadiumCenter,3))for(let t=0;t<=road.length;t+=1){
+ const p=road.a.map((v,j)=>v+(road.b[j]-v)*t/road.length)
+ assert.ok(!blocked(p,0,true),'Stadium perimeter blocks mapped road '+road.id)
+}
+scenery.clear()
+
+import {busStandLandmark,busStandCollisions,busStandCenter,busStandFootprint} from '../src/busstand.js'
+const busLayout=JSON.parse(fs.readFileSync('public/landmarks/ksrtc-layout.json'))
+const terminal=busStandLandmark(new T.Scene(),busLayout)
+assert.ok(terminal.userData.busCount>0)
+assert.ok(terminal.children.length>10)
+for(const mesh of terminal.children)assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite))
+assert.equal(buildings.filter(([r])=>busStandFootprint(r)).length,3)
+obstacles();scenery.clear();busStandCollisions(busStandCenter,scenery)
+for(const road of nearby(busStandCenter,3))for(let t=0;t<=road.length;t+=1){
+ const p=road.a.map((v,j)=>v+(road.b[j]-v)*t/road.length)
+ assert.ok(!blocked(p,0,true),'Terminal model blocks mapped street '+road.id)
+}
+const terminalDriver=new Driver()
+for(const goal of [station,home]){
+ terminalDriver.plan(goal)
+ let done=false
+ for(let i=0;i<60*180&&!done;i++)done=terminalDriver.step(1/60,{go:true})
+ assert.ok(done,'terminal round trip failed');terminalDriver.speed=0
+}
+scenery.clear()

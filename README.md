@@ -33,7 +33,7 @@ Run python3 tools/places.py kolar.osm alongside the main importer when refreshin
 Photos are reference material only. The game uses original generated geometry and textures. Mosque and tomb models are provisional. For width and elevation accuracy a local survey is still needed.
 
 ### Clock Tower local corrections
-The bridge ramp starts about 23 metres from Clock Tower. The railway crossing remains on the two OSM bridge ways. Additional approach geometry follows 793000645 and 496076062. The grade is approximate. The bus stop (left facing the bridge), Eidgah and graveyard (right before the tracks) are provisional game scenery based on a local description. Their positions, boundaries and structures are unverified. Edit src/junction.js for placement and src/places.js for viewpoints. The earlier grave markers were removed because no surveyed boundary was available. These sites are not commercial properties.
+The bridge ramp starts about 23 metres from Clock Tower. The railway crossing remains on the two OSM bridge ways. Additional approach geometry follows 793000645 and 496076062. The grade is approximate. The bus stop (left facing the bridge) remains provisional game scenery. Shahi Eidgah is now located after the bridge at the source-reported position, with a visually reconstructed compound and field (not surveyed). The graveyard remains unverified. Edit src/junction.js for placement and src/places.js for viewpoints. The earlier grave markers were removed because no surveyed boundary was available. These sites are not commercial properties.
 
 Tap the camera icon or press C for the driver perspective. Drag on the game view to look around and release to recenter. Shadow maps are cached for static scenery.
 The Clock Tower shops, entrance arch and architecture of the unnamed place of worship (OSM way 868202183) are illustrative. No separate cemetery beside the shops has been confirmed.
@@ -64,3 +64,12 @@ Run `python3 tools/city.py kolar.osm` with the same OSM extract used for roads. 
 All Kolar supports tapping an area, zooming into a street and selecting Drive here. Explore starts are road viewpoints, not verified entrances. The 26 land-use and facility polygons use illustrative ground colours. Their interiors exclude generated roadside lots. Uncheck Show generated roadside lots to hide additional procedural lots in the rest of the city. Custom landmarks, shopfronts and estimated heights remain. Tracks, steps and pedestrian paths are context only.
 
 SH99 near the gumbaz uses paired mapped ways 133159111 and 792443180. The divider, fenced island, lights and low shopfronts are interpretations of local references dated January 2023. The dimensions, endpoints and anonymous shop categories remain provisional. The green gumbaz route starts on the arch side of the divider.
+
+## Shahi Eidgah
+Open Explore → Shahi Eidgah or cross the SH99 bridge and continue on MB Road. The new field, cream-and-green prayer wall, paving and boundary replace the incorrect pre-bridge placeholder. Actual modelled canopy samples extend past the pilot radius. See [landmark sources and limitations](docs/landmarks.md).
+
+## Visvesvaraya Stadium
+Explore → Visvesvaraya Stadium shows the real stadium plot, fitted red oval running track, football field, reference-informed two-tier spectator stand, sourced estimated ancillary buildings and modelled perimeter canopy. The exact lane count, gallery details and dimensions are approximate. Sources and limitations: [landmarks.md](docs/landmarks.md).
+
+## Stadium perimeter, railway underpass, KSRTC and mountain skyline
+Explore → Visvesvaraya Stadium (including west stand viewpoint), Antaragange railway underpass or KSRTC bus stand. Stadium perimeter follows OSM, with provisional north gate and photo-informed stone terraces. The underpass is a real mapped grade-separated crossing; approach elevation and clearance are illustrative. KSRTC terminal uses mapped footprint anchors and current photo references, with open platforms, blue roofs, cream walls, real access roads and local bus livery. The western mountains are a real DEM-derived distant skyline; driving terrain remains flat. Sources and limitations: [landmarks.md](docs/landmarks.md), [mountains.md](docs/mountains.md).

@@ -25,6 +25,10 @@ export function districts(scene,areas){
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+ // Ground polygons need upward normals for MeshLambert lighting.
+ const normals=new Float32Array(positions.length)
+ for(let i=1;i<normals.length;i+=3)normals[i]=1
+ geo.setAttribute('normal',new T.BufferAttribute(normals,3))
  const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({side:T.DoubleSide,vertexColors:true}))
  mesh.receiveShadow=true
  scene.add(mesh)

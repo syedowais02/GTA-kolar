@@ -1,3 +1,4 @@
+import {underpassDepth} from './underpass.js'
 // OSM ways 793000644 (outbound), 496076063 (inbound), railway 1296006604.
 // Measured plan geometry, illustrative elevation and street furniture.
 import {dist,gap,mix,nearby} from './roads.js'
@@ -16,6 +17,7 @@ export function rise([x,z]){
  return 5.8*smooth((d-23)/231)*(1-smooth((d-284)/59))
 }
 export function elevation(p,previous=0){
+ const under=underpassDepth(p);if(under!==null)return under
  if(p[0]>-18||p[0]<-321)return 0
  const h=rise(p)
  if(Math.abs(h-previous)>.6)return 0

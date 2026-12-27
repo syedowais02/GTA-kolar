@@ -1,3 +1,6 @@
+import {tunnelReserved} from './underpass.js'
+import {stadiumCenter} from './stadium.js'
+import {eidgahPoint} from './eidgah.js'
 import {localPoint,yaw} from './passage.js'
 import {island} from './circle.js'
 import {bazaar} from './pilot.js'
@@ -96,8 +99,9 @@ export function street(scene,lots,box,lines,canopy,areaAt){
   leaves.count=0;for(const shop of shops)shop.count=0
   const local=lines.filter(s=>gap(p,s)<200)
   // Nearby canopy patches share the foliage draw call. No trunk collisions.
-  if(Math.hypot(...p)<680){
-   const visible=canopy.filter(([x,z])=>(x-p[0])**2+(z-p[1])**2<150**2)
+  if(Math.hypot(...p)<1000){
+   const range=Math.min(dist(p,stadiumCenter),dist(p,eidgahPoint))<190?235:150
+   const visible=canopy.filter(([x,z])=>(x-p[0])**2+(z-p[1])**2<range**2)
    visible.sort((a,b)=>dist(a,p)-dist(b,p))
    for(const sample of visible){
     const [x,z,h,r]=sample
@@ -177,7 +181,7 @@ export function street(scene,lots,box,lines,canopy,areaAt){
     if(Math.hypot(x,z)<506||areaAt(x,z))continue
     const distance=dist(p,[x,z])
     if(Math.hypot(x-98,z-18)<19||Math.hypot(x+61,z+3)<19||Math.hypot(x-1338,z+680)<14||Math.hypot(x-1445,z+987)<31)continue
-    if(reserved(x,z)||distance>185||clearTrack(x,z)||local.some(s=>gap([x,z],s)<7))continue
+    if(tunnelReserved(x,z)||reserved(x,z)||distance>185||clearTrack(x,z)||local.some(s=>gap([x,z],s)<7))continue
     if(['496076059','496076075','868202181','510645556'].some(id=>inside(x,z,zones[id])))continue
     if(Math.hypot(x-698,z-913)<19||Math.hypot(x+2351,z+1047)<23)continue
     const dx=Math.sin(r),dz=Math.cos(r),n=Math.abs(17*lots[t]+31*lots[t+1])

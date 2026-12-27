@@ -1,3 +1,8 @@
+import {mountains} from './mountains.js'
+import {busStandLandmark,busStandCollisions,busStandFootprint,busStandInteriorRoad} from './busstand.js'
+import {tunnelGround,buildGround,buildUnderpass,isUnderpassSegment} from './underpass.js'
+import {stadiumLandmark,stadiumCollisions,stadiumCenter} from './stadium.js'
+import {eidgahLandmark,eidgahWalls,eidgahPoint} from './eidgah.js'
 import {divider} from './median.js'
 import {districts} from './city.js'
 import {width,height as bodyHeight,length as bodyLength,wheelRadius} from './vehicle.js'
@@ -17,7 +22,7 @@ import {water} from './water.js'
 import {delta} from './drive.js'
 import * as T from 'three'
 import {cell,nearby,gap,dist,mix} from './roads.js'
-export function world(places,features,buildings,lots,data,pilotBuildings,canopy,[areas,,paths]){
+export function world(places,features,buildings,lots,data,pilotBuildings,canopy,[areas,,paths],stadiumLayout,busLayout,mountainData){
  const renderer=new T.WebGLRenderer({canvas:document.querySelector('#view'),antialias:true})
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.1,250)
  let glance=0,drag=null
@@ -33,12 +38,17 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  obstacles(pilotBuildings,buildings,features)
  const lines=prepare(data)
  skyline(scene)
+ const drawMountains=mountains(scene,mountainData)
+ eidgahLandmark(scene)
+ stadiumLandmark(scene,stadiumLayout)
+ busStandLandmark(scene,busLayout)
  circle(scene)
  water(scene,features)
- footprints(scene,buildings.filter(([pts])=>pts.every(pt=>Math.hypot(...pt)>500)))
+ footprints(scene,buildings.filter(([pts])=>pts.every(pt=>Math.hypot(...pt)>500)&&!busStandFootprint(pts)))
  pilot(scene,pilotBuildings)
  scene.add(cam)
  const interior=cab(cam)
+ const groundPatch=tunnelGround(scene)
  function resize(){
  cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<.85?78:62;cam.updateProjectionMatrix()
  renderer.setSize(innerWidth*Math.min(1,1000/innerWidth),innerHeight*Math.min(1,1000/innerWidth),false)
@@ -111,7 +121,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  p=cell(p).map(v=>v*64+32)
  city.count=0
  scenery.clear()
- box(p[0],-.25,p[1],600,.45,600,0xd9b78d)
+ buildGround(p,box,groundPatch)
  const roads=nearby(p,3).filter(s=>gap(p,s)<198)
 
  for(const [kind,pts] of features){
@@ -130,9 +140,14 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  }
  district(p,box,lines)
  junction(p,box)
+ eidgahWalls(p,box,scenery.box)
+ stadiumCollisions(p,stadiumLayout,scenery)
+ busStandCollisions(p,scenery)
+ buildUnderpass(p,box)
  divider(p,box)
  if(dist(p,[-220,96])<420)lights(box)
  for(const s of roads){
+ if(isUnderpassSegment(s)||busStandInteriorRoad(s,busLayout))continue
  if(crossing.has(s.id)){deck(s,box);continue}
  const {a,b,w,angle:r,length:l}=s,[x,z]=mix(a,b,.5)
  box(x,.001,z,w+.78,.016,l+1.9,0xad9a83,r)
@@ -167,8 +182,10 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  auto.rotation.set(0,r,-steer*moving*.055,'YXZ')
  wheels.forEach(w=>w.rotation.x=-km/wheelRadius)
  const entering=driver.goal===prayerLane?Math.max(0,1-driver.km/9):0
- const arm=(cam.aspect<.85?6.4:5.9+moving*.7)+entering*1.5
- cam.position.set(p[0]+Math.sin(cameraYaw)*arm,height+3.03,p[1]+Math.cos(cameraYaw)*arm)
+ const underWeight=Math.max(0,Math.min(1,-height/2.2))
+ const arm=((cam.aspect<.85?6.4:5.9+moving*.7)+entering*1.5)*(1-underWeight)+4.3*underWeight
+ const cameraHeight=3.03-.68*underWeight
+ cam.position.set(p[0]+Math.sin(cameraYaw)*arm,height+cameraHeight,p[1]+Math.cos(cameraYaw)*arm)
  cam.lookAt(p[0]-Math.sin(r)*3,height+(cam.aspect<.85?.6:1.66)+entering*1.72,p[1]-Math.cos(r)*3)
  const seated=interior(speed,steer)
  auto.visible=shadow.visible=!seated
@@ -183,12 +200,16 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
   if(seated)cam.rotateY(glance)
   else{
    const yaw=cameraYaw+glance
-   cam.position.set(p[0]+Math.sin(yaw)*arm,height+3.03,p[1]+Math.cos(yaw)*arm)
+   cam.position.set(p[0]+Math.sin(yaw)*arm,height+cameraHeight,p[1]+Math.cos(yaw)*arm)
    cam.lookAt(p[0],height+1.42,p[1])
   }
  }
+ // The large landmark needs a clear view across the entire oval/field.
+ const visibility=Math.max(0,1-Math.min(dist(p,stadiumCenter),dist(p,eidgahPoint))/240)
+ scene.fog.density=.011-.0075*visibility
  light(p,cam,rebuilt)
  animate(p,dt)
+ drawMountains(cam)
  renderer.render(scene,cam)
  }
 }

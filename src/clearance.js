@@ -1,3 +1,4 @@
+import {busStandFootprint} from './busstand.js'
 import {width,height as bodyHeight} from './vehicle.js'
 const radius=width/2
 import {cell,gap,dist} from './roads.js'
@@ -17,7 +18,7 @@ function index(){
  function blocked(p,h,onRoad){return cells.get(cell(p)+'')?.some(test=>test(p,h,onRoad))||false}
  function box(x,y,z,w,height,l,angle=0){
   const top=y+height/2,bottom=y-height/2
-  if(top<.32||bottom>8)return
+  if((top<.32&&(bottom>=-.4||height<.5))||bottom>8)return
   const r=Math.hypot(w,l)/2,c=Math.cos(angle),s=Math.sin(angle)
   add(x-r,z-r,x+r,z+r,([u,v],h)=>{
    if(top<h+.29||bottom>h+bodyHeight)return false
@@ -40,7 +41,7 @@ const fixed=index(),local=index()
 export function obstacles(pilot=[],buildings=[],features=[]){
  fixed.clear()
  for(const [id,height,[ring]] of pilot)if(height!==null&&id!=='osm:way/510645556')fixed.outline(ring)
- for(const [ring] of buildings)if(ring.every(pt=>Math.hypot(...pt)>500)&&![[1361,-680.1],[705,936.4]].some(pt=>dist(pt,ring[0])<.3))fixed.outline(ring)
+ for(const [ring] of buildings)if(ring.every(pt=>Math.hypot(...pt)>500)&&!busStandFootprint(ring)&&![[1361,-680.1],[705,936.4]].some(pt=>dist(pt,ring[0])<.3))fixed.outline(ring)
  for(const [kind,ring] of features)if(kind==='water')fixed.outline(ring,true)
  for(const x of [-3.34,3.34])for(const z of [-3.34,3.34]){
   const [u,v]=localPoint(x,z)

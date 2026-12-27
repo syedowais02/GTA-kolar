@@ -1,4 +1,7 @@
+import {tunnelStart,tunnelEnd} from './underpass.js'
+import {stadiumCenter,stadiumRoad} from './stadium.js'
 import {mouth} from './passage.js'
+import {eidgahPoint,eidgahRoad} from './eidgah.js'
 import {approach,gateway} from './circle.js'
 import * as T from 'three'
 import {dist,mix,gap} from './roads.js'
@@ -8,9 +11,11 @@ import {rails} from './bridge.js'
 export const sites=[
  ['Clock Tower',[-29.6,9.1],[0,0]],
  ['Clock Tower bus stop',[-10.1,-2.8],[-21,15.8]],
- ['Eidgah · approx.',[-132.5,51.72],[-173,10]],
+ ['Shahi Eidgah',eidgahRoad,eidgahPoint],
+ ['Eidgah · east view',[-379.9,228.2],[-478,297]],
  ['SH99 bridge',[-40.9,21.6],[-230,100]],
  ['KSRTC bus stand',[246.6,-556.9],[226,-542]],
+ ['KSRTC entrance',[345.9,-523.8],[319.4,-538.7]],
  ['Kolar railway station',[710.3,908.5],[694,918]],
  ['Someshwara Temple',[1264.5,-630.3],[1287,-616]],
  ['Kolaramma Temple',[1327,-676.5],[1339,-693]],
@@ -28,7 +33,9 @@ export const sites=[
  ["Gandhinagara",[1918.3,-1107.9],[1925.1,-1117.2]],
  ["Tippasandra",[-1209.8,279.9],[-1204.6,258.4]],
  ["Kuvempu Park",[-58.5,-454.8],[-75,-485]],
- ["Stadium",[-466.6,-396.7],[-409,-466]],
+ ["Visvesvaraya Stadium",stadiumRoad,stadiumCenter],
+ ["Stadium · west stands",[-466.6,-396.7],stadiumCenter],
+ ["Antaragange railway underpass",tunnelStart,tunnelEnd],
  ["Bus Depot",[973.6,-1452.8],[930,-1450]],
  ["Kolar RTO",[956.9,1407.5],[935,1400]],
  ["Tamaka Industrial Area",[3473.9,398.7],[3450,400]],
@@ -99,14 +106,7 @@ export function skyline(scene){
  dome(-52,6.75,-89,5.4,0x49917e,scene)
  dome(-39.5,6.8,-79,3.4,0xfaf1dc,scene)
  dome(90,7.2,18,3.2,0x6eab90,scene)
- const hills=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),new T.MeshLambertMaterial({flatShading:true}),110)
- const o=new T.Object3D(),color=new T.Color()
- for(let i=0;i<110;i++){
-  o.position.set(-2376-(i%9)*5,1+i%6,-1060+Math.sin(i*4)*83)
-  o.scale.set(4+i%5,4+i%8,6);o.rotation.y=i;o.updateMatrix()
-  hills.setMatrixAt(i,o.matrix);hills.setColorAt(i,color.set([0xac8263,0xc6a07a,0x9f805f][i%3]))
- }
- scene.add(hills)
+
 }
 export function tower(box){
  const ivory=0xf5f1e3
@@ -180,18 +180,6 @@ export function district(p,box,lines){
    const x=690+(z-913)*.31
    box(x,4.5,z,6,.4,23,0x34718c,.3)
    for(const t of [-8,0,8])box(x+t*.31,2.2,z+t,.32,4.4,.32,0x444848)
-  }
- }
- if(close(234,-546)){
-  box(216,5,-550,14,.55,53,0x36778b,-.17)
-  for(let i=-2;i<=2;i++){
-   const x=224-i*2,z=-550+i*10
-   box(x-6,2.4,z,.36,5,.36,0x565458)
-   box(x,1,z,10,1.6,2.7,0xb52c1c,.16)
-   box(x,2.32,z,9.8,1.24,2.6,0x223746,.16)
-   box(x,3,z,10,.2,2.7,0xf7e7c7,.16)
-   for(let t=-4;t<=4;t++)box(x+t,2.32,z+1.31-t*.16,.11,1.23,.16,0xe3ceb4,.16)
-   for(const k of [-3,3])box(x+k,.48,z+1.12-k*.16,1,.95,.6,0x222528)
   }
  }
  if(close(-2351,-1047)){

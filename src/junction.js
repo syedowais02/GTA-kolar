@@ -1,12 +1,10 @@
+import {eidgahReserved} from './eidgah.js'
 // Approximate local references, independent of OSM. Positions are metres
 // east and south of Clock Tower, pending field confirmation.
 export const stop=[-21,15.8]
-export const field=[-155,1]
-export const fieldAngle=.39
 export function reserved(x,z){
  if(x>-64&&x< -12&&z> -61&&z<12)return true
- const dx=x-field[0],dz=z-field[1],c=Math.cos(fieldAngle),s=Math.sin(fieldAngle)
- return Math.hypot(x+365,z-160)<39||Math.hypot(x,z)<36||x< -105&&x> -200&&z< -x*.42&&z> -30||Math.abs(dx*c-dz*s)<48&&Math.abs(dx*s+dz*c)<33
+ return Math.hypot(x+365,z-160)<39||Math.hypot(x,z)<36||eidgahReserved(x,z)
 }
 export function junction(p,box){
  if(Math.hypot(...p)>590)return
@@ -96,24 +94,5 @@ export function junction(p,box){
   stand(t,2.99,5.1,6.1,.21,4.06,t<0?0xa93421:0x248b91)
   for(const k of [-1,1])stand(t+k*2.36,2,4.24,.12,2,.12,0x684a32)
   for(let j=-2;j<=2;j++)stand(t+j,2.17,4.4,.8,.48,.9,j%2?0xe19434:0x87af54)
- }
- const local=frame(field,fieldAngle)
- function site(u,y,v,w,h,l,c){local(u*.69,y,v*.65,w*.69,h,l*.65,c)}
- site(0,.004,0,82,.03,52,0xc38855)
- for(const k of [-1,1]){
-  site(k*41,.6,0,.38,1.2,52,0xe6ddc9)
-  site(k*23,.6,k*26,36,1.2,.36,0xe6ddc9)
-  site(-k*23,.6,k*26,36,1.2,.36,0xe6ddc9)
- }
- site(-39,2.45,0,.78,4.9,29,0xeee8d6)
- site(-39,4.89,0,1,.27,30,0x277967)
- for(let i=-3;i<=3;i++){
-  site(-38.55,1.77,i*4,.16,3.54,2.51,0x8caa96)
-  for(let j=0;j<6;j++)site(-38.55,3.5+j*.115,i*4,.16,.12,2.51-.34*j,0x8caa96)
- }
- for(const k of [-14,14]){
-  site(-39,3.7,k,1.3,7.4,1.3,0xf5efd9)
-  site(-39,6.3,k,1.8,.42,1.8,0x267363)
-  site(-39,7.7,k,1,.59,1,0x267363)
  }
 }

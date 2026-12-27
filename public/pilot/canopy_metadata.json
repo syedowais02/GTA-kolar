@@ -1,0 +1,27 @@
+{
+  "source": "Meta/WRI Version 2 High Resolution Canopy Height Maps",
+  "source_url": "https://registry.opendata.aws/dataforgood-fb-forestsv2/",
+  "source_COG": "https://dataforgood-fb-data.s3.us-east-1.amazonaws.com/forests/v2/global/dinov3_global_chm_v2_ml3/chm/1233033130.tif",
+  "source_metadata_url": "https://dataforgood-fb-data.s3.us-east-1.amazonaws.com/forests/v2/global/dinov3_global_chm_v2_ml3/metadata/1233033130.geojson",
+  "acquisition_date_covering_pilot": "2019-04-25",
+  "source_resolution_web_mercator_m": 1.194328566956,
+  "output_resolution_utm_m": 1,
+  "crs": "EPSG:32644",
+  "geotransform": [
+    187939.403999,
+    1.0,
+    0.0,
+    1454031.438305,
+    0.0,
+    -1.0
+  ],
+  "encoding": "uint8; metres of estimated canopy height; 255=nodata",
+  "valid_pixels": 785456,
+  "radius_m": 500,
+  "canopy_height_3m_or_more_pixels": 197942,
+  "canopy_patches_min_4_pixels": 433,
+  "patch_pixels": 197878,
+  "max_canopy_height_m": 22,
+  "area_fraction_height_3m_or_more": 0.25200902405736286,
+  "limits": "Model derived from 2019 imagery, not tree census/current survey; connected patches may contain multiple trees; not permission to reuse Vantor imagery. 1m UTM grid is nearest reprojection of native ~1.19m Web Mercator data. Raw values preserved, polygons use 3m threshold and 4-pixel minimum; vegetation below 3m and tiny patches not polygonized."
+}

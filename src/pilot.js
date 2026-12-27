@@ -1,0 +1,103 @@
+import * as T from 'three'
+import {dist,mix} from './roads.js'
+
+// Each facade tile covers one bay and one storey. Roof UVs sample the plaster.
+function plaster(){
+ const c=document.createElement('canvas')
+ c.width=c.height=256
+ const g=c.getContext('2d')
+ function rect(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h)}
+ rect(0,0,256,256,'#fff')
+ rect(0,0,256,6,'#b6a89d')
+ rect(0,6,256,21,'#dbd3c8')
+ rect(0,235,256,12,'#d6cbbc')
+ rect(61,65,145,131,'#a79a91')
+ rect(55,57,144,132,'#68594b')
+ rect(62,64,130,118,'#304754')
+ rect(62,64,130,22,'#16272e')
+ rect(62,92,130,5,'#a8b6b7')
+ rect(124,64,6,118,'#c3cac7')
+ for(let i=0;i<6;i++)rect(62+i*25,96,2,86,'#879493')
+ rect(43,46,169,13,'#f7eee0')
+ rect(49,186,158,10,'#f9efdd')
+ const map=new T.CanvasTexture(c)
+ map.wrapS=map.wrapT=T.RepeatWrapping
+ map.colorSpace=T.SRGBColorSpace
+ return map
+}
+export const bazaar=[]
+const walls=[]
+const fronts=new Map([
+ ['overture:7d15df31-6b15-4b48-ac1f-f4321e3b3769',[0,1]],
+ ['overture:229a26ca-9aa4-442f-9896-af65c074cabb',[4,5,7]]
+])
+export function pilot(scene,buildings){
+ const cells=new Map(),palette=[0xf4c491,0xe7debc,0xa1c9ba,0xfce6cb,0xe8b5a2,0xb7ccde,0xffdfae]
+ const mat=new T.MeshLambertMaterial({map:plaster(),vertexColors:true,side:T.FrontSide})
+ bazaar.length=walls.length=0
+ for(const [id,estimate,[ring]] of buildings){
+  if(estimate===null||id==='osm:way/510645556')continue // existing tomb compound model
+  const key=ring[0].map(n=>Math.floor(n/128)).join()
+  if(!cells.has(key))cells.set(key,{pos:[],uv:[],rgb:[]})
+  const {pos,uv,rgb}=cells.get(key)
+  const h=estimate
+  const tint=new T.Color(palette[Array.from(id).reduce((n,c)=>n+c.charCodeAt(0),0)%palette.length])
+  function vertex([x,z],y,u=.1,v=.65,shade=1){
+   pos.push(x,y,z);uv.push(u,v);rgb.push(tint.r*shade,tint.g*shade,tint.b*shade)
+  }
+  const points=ring.map(([x,z])=>new T.Vector2(x,z))
+  if(!T.ShapeUtils.isClockWise(points)){ring.reverse();points.reverse()}
+  for(const triangle of T.ShapeUtils.triangulateShape(points,[])){
+   for(const i of triangle.reverse())vertex(ring[i],h)
+  }
+  for(let i=0;i<ring.length;i++){
+   const a=ring[i],b=ring[(i+1)%ring.length],length=dist(a,b)
+   const u=Math.max(1,Math.round(length/3.55)),v=Math.max(1,Math.round(h/3.4))
+   if(length>3){
+    const [x,z]=mix(a,b,.5)
+    walls.push([x,z,h,length,Math.atan2(a[1]-b[1],b[0]-a[0]),fronts.has(id)])
+   }
+   const blank=length<2.4
+   const U=blank ? .1 : u,V=blank ? .65 : v
+   function wall(pt,top,right){vertex(pt,top?h:0,blank||right?U:0,blank||top?V:0,top?1:.69)}
+   wall(a,false,false);wall(b,false,true);wall(b,true,true)
+   wall(a,false,false);wall(b,true,true);wall(a,true,false)
+   if(fronts.has(id)&&length>8&&a[1]+b[1]>-1){
+    const types=fronts.get(id),r=Math.atan2(a[1]-b[1],b[0]-a[0])
+    const angle=Math.cos(r)<0?r+Math.PI:r
+    for(let j=0;j<types.length;j++){
+     const [x,z]=mix(a,b,(j+.5)/types.length)
+     bazaar.push([x,z,types[j],angle,length/types.length])
+    }
+   }
+  }
+ }
+ for(const {pos,uv,rgb} of cells.values()){
+  const geo=new T.BufferGeometry()
+  for(const [key,values,size] of [['position',pos,3],['uv',uv,2],['color',rgb,3]])geo.setAttribute(key,new T.Float32BufferAttribute(values,size))
+  geo.computeVertexNormals()
+  const mesh=new T.Mesh(geo,mat);mesh.castShadow=mesh.receiveShadow=true
+  scene.add(mesh)
+ }
+}
+
+// Projecting ledges and entrance details along the actual polygon edges.
+export function trim(p,box){
+ if(Math.hypot(...p)>680)return
+ for(const [x,z,h,w,r,isShop] of walls){
+  if((x-p[0])**2+(z-p[1])**2>135**2)continue
+  const c=Math.cos(r),s=Math.sin(r)
+  function beam(u,y,v,width,height,depth,color){
+   box(x+c*u+s*v,y,z-s*u+c*v,width,height,depth,color,r)
+  }
+  beam(0,h,.02,w+.14,.22,.42,0xffedd0)
+  if(isShop)continue
+  const floors=Math.max(1,Math.round(h/3.4))
+  for(let f=1;f<floors;f++)beam(0,h*f/floors,.09,w,.17,.32,0xe8dbc2)
+  if(w>5){
+   beam(-w*.29,1.1,.046,1.32,2.2,.1,0x624230)
+   beam(-w*.29,2.28,.3,1.8,.13,.75,0xeee0c4)
+   beam(-w*.29,.08,.28,1.77,.17,.58,0x988874)
+  }
+ }
+}

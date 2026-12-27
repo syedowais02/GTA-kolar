@@ -1,0 +1,146 @@
+import {median} from './median.js'
+import {sites} from './places.js'
+import {project,landColor} from './city.js'
+import {crossing} from './bridge.js'
+import {nearby,gap} from './roads.js'
+export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,paths,edits],rail,outer,driver,visit){
+ const jump=document.querySelector('#jump')
+ buildings=buildings.concat(outer.filter(([ring])=>ring.every(pt=>Math.hypot(...pt)>500)).map(([ring])=>['osm:outer',null,[ring]]))
+ const names=areas.filter(([,kind,name])=>name&&kind!=='railway').map(([,,name,[ring]])=>[name,ring[0]])
+ const tracks=Object.values(rail).filter(([kind])=>kind==='rail')
+ const canvas=document.querySelector('#overview'),ctx=canvas.getContext('2d')
+ const info=document.querySelector('#info'),dialog=document.querySelector('dialog')
+ const select=document.querySelector('#visit')
+ for(const [i,[name]] of sites.entries())select.add(new Option(name,i))
+ select.onchange=()=>{
+  if(!select.value)return
+  dialog.close();visit(sites[Number(select.value)]);select.value=''
+ }
+ let center,scale,detail,wide,regional
+ function render(city,all=false,focus=null,region=false){
+  jump.hidden=true;regional=region
+  wide=all
+  for(const id of ['local','city','radius'])document.getElementById(id).setAttribute('aria-pressed',String(id===((city||region)?'city':all?'radius':'local')))
+  const {width:w,height:h}=canvas.getBoundingClientRect()
+  canvas.width=w;canvas.height=h
+  const d=driver()
+  detail=!city
+  center=city?[640,-310]:all?[0,0]:focus||d.p
+  scale=city?Math.min(w/9600,h/9500):Math.min(w,h)/(region?1550:all?1050:215)
+  ctx.translate(w/2,h/2);ctx.scale(scale,scale);ctx.translate(-center[0],-center[1])
+  ctx.lineCap='round';ctx.lineJoin='round'
+  function trace(pts){
+   ctx.beginPath()
+   for(const [x,z] of pts)ctx.lineTo(x,z)
+  }
+  if(all){
+   ctx.beginPath();ctx.arc(0,0,500,0,Math.PI*2)
+   ctx.fillStyle='#234b4d';ctx.fill();ctx.lineWidth=1/scale;ctx.strokeStyle='#d6b273';ctx.stroke()
+  }
+  for(const [,kind,,rings] of areas){
+   ctx.beginPath()
+   for(const ring of rings){
+    ctx.moveTo(...ring[0]);for(const point of ring)ctx.lineTo(...point)
+    ctx.closePath()
+   }
+   ctx.fillStyle=landColor(kind);ctx.fill('evenodd')
+  }
+  if(detail){
+   ctx.fillStyle='#548a50'
+   ctx.beginPath()
+   for(const [x,z,,r] of canopy){
+    if(Math.abs(x-center[0])>w/(2*scale)+r||Math.abs(z-center[1])>h/(2*scale)+r)continue
+    ctx.moveTo(x+r,z);ctx.arc(x,z,r,0,2*Math.PI)
+   }
+   ctx.fill()
+   ctx.fillStyle='#b99965';ctx.strokeStyle='#b99965';ctx.lineWidth=.85/scale
+   for(const [,height,[ring]] of buildings){
+    trace(ring);ctx.closePath()
+    if(height===null)ctx.stroke()
+    else ctx.fill()
+   }
+  }
+  for(const [kind,pts] of features){
+   if(kind==='tower')continue
+   trace(pts);ctx.fillStyle=ctx.strokeStyle='#42c8ed';ctx.lineWidth=Math.max(3,1/scale)
+   if(kind==='water')ctx.fill()
+   else ctx.stroke()
+  }
+  if(detail){
+   ctx.setLineDash([3/scale,3/scale]);ctx.strokeStyle='#bfac87';ctx.lineWidth=1/scale
+   for(const [,pts] of paths){trace(pts);ctx.stroke()}
+   ctx.setLineDash([])
+  }
+  ctx.lineWidth=1.4/scale;ctx.strokeStyle='#af9890'
+  for(const [,pts] of tracks){trace(pts);ctx.stroke()}
+  for(const [,pts,width,source,id] of roads){
+   trace(pts);ctx.strokeStyle=crossing.has(id)?'#f0aa47':source==='estimate'?'#678083':source==='lanes'?'#edb270':'#abefb0'
+   ctx.lineWidth=Math.max(.7/scale,width);ctx.stroke()
+  }
+  if(detail){trace(median);ctx.strokeStyle="#e2b15e";ctx.lineWidth=Math.max(1,1/scale);ctx.stroke()}
+  trace([d.p,...d.path]);ctx.lineWidth=2/scale;ctx.strokeStyle='#ffdf52';ctx.stroke()
+  ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(...d.p,5/scale,0,7);ctx.fill()
+  ctx.font='600 '+(city?11:12)/scale+'px system-ui'
+  const used=[],shown=new Set()
+  function label(name,[x,z],color='#fff'){
+   if(shown.has(name))return
+   const left=(x-center[0])*scale+w/2,top=(z-center[1])*scale+h/2
+   const width=ctx.measureText(name).width*scale
+   if(top<12||top>h-3||left<0||left+width>w)return
+   if(used.some(([l,t,r])=>Math.abs(top-t)<15&&left<r+4&&left+width+4>l))return
+   shown.add(name)
+   used.push([left,top,left+width])
+   ctx.lineWidth=3/scale;ctx.strokeStyle='#143338';ctx.strokeText(name,x,z)
+   ctx.fillStyle=color;ctx.fillText(name,x,z)
+  }
+  label('Clock Tower',[6/scale,0],'#ffdc78')
+  if(!city)label('SH99 bridge',[-265,96])
+  if(city)for(const [name,pt,kind] of labels)if(kind==='suburb'||name==='Tamaka')label(name,pt)
+  for(const [k,pts,name] of features)if(k==='water'&&name)label(name,pts[0],'#83ebff')
+  for(const [name,pt] of names)label(name,pt,'#ffe1a0')
+  for(const [name,pt] of labels)label(name,pt)
+  if(!city)for(const [,pts,,,id,name] of roads)if(name&&pts.length>1)label(name,pts[Math.floor(pts.length/2)],'#cddcde')
+  if(detail)for(const [,pt] of pins){
+   ctx.beginPath();ctx.arc(...pt,(all?3:5)/scale,0,2*Math.PI)
+   ctx.fillStyle='#73ffe3';ctx.fill();ctx.strokeStyle='#122827';ctx.lineWidth=1.5/scale;ctx.stroke()
+  }
+  info.textContent=region?'Tap a neighbourhood to see individual streets.':all?'Green = estimated canopy · Outlines = unknown height · Tap to zoom.':detail?'Tap a mint pin for its name, a gold building for height or a road for width.':'Tap an area to zoom · OSM snapshot checked 28 Dec 2026'
+ }
+ document.querySelector('#map').onclick=()=>{dialog.showModal();render(false)}
+ document.querySelector('#radius').onclick=()=>render(false,true)
+ document.querySelector('#city').onclick=()=>render(true)
+ document.querySelector('#local').onclick=()=>render(false)
+ document.querySelector('#close').onclick=()=>dialog.close()
+ canvas.onclick=e=>{
+  const p=[center[0]+(e.offsetX-canvas.width/2)/scale,center[1]+(e.offsetY-canvas.height/2)/scale]
+  jump.hidden=true
+  if(!detail){render(false,false,p,true);return}
+  if(regional){render(false,false,p);return}
+  if(wide){if(Math.hypot(...p)<=505)render(false,false,p);return}
+  if(detail){
+   const pin=pins.find(([,pt])=>Math.hypot(pt[0]-p[0],pt[1]-p[1])*scale<9)
+   if(pin){info.textContent=pin[0]+' · Overture point, unverified';return}
+   const hit=buildings.find(([,,[ring]])=>{
+    let inside=false
+    for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+     const [x,z]=ring[i],[u,v]=ring[j]
+     if((z>p[1])!==(v>p[1])&&p[0]<x+(u-x)*(p[1]-z)/(v-z))inside=!inside
+    }
+    return inside
+   })
+   if(hit){info.textContent=(hit[0].startsWith('osm:')?'OSM':'Overture')+' footprint · '+(hit[1]===null?'Height unknown':hit[1]+' m estimated height');return}
+  }
+  const s=nearby(p,2).sort((a,b)=>gap(p,a)-gap(p,b))[0]
+  if(s&&gap(p,s)<Math.max(10,6/scale)){
+   const pt=project(p,s)
+   if(pt[0]>=-3950&&pt[0]<=5240&&pt[1]>=-4750&&pt[1]<=4110){
+    render(false,false,center)
+    ctx.beginPath();ctx.arc(...pt,7/scale,0,2*Math.PI)
+    ctx.lineWidth=3/scale;ctx.strokeStyle='#ffdc58';ctx.stroke()
+    jump.hidden=false
+    jump.onclick=()=>{dialog.close();visit([s.name||s.type,pt,[pt[0]+s.b[0]-s.a[0],pt[1]+s.b[1]-s.a[1]]])}
+   }
+  }
+  info.textContent=s&&gap(p,s)<Math.max(10,6/scale)?(s.name||s.type)+' · '+s.w+' m · '+({lanes:'estimated from lanes',OSM:'OSM width',estimate:'estimated by type',survey:'local survey'})[s.source]+' · way '+s.id+' · OSM edit '+edits[s.id]:'No nearby road'
+ }
+}

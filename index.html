@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>KA-07 • Auto Chacha</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none}
+body{margin:0;background:#182e32;color:#fff;font:600 14px system-ui;overflow:hidden}
+#view{position:fixed;inset:0;width:100%;height:100%;z-index:-1}
+main{position:fixed;inset:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+header,footer,section{display:flex;gap:8px;align-items:start;justify-content:space-between}
+aside,button,#map{background:#112f32ee;box-shadow:0 3px 12px #1225;border:1px solid #ffffff38;border-radius:18px;color:white}
+aside{padding:10px 15px}small{display:block;font-size:10px;letter-spacing:1.5px;color:#ffce59;margin-bottom:3px}
+button{font:inherit;cursor:pointer;padding:10px 14px}button:active,.held{background:#ffd052!important;color:#182e32}
+#map{width:clamp(90px,18vmin,148px);aspect-ratio:1;border:3px solid white;border-radius:50%}
+footer{position:absolute;bottom:20px;width:100%;align-items:end}
+footer button{height:clamp(58px,14vmin,88px);min-width:clamp(56px,14vmin,88px);font-size:21px}
+#go,#action{background:#ffc541;color:#122e30;border:none;font-weight:900}
+#go{width:clamp(68px,20vmin,120px)}
+#panel{position:absolute;bottom:28%;left:50%;transform:translateX(-50%);width:max-content;max-width:95%;text-align:center}
+#action{margin-top:8px;width:100%}
+#speed{text-shadow:0 1px 4px black;text-align:center;align-self:center}
+a{position:absolute;bottom:0;color:white;font-size:10px;text-shadow:0 1px 2px black}
+#reset{position:absolute;right:0;top:70px}
+@media(max-width:520px){aside{padding:8px;font-size:12px}small{font-size:9px;letter-spacing:1px}#speed{font-size:11px}footer button{padding:8px}#panel{bottom:20%}}
+@media(min-aspect-ratio: 3/2) and (min-width:560px){#panel{left:0;transform:none;max-width:38%;bottom:30%;padding:8px 12px;font-size:13px}header aside:first-of-type{margin-right:auto}#speed{position:absolute;right:0;bottom:110%;background:#112f32cc;border-radius:10px;padding:5px 10px}}
+dialog{background:#112f32;color:white;border:0;border-radius:16px;max-width:94vw;padding:10px}#overview{width:min(85vw,900px);height:58vh;display:block;background:#193f42;margin:6px 0}#map{cursor:pointer}#mode{position:absolute;right:0;top:118px;padding:7px;font-size:12px}
+#bridge,#roam{border:none;background:transparent;box-shadow:none;color:#ffe091;padding:7px 8px 1px}
+@media(max-height:400px){#panel{bottom:29%;padding:6px 10px}#action{padding:8px 10px}}
+@media(max-aspect-ratio: 17/20){#panel{bottom:16%;padding:8px 10px}#action{padding:8px}#speed{margin-bottom:-28px}}
+#visit{width:105px;background:#ffc541;color:#122e30;border:0;padding:10px 4px;border-radius:12px;font-weight:bold}
+@media(max-width:490px){dialog button{font-size:11px;padding:9px 5px}#visit{width:84px}#task{font-size:11px}}
+#camera{position:absolute;right:0;top:64px;display:grid;place-items:center;background:#173538e6;padding:10px}
+#camera[aria-pressed=true]{color:#ffcc59}
+#reset{right:54px;top:64px}
+#mode{top:111px}
+body:has(#panel:not([hidden])) #mode{display:none}
+aside,button,#map{background:#142328e8;border-color:#ffffff48;border-radius:14px}
+#map{border-radius:50%;border:2px solid #fff9d2}
+footer button{border-radius:24px;background:#142328b8;border:2px solid #fffb}
+#go{background:linear-gradient(#ffda64,#ffb52a);color:#231c0c}
+#panel{background:linear-gradient(135deg,#13292efa,#1c3234f2);border-color:#ffdc863d}
+#chapter{color:#ffd269}#action{border-radius:10px}
+#speed{font-variant-numeric:tabular-nums}
+@media(min-aspect-ratio:3/2){#panel{padding:12px 15px;bottom:31%}#line{font-size:15px}#camera{top:66px}}
+@media(max-height:360px){#panel{padding:6px 10px;bottom:28%}#action{padding:7px}#line{font-size:12px}}
+main,header,footer{pointer-events:none}main button,#map,main a{pointer-events:auto}#view{z-index:0}main{z-index:1}
+dialog button[aria-pressed=true]{color:#ffcf62;border-color:#ffd668}
+#info{display:block;max-width:min(85vw,900px);font-size:12px}
+@media(max-width:450px){dialog{padding:6px}dialog button{font-size:10px;padding:8px 4px}#visit{width:68px;font-size:11px}#overview{width:88vw}}
+</style>
+<dialog><button id="local">Nearby</button> <button id="radius">500 m</button> <button id="city">All Kolar</button> <select id="visit" aria-label="Explore Kolar"><option value="">Explore…</option></select> <button id="close">Close</button><canvas id="overview"></canvas><label style="font-size:12px"><input id="lots" type="checkbox" checked> Show generated roadside lots</label><span id="info"></span><button id="jump" hidden>Drive here</button></dialog><canvas id="view"></canvas><main>
+<header><canvas id="map" width="256" height="256"></canvas><aside><small id="label">KA-07 · AUTO CHACHA</small><span id="task">Loading Kolar…</span></aside><aside><small>WALLET</small><span id="cash">₹0</span></aside></header>
+<button id="camera" title="Driver camera" aria-label="Switch camera" aria-pressed="false"><svg width="23" height="19" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 5h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="11" r="4"/></svg></button>
+<button id="mode" >Assisted</button><button id="reset" title="Return to Clock Tower">↺ Reset</button>
+<aside id="panel" hidden><small id="chapter"></small><span id="line"></span><button id="action"></button><button id="bridge">SH99 bridge</button><button id="roam">Free drive</button></aside>
+<footer><section><button data-key="left">◀</button><button data-key="right">▶</button></section><div id="speed"></div><section><button data-key="back">↓</button><button id="go" data-key="go">GO</button></section></footer>
+<a href="./pilot/index.html" target="_blank" rel="noopener">© OpenStreetMap contributors · Overture Maps Foundation · Meta/WRI · Credits</a></main>
+<script type="module" src="/src/game.js"></script></html>

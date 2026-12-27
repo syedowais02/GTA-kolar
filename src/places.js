@@ -1,0 +1,207 @@
+import {mouth} from './passage.js'
+import {approach,gateway} from './circle.js'
+import * as T from 'three'
+import {dist,mix,gap} from './roads.js'
+import {rails} from './bridge.js'
+
+// Each viewpoint starts on a mapped road and looks towards the named site.
+export const sites=[
+ ['Clock Tower',[-29.6,9.1],[0,0]],
+ ['Clock Tower bus stop',[-10.1,-2.8],[-21,15.8]],
+ ['Eidgah · approx.',[-132.5,51.72],[-173,10]],
+ ['SH99 bridge',[-40.9,21.6],[-230,100]],
+ ['KSRTC bus stand',[246.6,-556.9],[226,-542]],
+ ['Kolar railway station',[710.3,908.5],[694,918]],
+ ['Someshwara Temple',[1264.5,-630.3],[1287,-616]],
+ ['Kolaramma Temple',[1327,-676.5],[1339,-693]],
+ ['Kolaramma Kere',[1439.4,-1005.6],[1445,-960]],
+ ['Antaragange steps',[-2341.3,-1036.7],[-2351,-1046.8]],
+ ['Masjid-e-Quba',[109.3,19.4],[90,18]],
+ ['Dargah area',[-57,14.4],[-56,-4]],
+ ['Clock Tower shops',[-8.2,3.6],[-38,-3]],
+ ['Bridge approach',approach,[4,-6]],
+ ['Green gumbaz',mouth,gateway],
+ ["Tamaka",[4083.7,86.1],[4085.5,80.5]],
+ ["Harohalli",[-240.2,892.2],[-250.7,894]],
+ ["Vibhutipura",[-1000.7,-462.4],[-1002.4,-485.1]],
+ ["Khadripura",[-854.6,-1096.6],[-851.4,-1092.8]],
+ ["Gandhinagara",[1918.3,-1107.9],[1925.1,-1117.2]],
+ ["Tippasandra",[-1209.8,279.9],[-1204.6,258.4]],
+ ["Kuvempu Park",[-58.5,-454.8],[-75,-485]],
+ ["Stadium",[-466.6,-396.7],[-409,-466]],
+ ["Bus Depot",[973.6,-1452.8],[930,-1450]],
+ ["Kolar RTO",[956.9,1407.5],[935,1400]],
+ ["Tamaka Industrial Area",[3473.9,398.7],[3450,400]],
+ ["Bangalore North University",[4607.2,-353.2],[4570,-350]],
+ ["CEN Police Station",[4836.3,-235.4],[4885,-250]],
+ ["Government First Grade College",[917.8,-345.7],[947,-416]],
+ ["District Hospital",[881.4,334.8],[843,342]],
+ ["Kodikannuru Kere",[795.5,-1598.9],[787.35,-1593.1]],
+ ["Honnenahalli Kere",[3726.83,1652.92],[3735.4,1647.43]],
+ ["Ammerahalli Kere",[-3107.66,1216.5],[-3104.62,1226.16]],
+ ['SH99 · Gumbaz shops',[24.3,-11.38],[19.8,-35]],
+ ['SH99 · Divider',[39.2,-31.1],[69.5,-47.3]]
+]
+export const zones={}
+export function prepare(data){
+ const lines=[]
+ for(const [id,[kind,pts]] of Object.entries(data)){
+  if(kind==='rail'){
+   for(let i=1;i<pts.length;i++){
+    const a=pts[i-1],b=pts[i],length=dist(a,b)
+    if(length)lines.push({a,b,length})
+   }
+  }else zones[id]=pts
+ }
+ return lines
+}
+export function inside(x,z,pts){
+ let yes=false
+ for(let i=1;i<pts.length;i++){
+  const [a,b]=pts[i-1],[c,d]=pts[i]
+  if((b>z)!==(d>z)&&x<a+(c-a)*(z-b)/(d-b))yes=!yes
+ }
+ return yes
+}
+export function skyline(scene){
+ const group=new T.Group()
+ scene.add(group)
+ const white=0xfaf5df
+ function dome(x,y,z,r,color,parent=group){
+  const m=new T.Mesh(new T.SphereGeometry(r,24,10,0,Math.PI*2,0,Math.PI/2),new T.MeshLambertMaterial({color}))
+  m.position.set(x,y,z);parent.add(m)
+ }
+ dome(0,13,0,1.86,white)
+ const face=document.createElement('canvas');face.width=face.height=256
+ const g=face.getContext('2d')
+ g.fillStyle='#222c30';g.fillRect(0,0,256,256)
+ g.translate(128,128);g.beginPath();g.arc(0,0,118,0,Math.PI*2);g.fillStyle='#fff4d7';g.fill()
+ g.fillStyle='#242526';g.font='bold 31px serif';g.textAlign='center';g.textBaseline='middle'
+ for(let i=1;i<=12;i++)g.fillText(i,93*Math.sin(i*Math.PI/6),-93*Math.cos(i*Math.PI/6))
+ g.rotate(.5);g.fillRect(-5,-72,10,80);g.rotate(-1.3);g.fillRect(-6,-53,12,62)
+ const tex=new T.CanvasTexture(face);tex.colorSpace=T.SRGBColorSpace
+ const clock=new T.Mesh(new T.PlaneGeometry(1.84,1.84),new T.MeshBasicMaterial({map:tex}))
+ for(let i=0;i<4;i++){
+  const c=clock.clone(),a=i*Math.PI/2
+  c.position.set(1.845*Math.sin(a),11,1.845*Math.cos(a));c.rotation.y=a;group.add(c)
+ }
+ const sign=document.createElement('canvas');sign.width=512;sign.height=256
+ const pen=sign.getContext('2d')
+ pen.fillStyle='#ffbf16';pen.fillRect(0,0,512,256);pen.strokeStyle='#282222';pen.lineWidth=12;pen.strokeRect(0,0,512,256)
+ pen.fillStyle='#161713';pen.textAlign='center'
+ pen.font='bold 72px sans-serif';pen.fillText('ಕೋಲಾರ',256,82,474)
+ pen.font='bold 66px sans-serif';pen.fillText('कोलार',256,155,470)
+ pen.font='bold 85px sans-serif';pen.fillText('KOLAR',256,236)
+ const board=new T.CanvasTexture(sign);board.colorSpace=T.SRGBColorSpace
+ const panel=new T.Mesh(new T.PlaneGeometry(5,2.5),new T.MeshBasicMaterial({map:board}))
+ panel.position.set(697.5,3.2,915);panel.rotation.y=1.87;scene.add(panel)
+ dome(-80,8,-13,4.2,0xf1e9cf,scene)
+ dome(-52,6.75,-89,5.4,0x49917e,scene)
+ dome(-39.5,6.8,-79,3.4,0xfaf1dc,scene)
+ dome(90,7.2,18,3.2,0x6eab90,scene)
+ const hills=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),new T.MeshLambertMaterial({flatShading:true}),110)
+ const o=new T.Object3D(),color=new T.Color()
+ for(let i=0;i<110;i++){
+  o.position.set(-2376-(i%9)*5,1+i%6,-1060+Math.sin(i*4)*83)
+  o.scale.set(4+i%5,4+i%8,6);o.rotation.y=i;o.updateMatrix()
+  hills.setMatrixAt(i,o.matrix);hills.setColorAt(i,color.set([0xac8263,0xc6a07a,0x9f805f][i%3]))
+ }
+ scene.add(hills)
+}
+export function tower(box){
+ const ivory=0xf5f1e3
+ for(let i=0;i<40;i++){
+  const r=i*Math.PI/20,x=Math.sin(r)*5,z=Math.cos(r)*5
+  box(x,.21,z,.81,.42,.32,ivory,r)
+  box(x,.85,z,.055,1,.055,ivory,r)
+  box(x,1.32,z,.82,.065,.08,ivory,r)
+ }
+ for(const [y,w,h,c] of [[2.15,4.35,4.3,ivory],[4.2,4.55,.22,ivory],[6.15,3.85,3.8,ivory],[8.25,3.8,.61,0x087346],[8.87,3.8,.64,ivory],[9.5,3.8,.64,0xef772d],[11.26,3.65,2.9,ivory],[12.78,4.32,.32,ivory],[14.93,.22,.6,0xb98436],[15.5,.09,.8,0xad832c]])box(0,y,0,w,h,w,c)
+ for(let i=0;i<4;i++){
+  const a=i*Math.PI/2,c=Math.cos(a),s=Math.sin(a)
+  function panel(u,y,d,w,h,col){box(d*s+u*c,y,d*c-u*s,w,h,.046,col,a)}
+  for(const [y,d] of [[1.65,2.19],[6.05,1.94]]){
+   panel(0,y,d,1.03,2.23,0x6a7974)
+   for(let j=-3;j<=3;j++)panel(j*.14,y,d+.05,.06,2.23,ivory)
+   for(let k=-5;k<=5;k++)panel(0,y+k*.2,d+.07,1.05,.07,ivory)
+   for(let j=-5;j<=5;j++)panel(j*.1,y+1.09+Math.sqrt(25-j*j)*.05,d,.11,.35,0x81918d)
+  }
+ }
+}
+export function district(p,box,lines){
+ const close=(x,z)=>dist(p,[x,z])<190
+ rails(p,box,lines)
+ for(const id of ['496076075','868202181','510645556']){
+  const path=zones[id]
+  for(let i=1;i<path.length;i++){
+   const a=path[i-1],b=path[i],r=Math.atan2(b[0]-a[0],b[1]-a[1])
+   const [x,z]=mix(a,b,.5)
+   if(close(x,z))box(x,.82,z,.38,1.64,dist(a,b),0xd3ac7d,r)
+  }
+ }
+ if(close(1287,-616)){
+  for(const j of [-1,1])box(1287+j*4,3,-616,4,6,8,0xa58966)
+  for(let i=0;i<7;i++){
+   const y=6+i*1.58,w=13-i*1.25
+   box(1287,y,-616,w,.42,w*.65,0x997854)
+   box(1287,y+.82,-616,w-.94,1.23,w*.58,0xd8bd8a)
+   for(let j=-2;j<=2;j++)for(const side of [-1,1])box(1287+j*w*.16,y+.86,-616+side*w*.31,.52,1.15,.58,0xb59766)
+  }
+  for(let j=-2;j<=2;j++)box(1287+j,17.45,-616,.42,1,.45,0xc19a48)
+ }
+ if(close(1339,-693)){
+  box(1339,2.6,-693,24,5.2,17,0x988161)
+  for(let i=0;i<4;i++)box(1339,5.6+i,-686,12-i*2,1.1,6-i,0xb69979)
+  for(const k of [-1,1])box(1339+3*k,2.4,-682,3,4.8,6,0xb59e7d)
+  box(1339,5,-682,10,1,6,0xc9af80)
+  box(1339,2,-684,3,4,1,0x423a32)
+ }
+ if(close(-78,-15)){
+  box(-80,3.8,-13,14,7.6,14,0xece1c7)
+  box(-80,7.6,-13,15,.56,15,0xfdf5eb)
+  for(const side of [-1,1])for(const k of [-1,1]){
+   box(-80+side*6.7,5,-13+k*6.7,.94,10,.94,0xf6f1dc)
+   box(-80+side*6.7,10,-13+k*6.7,1.2,.75,1.2,0xc6974c)
+  }
+  for(let j=-1;j<=1;j++)box(-72.95,2.5,-13+4*j,.14,4.6,2.3,0x665843)
+ }
+ if(close(90,18)){
+  for(const k of [-1,1]){
+   box(94,5,18+4*k,1,10,1,0xfbf6e8)
+   box(94,9,18+4*k,1.5,.5,1.5,0x438266)
+  }
+  for(let j=-1;j<=1;j++)box(94.1,2.2,18+2.4*j,.24,4,1.4,0x346658)
+ }
+ if(close(698,913)){
+  for(const t of [-2.25,2.25])box(697.5+.3*t,1.1,915+t,.17,2.2,.17,0x342f2b)
+  for(let i=-32;i<32;i++)box(699.2+i*.3,.36,915+i,.45,.72,1.05,i%2?0xc34739:0xfff7dd,.3)
+  box(696,.31,915,6,.62,68,0x9d907c,.3)
+  for(const z of [880,905,930]){
+   const x=690+(z-913)*.31
+   box(x,4.5,z,6,.4,23,0x34718c,.3)
+   for(const t of [-8,0,8])box(x+t*.31,2.2,z+t,.32,4.4,.32,0x444848)
+  }
+ }
+ if(close(234,-546)){
+  box(216,5,-550,14,.55,53,0x36778b,-.17)
+  for(let i=-2;i<=2;i++){
+   const x=224-i*2,z=-550+i*10
+   box(x-6,2.4,z,.36,5,.36,0x565458)
+   box(x,1,z,10,1.6,2.7,0xb52c1c,.16)
+   box(x,2.32,z,9.8,1.24,2.6,0x223746,.16)
+   box(x,3,z,10,.2,2.7,0xf7e7c7,.16)
+   for(let t=-4;t<=4;t++)box(x+t,2.32,z+1.31-t*.16,.11,1.23,.16,0xe3ceb4,.16)
+   for(const k of [-3,3])box(x+k,.48,z+1.12-k*.16,1,.95,.6,0x222528)
+  }
+ }
+ if(close(-2351,-1047)){
+  const path=zones['72098813']
+  for(let i=1;i<path.length;i++){
+   const a=path[i-1],b=path[i],l=dist(a,b)
+   for(let t=0;t<l;t+=.7){
+    const [x,z]=mix(a,b,t/l)
+    box(x,.2,z,3,.45,.61,0xc2ab83,Math.atan2(b[0]-a[0],b[1]-a[1]))
+   }
+  }
+ }
+}

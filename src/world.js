@@ -1,0 +1,194 @@
+import {divider} from './median.js'
+import {districts} from './city.js'
+import {width,height as bodyHeight,length as bodyLength,wheelRadius} from './vehicle.js'
+import {prayerLane} from './passage.js'
+import {obstacles,scenery} from './clearance.js'
+import {circle} from './circle.js'
+import {pilot,trim} from './pilot.js'
+import {junction} from './junction.js'
+import {daylight} from './light.js'
+import {cab} from './cab.js'
+import {district,skyline,tower,prepare} from './places.js'
+import {activity,lights} from "./approach.js"
+import {crossing,deck} from './bridge.js'
+import {street,footprints} from './street.js'
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {water} from './water.js'
+import {delta} from './drive.js'
+import * as T from 'three'
+import {cell,nearby,gap,dist,mix} from './roads.js'
+export function world(places,features,buildings,lots,data,pilotBuildings,canopy,[areas,,paths]){
+ const renderer=new T.WebGLRenderer({canvas:document.querySelector('#view'),antialias:true})
+ const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.1,250)
+ let glance=0,drag=null
+ const view=renderer.domElement
+ view.addEventListener('pointerdown',e=>{
+  view.setPointerCapture(e.pointerId)
+  drag={x:e.clientX,id:e.pointerId,from:glance}
+ })
+ view.addEventListener('pointermove',e=>{
+  if(drag?.id===e.pointerId)glance=drag.from+(e.clientX-drag.x)/innerWidth*4.5
+ })
+ view.onlostpointercapture=()=>{drag=null}
+ obstacles(pilotBuildings,buildings,features)
+ const lines=prepare(data)
+ skyline(scene)
+ circle(scene)
+ water(scene,features)
+ footprints(scene,buildings.filter(([pts])=>pts.every(pt=>Math.hypot(...pt)>500)))
+ pilot(scene,pilotBuildings)
+ scene.add(cam)
+ const interior=cab(cam)
+ function resize(){
+ cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<.85?78:62;cam.updateProjectionMatrix()
+ renderer.setSize(innerWidth*Math.min(1,1000/innerWidth),innerHeight*Math.min(1,1000/innerWidth),false)
+ }
+ resize();window.addEventListener('resize',resize)
+ const cube=new T.BoxGeometry(),mat=new T.MeshLambertMaterial()
+ const city=new T.InstancedMesh(cube,mat,16000),auto=new T.Group()
+ city.frustumCulled=false;scene.add(city,auto)
+ const obj=new T.Object3D(),color=new T.Color()
+ function box(x,y,z,w,h,l,c,a=0,pitch=0,solid=true){
+ if(city.count>=16000)return
+ if(solid)scenery.box(x,y,z,w,h,l,a)
+ obj.position.set(x,y,z);obj.rotation.set(pitch,a,0,"YXZ");obj.scale.set(w,h,l);obj.updateMatrix()
+ city.setMatrixAt(city.count,obj.matrix);city.setColorAt(city.count++,color.set(c))
+ }
+ const dark=0x20252b,yellow=0xffb514,green=0x008251
+ const sx=width/1.70,sy=bodyHeight/2.06
+ function part(x,y,z,w,h,l,c){
+ w*=sx;h*=sy;x*=sx;y*=sy
+ const m=new T.Mesh(new RoundedBoxGeometry(w,h,l,2,Math.min(.21,w/3,h/3,l/3)),new T.MeshLambertMaterial({color:c}))
+ m.position.set(x,y,z);auto.add(m);return m
+ }
+ part(0,.67,0,1.46,.7,2.36,green)
+ part(0,1.54,0,1.5,.99,2.26,yellow)
+ part(0,1.49,1.11,1.24,.64,.16,0x17212b)
+ part(0,1.49,1.16,1.16,.54,.09,0x46616d)
+ part(0,1.54,1.19,.98,.035,.04,0x90b9b9)
+ for(const i of [-1,1]){
+  part(i*.47,1.39,1.201,.065,.29,.025,0x223544)
+  part(i*.42,1.27,1.205,.29,.085,.025,0x293a42)
+  part(i*.79,.44,.89,.12,.25,.63,0x142125)
+ }
+ part(0,1.11,1.132,1.36,.04,.04,0x1b2728)
+ part(0,1.94,0,1.6,.24,2.46,0xf6a609)
+ part(0,1.865,0,1.63,.056,2.49,0x30271d)
+ part(0,.36,1.24,1.56,.12,.16,dark)
+ part(0,.6,1.2,.63,.19,.06,yellow)
+ const plate=document.createElement('canvas');plate.width=256;plate.height=64
+ const pen=plate.getContext('2d');pen.fillStyle='#ffbe18';pen.fillRect(0,0,256,64)
+ pen.fillStyle='#161b21';pen.font='bold 46px sans-serif';pen.fillText('KA 07  007',9,50,236)
+ const tex=new T.CanvasTexture(plate);tex.colorSpace=T.SRGBColorSpace
+ const number=new T.Mesh(new T.PlaneGeometry(.58*sx,.15*sy),new T.MeshBasicMaterial({map:tex}))
+ number.position.set(0,.6*sy,1.235);auto.add(number)
+ const lamps=[]
+ const wheels=[]
+ function wheel(x,z){
+ const mesh=new T.Mesh(new T.CylinderGeometry(wheelRadius,wheelRadius,.15,16),new T.MeshLambertMaterial({color:dark}))
+ mesh.geometry.rotateZ(Math.PI/2)
+ mesh.position.set(x*sx,wheelRadius+.014,z);auto.add(mesh);wheels.push(mesh)
+ }
+ wheel(0,1.32+wheelRadius-bodyLength)
+ for(let y=.8;y<1;y+=.06)part(0,y,1.19,.65,.025,.03,dark)
+ part(0,1.02,1.2,1.42,.05,.03,0xffc747)
+ for(const i of [-1,1]){
+ wheel(i*.69,.79)
+ lamps.push(part(i*.59,.72,1.17,.16,.3,.16,0xd82314))
+ part(i*.59,.91,1.165,.15,.09,.16,0xffaa22)
+ part(i*.76,1.39,-.16,.04,.68,1.59,dark)
+ part(i*.86,1.42,-1,.16,.24,.1,dark)
+ }
+ const shadow=new T.Mesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({color:0x151019,transparent:true,opacity:.47,depthWrite:false}))
+ shadow.scale.set(1.13*sx,1.64,1);shadow.rotation.x=-Math.PI/2;shadow.position.set(.06,.066,.04);scene.add(shadow)
+ const populate=street(scene,lots,box,lines,canopy,districts(scene,areas))
+ const light=daylight(scene,renderer,city,mat)
+ const animate=activity(scene)
+ let last=''
+ document.getElementById('lots').onchange=()=>{last=''}
+ function build(p){
+ last=cell(p)+''
+ p=cell(p).map(v=>v*64+32)
+ city.count=0
+ scenery.clear()
+ box(p[0],-.25,p[1],600,.45,600,0xd9b78d)
+ const roads=nearby(p,3).filter(s=>gap(p,s)<198)
+
+ for(const [kind,pts] of features){
+ if(kind!=='tower'||dist(pts[0],p)>145)continue
+ const [x,z]=pts[0]
+
+ box(x,8,z,.42,16,.42,0x555856)
+ for(const h of [11,14,16])box(x,h,z,5,.22,.22,0x555856)
+ }
+ // Paths are visual context only. They never enter auto routing.
+ for(const [kind,pts] of paths)for(let i=1;i<pts.length;i++){
+  const a=pts[i-1],b=pts[i],length=dist(a,b)
+  if(!length||gap(p,{a,b,length})>175)continue
+  const [x,z]=mix(a,b,.5)
+  box(x,-.004,z,kind==='track'?2.4:1.15,.005,length+.25,kind==='steps'?0x9a8978:0xc09970,Math.atan2(b[0]-a[0],b[1]-a[1]))
+ }
+ district(p,box,lines)
+ junction(p,box)
+ divider(p,box)
+ if(dist(p,[-220,96])<420)lights(box)
+ for(const s of roads){
+ if(crossing.has(s.id)){deck(s,box);continue}
+ const {a,b,w,angle:r,length:l}=s,[x,z]=mix(a,b,.5)
+ box(x,.001,z,w+.78,.016,l+1.9,0xad9a83,r)
+ box(x,.014,z,w,.032,l+1.7,0x50515a,r)
+ if(w>=4.5&&l>11)for(const side of [-1,1]){
+  const edge=side*(w/2-.16)
+  box(x+Math.cos(r)*edge,.037,z-Math.sin(r)*edge,.07,.01,l-4,0xdac7a3,r)
+ }
+ if(w>=6&&!s.oneway)for(let t=4;t<l;t+=7){
+ const [u,v]=mix(a,b,t/l)
+ box(u,.041,v,.12,.012,2.8,0xffefcb,r)
+ }
+ }
+ trim(p,box)
+ populate(p)
+ if(Math.hypot(...p)<165)tower(box)
+ city.instanceMatrix.needsUpdate=true;city.instanceColor.needsUpdate=true
+ }
+ let cameraYaw,previous,previousSpeed=0,sway=0
+ return (driver,dt)=>{
+ const {p,r,speed,steer,km,height}=driver
+ const rebuilt=last!==cell(p)+''
+ if(rebuilt)build(p)
+ if(previous!==driver)cameraYaw=r
+ previous=driver
+ cameraYaw+=delta(r,cameraYaw)*(1-Math.exp(-dt*6))
+ shadow.position.set(p[0]+.08,height+.066,p[1]+.04);shadow.rotation.order='YXZ';shadow.rotation.y=r
+ for(const light of lamps)light.material.emissive.set(speed<previousSpeed||speed===0?0xe22408:0x220000)
+ previousSpeed=speed
+ const moving=Math.min(1,Math.abs(speed)/5)
+ auto.position.set(p[0],height+.012*moving*Math.sin(km*2),p[1])
+ auto.rotation.set(0,r,-steer*moving*.055,'YXZ')
+ wheels.forEach(w=>w.rotation.x=-km/wheelRadius)
+ const entering=driver.goal===prayerLane?Math.max(0,1-driver.km/9):0
+ const arm=(cam.aspect<.85?6.4:5.9+moving*.7)+entering*1.5
+ cam.position.set(p[0]+Math.sin(cameraYaw)*arm,height+3.03,p[1]+Math.cos(cameraYaw)*arm)
+ cam.lookAt(p[0]-Math.sin(r)*3,height+(cam.aspect<.85?.6:1.66)+entering*1.72,p[1]-Math.cos(r)*3)
+ const seated=interior(speed,steer)
+ auto.visible=shadow.visible=!seated
+ sway+=(steer*moving-sway)*(1-Math.exp(-dt*5))
+ if(seated){
+  const yaw=r+sway*.05
+  cam.position.set(p[0]-.58*Math.sin(r),height+1.55*sy+moving*.016*Math.sin(km*1.73),p[1]-.58*Math.cos(r))
+  cam.rotation.set(-.055,yaw,-sway*.035,'YXZ')
+ }else cam.rotateZ(-sway*.022)
+ if(!drag)glance*=Math.exp(-dt*5)
+ if(Math.abs(glance)>.001){
+  if(seated)cam.rotateY(glance)
+  else{
+   const yaw=cameraYaw+glance
+   cam.position.set(p[0]+Math.sin(yaw)*arm,height+3.03,p[1]+Math.cos(yaw)*arm)
+   cam.lookAt(p[0],height+1.42,p[1])
+  }
+ }
+ light(p,cam,rebuilt)
+ animate(p,dt)
+ renderer.render(scene,cam)
+ }
+}

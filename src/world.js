@@ -23,7 +23,7 @@ import {daylight} from './light.js'
 import {cab} from './cab.js'
 import {district,skyline,tower,prepare} from './places.js'
 import {activity,lights} from "./approach.js"
-import {crossing,deck} from './bridge.js'
+import {crossing,deck,elevation} from './bridge.js'
 import {street,footprints} from './street.js'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {water} from './water.js'
@@ -58,7 +58,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  campusSign(scene)
  water(scene,features)
  footprints(scene,buildings.filter(([pts])=>pts.every(pt=>Math.hypot(...pt)>500)&&!busStandFootprint(pts)))
- pilot(scene,pilotBuildings,new Set([showroom,...mission.fronts.map(f=>f.building)]))
+ pilot(scene,pilotBuildings,new Set([showroom,...mission.fronts.map(f=>f.building)]),mission.styles||{})
  scene.add(cam)
  const interior=cab(cam)
  const groundPatch=tunnelGround(scene)
@@ -147,15 +147,15 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  if(kind!=='tower'||dist(pts[0],p)>145)continue
  const [x,z]=pts[0]
 
- box(x,8,z,.42,16,.42,0x555856)
- for(const h of [11,14,16])box(x,h,z,5,.22,.22,0x555856)
+ box(x,8+grade(x,z),z,.42,16,.42,0x555856)
+ for(const h of [11,14,16])box(x,h+grade(x,z),z,5,.22,.22,0x555856)
  }
  // Paths are visual context only. They never enter auto routing.
  for(const [kind,pts] of paths)for(let i=1;i<pts.length;i++){
   const a=pts[i-1],b=pts[i],length=dist(a,b)
   if(!length||gap(p,{a,b,length})>175)continue
   const [x,z]=mix(a,b,.5)
-  box(x,-.004,z,kind==='track'?2.4:1.15,.005,length+.25,kind==='steps'?0x9a8978:0xb78057,Math.atan2(b[0]-a[0],b[1]-a[1]),0,false,kind==='steps'?0:-1)
+  box(x,grade(x,z)-.004,z,kind==='track'?2.4:1.15,.005,length+.25,kind==='steps'?0x9a8978:0xb78057,Math.atan2(b[0]-a[0],b[1]-a[1]),0,false,kind==='steps'?0:-1)
  }
  district(p,box,lines)
  junction(p,box)
@@ -180,7 +180,10 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  const {a,b,angle:r,length:l}=s,[x,z]=mix(a,b,.5)
  // Preserve the gently rolling packed dirt access between the trucks.
  if(s.id==='133641655'&&a[0]>=143&&b[0]>=151){
-  box(x,.004,z,7.4,.033,l+.6,0xc6a273,r,0,false,-1)
+  for(let j=0,n=Math.ceil(l/2.5);j<n;j++){
+   const u=mix(a,b,j/n),v=mix(a,b,(j+1)/n),q=mix(u,v,.5)
+   box(q[0],grade(...q)+.004,q[1],7.4,.033,l/n+.08,0xc6a273,r,-Math.atan2(grade(...v)-grade(...u),l/n),false,-1)
+  }
   continue
  }
  surfaces.push(s)
@@ -204,7 +207,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  previousSpeed=speed
  const moving=Math.min(1,Math.abs(speed)/5)
  auto.position.set(p[0],height+.012*moving*Math.sin(km*2),p[1])
- const pitch=Math.atan((grade(p[0]-Math.sin(r),p[1]-Math.cos(r))-grade(p[0]+Math.sin(r),p[1]+Math.cos(r)))/2)
+ const pitch=Math.atan((elevation([p[0]-Math.sin(r),p[1]-Math.cos(r)],height)-elevation([p[0]+Math.sin(r),p[1]+Math.cos(r)],height))/2)
  auto.rotation.set(pitch,r,-steer*moving*.055,'YXZ')
  wheels.forEach(w=>w.rotation.x=-km/wheelRadius)
  const entering=driver.goal===prayerLane?Math.max(0,1-driver.km/9):0
@@ -217,8 +220,8 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  const cameraHeight=fieldLook?16:3.03-.68*underWeight
  cam.position.set(p[0]+Math.sin(cameraYaw)*arm,height+cameraHeight,p[1]+Math.cos(cameraYaw)*arm)
  cam.lookAt(p[0]-Math.sin(r)*3,height+(cam.aspect<.85?.6:1.66)+entering*1.72+(viewing?3.38:0),p[1]-Math.cos(r)*3)
- if(tankLook)cam.lookAt(159,6,-249)
- if(looking&&driver.site.name==='MB Road · bank')cam.lookAt(219,4.25,-365)
+ if(tankLook)cam.lookAt(159,6+grade(159,-249),-249)
+ if(looking&&driver.site.name==='MB Road · bank')cam.lookAt(219,4.25+grade(219,-365),-365)
  if(fieldLook)cam.lookAt(fieldCenter[0],-14,fieldCenter[1])
  const seated=interior(speed,steer)
  auto.visible=shadow.visible=!seated

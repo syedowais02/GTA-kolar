@@ -39,15 +39,15 @@ for(let d=0;d<32;d+=.5)for(const offset of [-1.25,0,1.25]){
 
 for(let t=0;t<=1;t+=.025){
  const p=mix(from,to,t)
- assert.ok(!scenery.blocked(p,0,false),'Concourse center blocked at '+p)
+ assert.ok(!scenery.blocked(p,grade(...p),false),'Concourse center blocked at '+p)
  const d=[to[0]-from[0],to[1]-from[1]],n=Math.hypot(...d)
  for(const width of [-3,-1.5,1.5,3]){
   const q=[p[0]+d[1]*width/n,p[1]-d[0]*width/n]
-  assert.ok(!scenery.blocked(q,0,false),'Concourse width obstructed at '+q)
+  assert.ok(!scenery.blocked(q,grade(...q),false),'Concourse width obstructed at '+q)
  }
 }
 for(const road of nearby(busStandCenter,3))for(let t=0;t<=road.length;t+=.5){
  const p=mix(road.a,road.b,t/road.length)
- assert.ok(!scenery.blocked(p,0,true),'Terminal detail blocks mapped street '+road.id)
+ assert.ok(!scenery.blocked(p,grade(...p),true),'Terminal detail blocks mapped street '+road.id)
 }
 console.log('Station perimeter '+perimeter.length+' checked sections, front forecourt and mapped streets clear, '+group.userData.stallCount+' scenic stalls, '+group.userData.busCount+' bus props',from,to)

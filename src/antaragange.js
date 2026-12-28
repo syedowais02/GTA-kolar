@@ -1,4 +1,6 @@
 import * as T from 'three'
+import {terrainBase,terrainBounds} from './mb-terrain.js'
+export {terrainBase}
 import {dist,gap,mix,nearby,route} from './roads.js'
 
 // SH99 / service way 792925957 / Antaragange Road 495847903.
@@ -13,12 +15,12 @@ export function planDescent(driver){
  driver.goal=lowerRoad
  driver.end=lowerRoad
 }
-export const slopeBounds=[64,284,-522,-250]
+export const slopeBounds=terrainBounds
 function ease(t){
  const u=Math.min(1,Math.max(0,t))
  return u*u*(3-2*u)
 }
-export function grade(x,z){
+export function splitLevelOffset(x,z){
  if(x<=64||x>=284||z<=-522||z>=-250)return 0
  const west=276.7+(-441.4-z)*.51-x
  const north=-444.7+(x-260.2)*.20-z
@@ -27,9 +29,10 @@ export function grade(x,z){
  const drop=(.76*ease((-z-254)/57)+.49*ease((-z-311)/129))
  return -drop*ease((west-4)/14)*ease((x-64)/95)*(1-ease((north-10.7)/3.2))||0
 }
+export function grade(x,z){return terrainBase(x,z)+splitLevelOffset(x,z)}
 export function slopeGround(scene,material){
  const [a,b,c,d]=slopeBounds
- const g=new T.PlaneGeometry(b-a,d-c,(b-a)/2,(d-c)/2)
+ const g=new T.PlaneGeometry(b-a,d-c,Math.ceil((b-a)/2.5),Math.ceil((d-c)/2.5))
  g.rotateX(-Math.PI/2).translate((a+b)/2,0,(c+d)/2)
  const pos=g.attributes.position
  for(let i=0;i<pos.count;i++)pos.setY(i,grade(pos.getX(i),pos.getZ(i))-.045)

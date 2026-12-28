@@ -32,11 +32,11 @@ export function yardBuildings(blocks){
 }
 export function yardCollisions(p,scenery){
  if(dist(p,front)>240)return
- for(const [x,z] of tanks)scenery.box(x,.68,z,11.3,1.36,11.3)
- scenery.box(158,.65,-242.8,28,1.3,.33)
- for(const [x,z] of tempos)scenery.box(x,1.25,z,1.82,2.5,4.5,Math.PI/2)
+ for(const [x,z] of tanks)scenery.box(x,.68+grade(x,z),z,11.3,1.36,11.3)
+ scenery.box(158,.65+grade(158,-242.8),-242.8,28,1.3,.33)
+ for(const [x,z] of tempos)scenery.box(x,1.25+grade(x,z),z,1.82,2.5,4.5,Math.PI/2)
  for(const [x,z] of parked)scenery.box(x,grade(x,z)+1.25,z,1.82,2.5,4.5,-.46)
- for(const [x,z] of lorries)scenery.box(x,1.52,z,2.49,3.04,8.3,1.46)
+ for(const [x,z] of lorries)scenery.box(x,1.52+grade(x,z),z,2.49,3.04,8.3,1.46)
 }
 export function tankYard(scene){
  const parts=[]
@@ -44,7 +44,7 @@ export function tankYard(scene){
  function put(g,x,y,z,col,r=0){
   const geom=g.index?g.toNonIndexed():g
   geom.deleteAttribute('uv')
-  geom.rotateY(r).translate(x,y,z)
+  geom.rotateY(r).translate(x,y+grade(x,z),z)
   const tint=new T.Color(col),rgb=new Float32Array(geom.attributes.position.count*3)
   for(let i=0;i<rgb.length;i+=3)tint.toArray(rgb,i)
   geom.setAttribute('color',new T.BufferAttribute(rgb,3))
@@ -75,15 +75,15 @@ export function tankYard(scene){
  box(158,1.36,-242.8,28.2,.11,.45,0xb5a689)
  for(let i=0;i<28;i++)for(let j=0;j<4;j++)
   box(144.5+i,.17+j*.33,-242.8,.987,.319,.33,[0xa79981,0x8e8271,0xbcae91][(j+i*2+Math.floor(i/3))%3])
- function frame([x,z],r,h=0){
+ function frame([x,z],r){
   const c=Math.cos(r),s=Math.sin(r)
-  return (u,y,v,w,h,l,col)=>box(x+c*u+s*v,y+h,z-s*u+c*v,w,h,l,col,r)
+  return (u,y,v,w,h,l,col)=>box(x+c*u+s*v,y,z-s*u+c*v,w,h,l,col,r)
  }
  function truck(pt,i,big,angle){
   const r=angle??(big?1.46:Math.PI/2),k=big?1.23:1,w=big?2.46:1.82,l=big?8.3:4.5
   const body=big?0xb84221:i%2?yellow:0xf3ebcf
   const tarp=[0x458053,0x596461,0x336184,0x456355][i]
-  const part=frame(pt,r,grade(...pt)),nose=l/2,bed=l-1.63*k
+  const part=frame(pt,r),nose=l/2,bed=l-1.63*k
   part(0,.57*k,0,w-.12,.32,l,dark)
   part(0,1.38*k,nose-.78*k,w,1.72*k,1.56*k,body)
   part(0,1.72*k,nose,w-.21,.71*k,.035,glass)
@@ -108,7 +108,7 @@ export function tankYard(scene){
    for(const v of [-l*.32,nose-.83*k])for(const [rad,depth,col] of [[.36,.23,dark],[.18,.25,0x958e7f]]){
     const u=side*(w/2-.09)
     put(new T.CylinderGeometry(rad*k,rad*k,depth,12).rotateZ(Math.PI/2),
-     pt[0]+Math.cos(r)*u+Math.sin(r)*v,.36*k+grade(...pt),pt[1]-Math.sin(r)*u+Math.cos(r)*v,col,r)
+     pt[0]+Math.cos(r)*u+Math.sin(r)*v,.36*k,pt[1]-Math.sin(r)*u+Math.cos(r)*v,col,r)
    }
   }
  }
@@ -149,6 +149,6 @@ export function tankYard(scene){
  ctx.font='bold 39px sans-serif';ctx.fillText('TV   •   AUDIO   •   HOME APPLIANCES',512,217)
  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace
  const sign=new T.Mesh(new T.PlaneGeometry(12.8,3.12),new T.MeshBasicMaterial({map:tex}))
- sign.rotation.y=yaw;sign.position.set(front[0]+.52*Math.sin(yaw),4.51,front[1]+.52*Math.cos(yaw))
+ sign.rotation.y=yaw;sign.position.set(front[0]+.52*Math.sin(yaw),4.51+grade(...front),front[1]+.52*Math.cos(yaw))
  scene.add(sign)
 }

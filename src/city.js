@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {inside} from './places.js'
 import {mix} from './roads.js'
+import {grade} from './antaragange.js'
 
 const grass={park:0x89a65c,stadium:0x91ad60,pitch:0x9eaf69,playground:0xabb870,farmland:0xb4b969,scrub:0x999c5f}
 const paving={industrial:0xb2a796,railway:0xad9984,garages:0xb0a898,commercial:0xc8ad91}
@@ -17,7 +18,7 @@ export function districts(scene,areas){
   const color=new T.Color(grass[kind]||paving[kind]||0xcbbba2)
   // The graded ground and station apron supply these surfaces.
   if(!['496076047','496076059'].includes(id))for(const tri of indices)for(const i of tri){
-   positions.push(points[i].x,-.012,points[i].y)
+   positions.push(points[i].x,grade(points[i].x,points[i].y)-.012,points[i].y)
    colors.push(color.r,color.g,color.b)
   }
   const bounds=new T.Box2().setFromPoints(outer)

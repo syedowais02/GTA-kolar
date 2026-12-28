@@ -30,28 +30,35 @@ function plaster(){
  return map
 }
 export const bazaar=[]
-const walls=[]
+const walls=[],roofDetails=[]
 const fronts=new Map([
  ['overture:7d15df31-6b15-4b48-ac1f-f4321e3b3769',[0,1]],
  ['overture:229a26ca-9aa4-442f-9896-af65c074cabb',[4,5,7]]
 ])
-export function pilot(scene,buildings,shops=new Set()){
+export function pilot(scene,buildings,shops=new Set(),styles={}){
  const cells=new Map(),palette=[0xf4c491,0xe7debc,0xa1c9ba,0xfce6cb,0xe8b5a2,0xb7ccde,0xffdfae]
  const mat=new T.MeshLambertMaterial({map:plaster(),vertexColors:true,side:T.FrontSide})
- bazaar.length=walls.length=0
- for(const [id,estimate,[ring]] of buildings){
+ bazaar.length=walls.length=roofDetails.length=0
+ for(const [id,estimate,[originalRing]] of buildings){
+  const ring=originalRing.slice()
   if(id===worshipOutline||estimate===null||id==='osm:way/510645556')continue // existing tomb compound model
   const key=ring[0].map(n=>Math.floor(n/128)).join()
   if(!cells.has(key))cells.set(key,{pos:[],uv:[],rgb:[]})
   const {pos,uv,rgb}=cells.get(key)
   const h=estimate
+  const center=ring.reduce((a,b)=>[a[0]+b[0]/ring.length,a[1]+b[1]/ring.length],[0,0]),base=grade(...center),style=styles[id]
   const tint=new T.Color(palette[Array.from(id).reduce((n,c)=>n+c.charCodeAt(0),0)%palette.length])
+  if(style)tint.set([0xd9ccad,0xe1ad93,0xadaeac,0xa3bfaf,0xf0e0ca,0xbed0bf,0xc9baca][style.style%7])
   if(campusBlocks.has(id))tint.set(0xffe0ae)
   // Near the directory-reported government school: neutral cream/pink
   // context treatment. Exact school block identity is not confirmed.
   if(schoolContextIds.has(id))tint.set(0xefdcca)
   function vertex([x,z],y,u=.1,v=.65,shade=1){
-   pos.push(x,y===0?grade(x,z):y,z);uv.push(u,v);rgb.push(tint.r*shade,tint.g*shade,tint.b*shade)
+   pos.push(x,y===0?grade(x,z)-.08:base+y,z);uv.push(u,v);rgb.push(tint.r*shade,tint.g*shade,tint.b*shade)
+  }
+  if(style&&h>4.4&&ring.length>=4){
+   const cross=([x,z])=>{let odd=false;for(let i=0;i<ring.length;i++){const [a,b]=ring[i],[c,d]=ring[(i+1)%ring.length];if((b>z)!==(d>z)&&x<a+(c-a)*(z-b)/(d-b))odd=!odd}return odd}
+   if([[-.8,-.8],[.8,-.8],[.8,.8],[-.8,.8]].every(([x,z])=>cross([center[0]+x,center[1]+z])))roofDetails.push({center,h:base+h,style})
   }
   const points=ring.map(([x,z])=>new T.Vector2(x,z))
   if(!T.ShapeUtils.isClockWise(points)){ring.reverse();points.reverse()}
@@ -63,7 +70,7 @@ export function pilot(scene,buildings,shops=new Set()){
    const u=Math.max(1,Math.round(length/3.55)),v=Math.max(1,Math.round(h/3.4))
    if(length>3){
     const [x,z]=mix(a,b,.5)
-    walls.push([x,z,h,length,Math.atan2(a[1]-b[1],b[0]-a[0]),fronts.has(id)||shops.has(id),campusBlocks.has(id)])
+    walls.push([x,z,h,length,Math.atan2(a[1]-b[1],b[0]-a[0]),fronts.has(id)||shops.has(id),campusBlocks.has(id),base,style])
    }
    const blank=length<2.4
    const U=blank ? .1 : u,V=blank ? .65 : v
@@ -92,13 +99,29 @@ export function pilot(scene,buildings,shops=new Set()){
 // Projecting ledges and entrance details along the actual polygon edges.
 export function trim(p,box){
  if(Math.hypot(...p)>930)return
- for(const [x,z,h,w,r,isShop,campus] of walls){
+ for(const {center:[x,z],h,style} of roofDetails){
+  if(dist([x,z],p)>138||style.style%3!==0)continue
+  box(x,h+.46,z,1.24,.92,1.11,style.style%2?0x322d28:0xc7a243,0,0,false)
+  box(x,h+.95,z,1.3,.13,1.16,style.style%2?0x46413b:0xb99a43,0,0,false)
+ }
+ for(const [x,z,h,w,r,isShop,campus,base,style] of walls){
   if((x-p[0])**2+(z-p[1])**2>(campus?245:135)**2)continue
   const c=Math.cos(r),s=Math.sin(r)
   function beam(u,y,v,width,height,depth,color){
-   box(x+c*u+s*v,y+(y<2.5?grade(x+c*u+s*v,z-s*u+c*v):0),z-s*u+c*v,width,height,depth,color,r)
+   box(x+c*u+s*v,y+base,z-s*u+c*v,width,height,depth,color,r)
   }
-  beam(0,h,.02,w+.14,.22,.42,0xffedd0)
+  beam(0,h,.02,w+.14,.22,.42,style?0xc2b7a5:0xffedd0)
+  if(style){
+   beam(0,h+.24,0,w,.47,.18,0xb0a79a)
+   if(h>6&&w>4.5&&style.style%3===0){
+    const floors=Math.max(2,Math.round(h/3.2))
+    for(let f=1;f<floors;f++){
+     const y=f*h/floors
+     beam(0,y,.32,w*.78,.16,.64,0xd2c7b5)
+     beam(0,y+.42,.55,w*.75,.64,.09,0x637174)
+    }
+   }
+  }
   if(campus){
    beam(0,h+.19,0,w,.43,.28,0x974d3e)
    beam(0,.37,0,w,.68,.21,0x874839)

@@ -1,5 +1,6 @@
 import {treeIsland} from './circle.js'
 import {busStandFootprint} from './busstand.js'
+import {grade} from './antaragange.js'
 import {width,height as bodyHeight} from './vehicle.js'
 const radius=width/2
 import {cell,gap,dist} from './roads.js'
@@ -19,7 +20,8 @@ function index(){
  function blocked(p,h,onRoad){return cells.get(cell(p)+'')?.some(test=>test(p,h,onRoad))||false}
  function box(x,y,z,w,height,l,angle=0){
   const top=y+height/2,bottom=y-height/2
-  if((top<.32&&(bottom>=-.4||height<.5))||bottom>8)return
+  const base=grade(x,z)
+  if((top<base+.32&&(bottom>=base-.4||height<.5))||bottom>base+8)return
   const r=Math.hypot(w,l)/2,c=Math.cos(angle),s=Math.sin(angle)
   add(x-r,z-r,x+r,z+r,([u,v],h)=>{
    if(top<h+.29||bottom>h+bodyHeight)return false

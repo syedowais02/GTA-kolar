@@ -20,7 +20,8 @@ export function footprints(scene,buildings){
   if([[-61.8,-32.1],[1361,-680.1],[705,936.4]].some(pt=>dist(pt,points[0])<.3))continue
   const shape=new T.Shape(points.slice(0,-1).map(([x,z])=>new T.Vector2(x,-z)))
   const geometry=new T.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false})
-  shapes.push(geometry.rotateX(-Math.PI/2))
+  const [x,z]=points.reduce((acc,v)=>[acc[0]+v[0]/points.length,acc[1]+v[1]/points.length],[0,0])
+  shapes.push(geometry.rotateX(-Math.PI/2).translate(0,grade(x,z),0))
  }
  if(shapes.length)scene.add(new T.Mesh(mergeGeometries(shapes),new T.MeshLambertMaterial({color:0xeacba6})))
 }
@@ -117,15 +118,15 @@ export function street(scene,lots,box,lines,canopy,areaAt,missionLot){
    const visible=canopy.filter(([x,z])=>(x-p[0])**2+(z-p[1])**2<range**2)
    visible.sort((a,b)=>dist(a,p)-dist(b,p))
    for(const sample of visible){
-    const [x,z,h,r]=sample
+    const [x,z,h,r]=sample,baseGrade=grade(x,z)
     if(leaves.count>=915)break
     const shade=Math.abs(Math.floor(x*31+z*19))%4
     const size=Math.min(r,h*.52)
-    crown(x,h-size*.83,z,size,[0x43703b,0x547e3c,0x698c40,0x3c683e][shade])
+    crown(x,baseGrade+h-size*.83,z,size,[0x43703b,0x547e3c,0x698c40,0x3c683e][shade])
     if(r>.75){
-     const y=h-size*.93
+     const y=baseGrade+h-size*.93
      const base=supports.get(sample),[u,v,top,width]=base
-     const fork=Math.min(top*.48,top-width*.83)
+     const fork=grade(u,v)+Math.min(top*.48,top-width*.83)
      if(base===sample){
       const w=.13+size*.12
       box(x,(fork+grade(x,z))*.5,z,w,fork-grade(x,z),w,0x624635,0,0,false)
@@ -135,7 +136,7 @@ export function street(scene,lots,box,lines,canopy,areaAt,missionLot){
      box((u+x)/2,(fork+y)/2,(v+z)/2,.18,.18,Math.hypot(length,y-fork)+.16,0x644932,angle,-Math.atan2(y-fork,length),false)
      if((x-p[0])**2+(z-p[1])**2<85**2){
       crown(x+size*.38,y,z-size*.34,size*.79,0x365e34)
-      crown(x-size*.27,h-size*.61,z+size*.18,size*.66,shade%2?0x789647:0x638b41)
+      crown(x-size*.27,baseGrade+h-size*.61,z+size*.18,size*.66,shade%2?0x789647:0x638b41)
      }
     }
    }
@@ -148,13 +149,13 @@ export function street(scene,lots,box,lines,canopy,areaAt,missionLot){
     const [x,z]=localPoint(u,v),h=3.45+(index%4)*.19
     function part(a,y,b,width,height,depth,color,pitch=0){
      const [px,pz]=localPoint(u+a,v+b)
-     box(px,y,pz,width,height,depth,color,yaw,pitch)
+     box(px,y+grade(x,z),pz,width,height,depth,color,yaw,pitch)
     }
     part(0,h/2,-1.95,w,h,3.85,[0xcab698,0xe8d8b3,0xb3baac][index%3])
     part(0,h,-1.91,w+.04,.14,4.12,0x9a8b77)
     part(0,.1,.42,w,.18,.99,0xb39c84)
     const shop=shops[index]
-    obj.position.set(x,1.78,z);obj.rotation.y=yaw
+    obj.position.set(x,1.78+grade(x,z),z);obj.rotation.y=yaw
     obj.scale.set((w-.14)/8.65,.92,1);obj.updateMatrix()
     shop.setMatrixAt(shop.count++,obj.matrix);obj.scale.setScalar(1)
     part(0,2.59,.61,w,.08,1.43,[0x9e6b47,0xe2caa0,0xb88a67][index%3],.21)
@@ -165,9 +166,9 @@ export function street(scene,lots,box,lines,canopy,areaAt,missionLot){
   if(dist(p,[-32,-5])<165){
    for(const [x,z,index,r,w] of bazaar){
     const c=Math.cos(r),s=Math.sin(r)
-    function part(u,y,v,width,h,l,color){box(x+s*v+c*u,y,z+c*v-s*u,width,h,l,color,r)}
+    function part(u,y,v,width,h,l,color){box(x+s*v+c*u,y+grade(x,z),z+c*v-s*u,width,h,l,color,r)}
     const shop=shops[index]
-    obj.position.set(x+s*.06,1.76,z+c*.06)
+    obj.position.set(x+s*.06,1.76+grade(x,z),z+c*.06)
     obj.rotation.y=r;obj.scale.set((w-.05)/8.65,.96,1);obj.updateMatrix()
     shop.setMatrixAt(shop.count++,obj.matrix);obj.scale.setScalar(1)
     part(0,.09,.52,w,.18,1.12,0xbaab99)
@@ -198,11 +199,11 @@ export function street(scene,lots,box,lines,canopy,areaAt,missionLot){
     if(['496076059','496076075','868202181','510645556'].some(id=>inside(x,z,zones[id])))continue
     if(Math.hypot(x-698,z-913)<19||Math.hypot(x+2351,z+1047)<23)continue
     const dx=Math.sin(r),dz=Math.cos(r),n=Math.abs(17*lots[t]+31*lots[t+1])
-    function part(u,y,v,w,h,l,c){box(x+dx*v+dz*u,y,z+dz*v-dx*u,w,h,l,c,r)}
+    function part(u,y,v,w,h,l,c){box(x+dx*v+dz*u,y+grade(x,z),z+dz*v-dx*u,w,h,l,c,r)}
     if(n%6===0||Math.hypot(x,z)>2350||(x>1300&&z< -800&&n%3!==0)){
      part(0,2,0,.46,4,.46,0x754b31)
-     crown(x,4.4,z,2.7,0x467a42)
-     crown(x+.8,6,z,2.2,0x77a146);crown(x-1.6,5,z+.6,1.85,0x62953f)
+     crown(x,grade(x,z)+4.4,z,2.7,0x467a42)
+     crown(x+.8,grade(x,z)+6,z,2.2,0x77a146);crown(x-1.6,grade(x,z)+5,z+.6,1.85,0x62953f)
      continue
     }
     // Keep the reported stadium frontage clear of generated houses.
@@ -219,7 +220,7 @@ export function street(scene,lots,box,lines,canopy,areaAt,missionLot){
      continue
     }
     const shop=shops[n%8]
-    obj.position.set(x+dx*3.53,1.78,z+dz*3.53);obj.rotation.y=r;obj.updateMatrix()
+    obj.position.set(x+dx*3.53,1.78+grade(x,z),z+dz*3.53);obj.rotation.y=r;obj.updateMatrix()
     if(shop.count<256)shop.setMatrixAt(shop.count++,obj.matrix)
     part(0,.08,3.98,9.1,.16,.96,0xbda995)
     part(0,2.67,3.97,8.7,.16,.94,n%2?0xd07039:0x30857e)

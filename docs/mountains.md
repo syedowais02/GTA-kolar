@@ -42,7 +42,7 @@ observations are generally TanDEM-X 2011–2015 with possible older/newer infill
 the public COG is the 2021 release. Raster cell spacing is about 30 m and values
 are not centimetre-accurate. This is not suitable to recover precise street
 gradients, buildings, bridge heights, individual boulders, tree locations,
-or surveyed sightlines. The current playable world stays flat. The scene's
+or surveyed sightlines. The original playable world was flat; the separate MB Road terrain pass now adds bounded broad DEM context, not surveyed road levels. The skyline removes that component from its camera-height adjustment to avoid counting it twice. The scene's
 occlusion by existing local scenery is intentionally retained.
 
 ## Rebuild

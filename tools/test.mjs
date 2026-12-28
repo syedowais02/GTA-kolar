@@ -239,7 +239,7 @@ assert.equal(buildings.filter(([r])=>busStandFootprint(r)).length,4)
 obstacles();scenery.clear();busStandCollisions(busStandCenter,scenery)
 for(const road of nearby(busStandCenter,3))for(let t=0;t<=road.length;t+=1){
  const p=road.a.map((v,j)=>v+(road.b[j]-v)*t/road.length)
- assert.ok(!blocked(p,0,true),'Terminal model blocks mapped street '+road.id)
+ assert.ok(!blocked(p,elevation(p),true),'Terminal model blocks mapped street '+road.id)
 }
 const terminalDriver=new Driver()
 for(const goal of [station,home]){
@@ -323,7 +323,7 @@ for(const target of [station,home]){
 }
 scenery.clear()
 
-import {fork,signalTurn,lowerJoin,planDescent,grade,dividerTrees,plantedMedian,terminalEdge} from '../src/antaragange.js'
+import {fork,signalTurn,lowerJoin,planDescent,grade,terrainBase,dividerTrees,plantedMedian,terminalEdge} from '../src/antaragange.js'
 const junctionBox=(x,y,z,w,h,l,c,r,pitch,solid=true)=>{if(solid)scenery.box(x,y,z,w,h,l,r)}
 plantedMedian(lowerJoin,junctionBox)
 terminalEdge(lowerJoin,busLayout.boundary,junctionBox)
@@ -338,7 +338,7 @@ for(const road of nearby(lowerJoin,4))for(let i=0;i<=road.length;i++){
 for(const start of [fork,signalTurn]){
  const auto=new Driver()
  auto.p=start;auto.height=elevation(start);planDescent(auto)
- assert.equal(auto.height,0)
+ assert.equal(auto.height,terrainBase(...start))
  if(start===fork)assert.ok(auto.path.some(p=>p[0]===204.4))
  let arrived=false
  for(let frame=0;frame<1800&&!arrived;frame++){
@@ -346,7 +346,7 @@ for(const start of [fork,signalTurn]){
   arrived=auto.step(1/60,{go:true})
   assert.ok(Math.abs(old-auto.height)<.055,'abrupt descent')
  }
- assert.ok(arrived&&auto.height< -1.1,'left descent failed')
+ assert.ok(arrived&&auto.height-terrainBase(...auto.p)< -1.1,'left descent failed')
 }
 scenery.clear()
 
@@ -358,7 +358,7 @@ const updated=yardBuildings(corridor)
 assert.ok(!updated.some(([id])=>id===tankRoof))
 obstacles(updated)
 yardCollisions([165,-235],scenery)
-assert.ok(blocked([169,-240.3],0,false))
+assert.ok(blocked([169,-240.3],grade(169,-240.3),false))
 for(const road of nearby([165,-235]))for(let i=0;i<=road.length;i+=.5){
  const pt=road.a.map((v,j)=>v+(road.b[j]-v)*i/road.length)
  if(pt[0]<125||pt[0]>239||pt[1]<-345||pt[1]>-214)continue
@@ -382,7 +382,7 @@ for(const road of nearby(bankFace))for(let i=0;i<road.length;i+=.5){
  assert.ok(!scenery.blocked(pt,elevation(pt),true),'Bank obstructs '+road.id+' at '+pt)
 }
 const serviceRide=new Driver()
-serviceRide.p=fork;serviceRide.height=0
+serviceRide.p=fork;serviceRide.height=elevation(fork)
 planDescent(serviceRide)
 let joined=false
 for(let i=0;i<3000&&!joined;i++)joined=serviceRide.step(1/60,{go:true})

@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {dist,mix} from './roads.js'
-import {grade} from './antaragange.js'
+import {grade,terrainBase} from './antaragange.js'
 
 // SHOP-024. Use the street-facing end of the selected model footprint.
 // The crossing below the entrance landing is a local interpretation.
@@ -21,7 +21,7 @@ export function bankSign(scene){
  const t=new T.CanvasTexture(canvas);t.colorSpace=T.SRGBColorSpace
  const board=new T.Mesh(new T.PlaneGeometry(8.8,1.1),new T.MeshBasicMaterial({map:t}))
  const [x,z]=at(0,1.02)
- board.rotation.y=bankYaw;board.position.set(x,5.26,z)
+ board.rotation.y=bankYaw;board.position.set(x,5.26+terrainBase(...bankFace),z)
  scene.add(board)
 }
 export function bankStreet(p,box){
@@ -29,7 +29,7 @@ export function bankStreet(p,box){
  const red=0x903d3e,green=0x295b44,white=0xf1dfc5,steel=0x45464a,glass=0x30404a
  function part(u,y,v,w,h,l,col,solid=false,pitch=0){
   const [x,z]=at(u,v)
-  box(x,y,z,w,h,l,col,bankYaw,pitch,solid)
+  box(x,y+terrainBase(...bankFace),z,w,h,l,col,bankYaw,pitch,solid)
  }
  part(0,5.65,.13,14.8,12.8,.39,white,true)
  part(0,1,.43,14.73,3.5,.28,glass)
@@ -74,9 +74,9 @@ export function bankStreet(p,box){
   for(let j=0;j<n;j++){
    const [x,z]=mix(a,b,(j+.5)/n),u=x+4.9*Math.cos(r),v=z-4.9*Math.sin(r)
    if(z< -427||dist([u,v],at(0,12))<5)continue
-   const h=grade(u,v),l=dist(a,b)/n
-   box(u,h*.5+.04,v,.37,.48-h,l+.03,0x97674e,r)
-   box(u,.29,v,.43,.08,l+.02,0xbc937a,r,0,false)
+   const h=grade(u,v),top=terrainBase(u,v),l=dist(a,b)/n
+   box(u,(h+top)*.5+.04,v,.37,.48+top-h,l+.03,0x97674e,r)
+   box(u,top+.29,v,.43,.08,l+.02,0xbc937a,r,0,false)
   }
  }
 }

@@ -27,18 +27,42 @@ const collisionSpecs=[]
 export function busStandLandmark(scene,layout){
  const group=new T.Group(),pieces=new Map()
  collisionSpecs.length=0
- const add=(g,color,cast=true)=>{const k=color+':'+Number(cast);if(!pieces.has(k))pieces.set(k,{color,cast,list:[]});pieces.get(k).list.push(g)}
- function surface(ring,y,color){
-  const g=new T.ShapeGeometry(shape(ring));g.rotateX(-Math.PI/2);g.translate(0,y,0);add(g,color,false)
+ const add=(g,color,cast=true)=>{
+  // Retain all the existing architecture and horizontal coordinates.
+  // Conform it to the same coarse site grade used by the road and ground.
+  // This is a continuous game surface, not surveyed finished platform levels.
+  const p=g.attributes.position
+  for(let i=0;i<p.count;i++)p.setY(i,p.getY(i)+grade(p.getX(i),p.getZ(i)))
+  g.computeVertexNormals()
+  const k=color+':'+Number(cast);if(!pieces.has(k))pieces.set(k,{color,cast,list:[]});pieces.get(k).list.push(g)
+ }
+ function surface(ring,y,color,subdivide=false){
+  let g=new T.ShapeGeometry(shape(ring))
+  if(subdivide){
+   const old=g.toNonIndexed(),pos=old.attributes.position,points=[]
+   const vertex=i=>[pos.getX(i),pos.getY(i)]
+   const split=(a,b,c,n)=>{
+    if(!n){for(const q of [a,b,c])points.push(q[0],q[1],0);return}
+    const u=mix(a,b,.5),v=mix(b,c,.5),w=mix(c,a,.5)
+    split(a,u,w,n-1);split(u,b,v,n-1);split(w,v,c,n-1);split(u,v,w,n-1)
+   }
+   // Approx. 3m triangles at worst, smaller inside; material and
+   // boundary are unchanged. Uniform subdivision avoids T-junction seams.
+   for(let i=0;i<pos.count;i+=3)split(vertex(i),vertex(i+1),vertex(i+2),6)
+   g.dispose();old.dispose()
+   g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(points,3))
+   g.computeVertexNormals()
+  }
+  g.rotateX(-Math.PI/2);g.translate(0,y,0);add(g,color,false)
  }
  function wb(x,y,z,w,h,l,color,r=0,solid=false,pitch=0,roll=0){
-  const g=new T.BoxGeometry(w,h,l);g.rotateX(pitch);g.rotateZ(roll);g.rotateY(r);g.translate(x,y,z);add(g,color)
+  const g=new T.BoxGeometry(w,h,l,Math.max(1,Math.ceil(w/8)),1,Math.max(1,Math.ceil(l/8)));g.rotateX(pitch);g.rotateZ(roll);g.rotateY(r);g.translate(x,y,z);add(g,color,h>.055)
   if(solid)collisionSpecs.push([x,y,z,w,h,l,r])
  }
  function pole(x,y,z,radius,h,color,yaw=0){
   const g=new T.CylinderGeometry(radius,radius,h,10);g.rotateY(yaw);g.translate(x,y,z);add(g,color)
  }
- surface(layout.boundary.slice(0,-1),.019,0xb1ada2)
+ surface(layout.boundary.slice(0,-1),.019,0xb1ada2,true)
  const placed=[]
  let entrance=null,stallCount=0,ancillaryCount=0,platformCount=0,latticeCount=0
  for(const b of layout.buildings){
@@ -357,7 +381,7 @@ export function busStandLandmark(scene,layout){
    g.font='bold 46px "Noto Sans Kannada", sans-serif';g.fillStyle='#903f38';g.fillText('ಬಸ್ ನಿಲ್ದಾಣ – ಕೋಲಾರ',768,150,1390)
    const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace
    const panel=new T.Mesh(new T.PlaneGeometry(13.05,.97),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}))
-   const [px,pz]=at(outer-f*2.37,0);panel.position.set(px,4.28,pz);panel.rotation.y=yaw-f*Math.PI/2;group.add(panel)
+   const [px,pz]=at(outer-f*2.37,0);panel.position.set(px,4.28+grade(px,pz),pz);panel.rotation.y=yaw-f*Math.PI/2;group.add(panel)
    // The photo shows Platform 1: provide a single original, directional
    // sign at the approach, with count/other platform assignments unknown.
    const pc=document.createElement('canvas');pc.width=640;pc.height=320
@@ -374,7 +398,7 @@ export function busStandLandmark(scene,layout){
     for(const k of [-1,1]){
      const pm=new T.Mesh(new T.PlaneGeometry(width,height),material)
      const [sx,sz]=at(u,v+k*.056)
-     pm.position.set(sx,y,sz);pm.rotation.y=yaw+(k===1?0:Math.PI);group.add(pm)
+     pm.position.set(sx,y+grade(sx,sz),sz);pm.rotation.y=yaw+(k===1?0:Math.PI);group.add(pm)
     }
     part(u,y+height/2+.17,v,.10,.4,.10,steel)
    }
@@ -403,7 +427,9 @@ export function busStandLandmark(scene,layout){
    const q=at(outer-f*d,0)
    if(nearby(q).some(s=>gap(q,s)<s.w/2+.2))break
    // Blend to the roadside shoulder without painting over the carriageway.
-   const y=grade(q[0],q[1])+.017
+   // A small visual rendering offset separates this shallow concrete
+   // finish from the underlying apron; no new ramp or collider.
+   const y=.062
    part(outer-f*d,y,0,2.52,.018,10.2,0xb7ada0)
    part(outer-f*d+f*1.22,y+.011,0,.028,.004,10.2,0x9d9586)
   }
@@ -497,7 +523,7 @@ export function busStandLandmark(scene,layout){
  // Five hooded lenses. No verified operating phases or gameplay stop rule.
  const signalYaw=-Math.atan2(35.9,70.6)
  const signal=streetFrame(268,-434,signalYaw)
- signal(0,3.26+grade(268,-434)/2,0,.22,6.52-grade(268,-434),.22,grey,true)
+ signal(0,3.26,0,.22,6.52,.22,grey,true)
  signal(3.2,6.32,0,6.6,.19,.19,grey)
  signal(4.5,5.89,0,3.27,.72,.26,0x282d30)
  for(let i=-2;i<=2;i++){
@@ -588,5 +614,5 @@ export function busStandInteriorRoad(s,layout){
 }
 export function busStandCollisions(p,collision){
  if(dist(p,busStandCenter)>260)return
- for(const args of collisionSpecs)collision.box(...args)
+ for(const [x,y,z,...args] of collisionSpecs)collision.box(x,y+grade(x,z),z,...args)
 }

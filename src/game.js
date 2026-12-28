@@ -1,3 +1,4 @@
+import {onStadiumTerrace} from './stadium.js'
 import {yardBuildings,yardCanopy} from './tankyard.js'
 import {fork,signalTurn,lowerRoad,planDescent} from './antaragange.js'
 import {preview} from './shrine.js'
@@ -19,7 +20,7 @@ async function start(){
  mission.fronts=mission.fronts.filter(f=>f.ref!=='SHOP-024')
  const streetBuildings=yardBuildings(pilotBuildings.concat(mission.buildings))
  init(roads)
- const conflicts=new Set(hidden),canopy=samples.filter((sample,i)=>!conflicts.has(i)&&yardCanopy(sample)).concat(eidgahCanopy,stadiumCanopy)
+ const conflicts=new Set(hidden),canopy=samples.filter((sample,i)=>!conflicts.has(i)&&yardCanopy(sample)).concat(eidgahCanopy,stadiumCanopy.filter(p=>!onStadiumTerrace(p)))
  const draw=world(places,features,buildings,new Int16Array(buffer),data,streetBuildings,canopy,city,stadiumLayout,busLayout,mountainData,mission),ctx=el('map').getContext('2d')
  const keys={}
  let d,outbound,waiting,money=0

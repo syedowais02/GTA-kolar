@@ -1,5 +1,5 @@
 import {grade} from './antaragange.js'
-import {underpassDepth} from './underpass.js'
+import {underpassDepth,railElevation,railChainage,railCrossing,railDeckHalfSpan} from './underpass.js'
 // OSM ways 793000644 (outbound), 496076063 (inbound), railway 1296006604.
 // Measured plan geometry, illustrative elevation and street furniture.
 import {dist,gap,mix,nearby} from './roads.js'
@@ -59,11 +59,49 @@ export function rails(p,box,lines=spans){
  for(const {a,b,length} of lines){
   if(gap(p,{a,b,length})>200)continue
   const [x,z]=mix(a,b,.5),r=Math.atan2(b[0]-a[0],b[1]-a[1])
-  box(x,0,z,3.5,.07,length,0x635e57,r)
-  for(const side of [-.84,.84])box(x+side*Math.cos(r),.12,z-side*Math.sin(r),.09,.12,length+.1,0xb4b7b3,r)
+  // Only the stadium-side railway is raised. Keep the other mapped
+  // railway spans (especially the SH99 overbridge) at their old level.
+  if(gap(railCrossing,{a,b,length})<250){
+   const steps=Math.ceil(length/3.5)
+   const cuts=Array.from({length:steps+1},(_,i)=>i/steps)
+   const s0=railChainage(a),s1=railChainage(b)
+   // Split precisely at the bridge ends: the ballast spans the cut,
+   // whereas the earth embankment must stop at its abutments.
+   if(Math.abs(s1-s0)>1e-7)for(const s of [-railDeckHalfSpan,railDeckHalfSpan]){
+    const t=(s-s0)/(s1-s0)
+    if(t>1e-6&&t<1-1e-6)cuts.push(t)
+   }
+   cuts.sort((u,v)=>u-v)
+   const c=Math.cos(r),s=Math.sin(r)
+   for(let i=1;i<cuts.length;i++){
+    const begin=mix(a,b,cuts[i-1]),end=mix(a,b,cuts[i])
+    const d=dist(begin,end)
+    if(d<1e-5||gap(p,{a:begin,b:end,length:d})>245)continue
+    const q=mix(begin,end,.5),[u,v]=q
+    const h0=railElevation(begin),h1=railElevation(end),h=(h0+h1)/2
+    const pitch=-Math.atan2(h1-h0,d),len=Math.hypot(d,h1-h0)
+    if(h>.025&&Math.abs(railChainage(q))>railDeckHalfSpan){
+     // Raised earth centre and sloped shoulders are visual context,
+     // not new obstacles or an implied surveyed track-bed profile.
+     box(u,(h-.075)/2,v,3.5,h+.005,d+.065,0x947458,r,0,false)
+     const run=1.45,roll=Math.atan2(h,run),slopeWidth=Math.hypot(h,run)
+     for(const k of [-1,1]){
+      const offset=k*(1.75+run/2)
+      box(u+offset*c,(h-.045)/2,v-offset*s,slopeWidth,.10,len+.07,
+       0x967555,r,pitch,false,0,-k*roll)
+     }
+    }
+    box(u,h,v,3.5,.07,len+.075,0x635e57,r,pitch,false)
+    for(const side of [-.84,.84])box(u+side*c,h+.12,v-side*s,
+     .09,.12,len+.1,0xb4b7b3,r,pitch,false)
+   }
+  }else{
+   box(x,0,z,3.5,.07,length,0x635e57,r)
+   for(const side of [-.84,.84])box(x+side*Math.cos(r),.12,z-side*Math.sin(r),.09,.12,length+.1,0xb4b7b3,r)
+  }
   for(let i=.5;i<length;i+=1.1){
    const [u,v]=mix(a,b,i/length)
-   box(u,.058,v,2.7,.09,.24,0x97856e,r)
+   box(u,railElevation([u,v])+.058,v,2.7,.09,.24,0x97856e,r,0,false)
   }
  }
 }

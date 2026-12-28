@@ -189,12 +189,19 @@ assert.ok(stadiumLayout.buildings.filter(b=>b.height.height_m==null).length===2)
 assert.ok(blocked(stadiumLayout.buildings[0].ring[0],0,false),'gallery footprint is solid')
 scenery.clear()
 
-import {buildUnderpass,underpassDepth,tunnelCenter,tunnelStart,tunnelEnd,buildGround,tunnelGround,isUnderpassSegment} from '../src/underpass.js'
+import {buildUnderpass,underpassDepth,tunnelCenter,tunnelStart,tunnelEnd,buildGround,tunnelGround,isUnderpassSegment,railElevation,railCrossing,railLift,railChainage} from '../src/underpass.js'
 import {stadiumBoundarySegments,stadiumGate} from '../src/stadium.js'
 assert.equal(underpassDepth(tunnelCenter),-3.25)
 assert.equal(underpassDepth(tunnelStart),0)
 assert.equal(underpassDepth(tunnelEnd),0)
 assert.equal(underpassDepth([0,0]),null)
+// The rail alignment remains mapped; this illustrative elevation is localized.
+assert.equal(railElevation(railCrossing),railLift)
+assert.equal(railLift,1.25)
+assert.equal(railElevation([-384.7,-72.6]),0,'SH99 rail unchanged')
+const railEnd=[railCrossing[0]+65.6/Math.hypot(65.6,175.6)*243,railCrossing[1]+175.6/Math.hypot(65.6,175.6)*243]
+assert.ok(railChainage(railEnd)>240)
+assert.equal(railElevation(railEnd),0,'separate residential crossing not raised')
 const cutPatch=tunnelGround(new T.Scene())
 assert.ok(cutPatch.geometry.attributes.position.array.every(Number.isFinite))
 const slabs=[]

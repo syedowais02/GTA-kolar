@@ -32,7 +32,54 @@ export function stadiumBoundarySegments(layout){
 }
 function mixPoint(a,b,t){return a.map((v,i)=>v+(b[i]-v)*t)}
 function edgeAngle(a,b){return Math.atan2(b[0]-a[0],b[1]-a[1])}
-const terraces=[{start:-50,end:-27},{start:16,end:36}]
+export function stadiumEntrance(layout){
+ const border=stadiumBoundarySegments(layout),left=border[1].b,right=border[2].a
+ const center=mixPoint(left,right,.5),angle=edgeAngle(left,right)
+ const inward=[-Math.cos(angle),Math.sin(angle)],across=[Math.sin(angle),Math.cos(angle)]
+ const point=(u,v)=>center.map((x,i)=>x+u*across[i]+v*inward[i])
+ const leaves=[-1,1].map(side=>{
+  const hinge=point(side*3.5,.42),end=point(side*3.5,3.32)
+  return {side,hinge,end}
+ })
+ return {center,left,right,angle,inward,across,point,leaves}
+}
+// Open stone bleachers visually follow the running oval. The supplied
+// photo and linked public short show curved tiers, grey block-jointed
+// treads and risers, a paved concourse, plus a separate covered gallery.
+// Positions, count and dimensions are visual estimates, not a survey.
+export const terraceSpec=Object.freeze({firstRadius:58.8,depth:1.0,rise:.36,rows:6})
+const terraceSections=[
+ {type:'east',a:-halfStraight,b:halfStraight},
+ {type:'south',a:0,b:Math.PI},
+ {type:'west',a:halfStraight,b:16},
+ {type:'west',a:-27,b:-halfStraight},
+ {type:'north',a:0,b:Math.PI},
+]
+function terracePoint(section,t,r){
+ const q=section.a+(section.b-section.a)*t
+ if(section.type==='east')return stadiumPoint(r,q)
+ if(section.type==='west')return stadiumPoint(-r,q)
+ if(section.type==='south')return stadiumPoint(r*Math.cos(q),halfStraight+r*Math.sin(q))
+ return stadiumPoint(-r*Math.cos(q),-halfStraight-r*Math.sin(q))
+}
+function terraceLength(section,r){return Math.abs(section.b-section.a)*(section.type==='east'||section.type==='west'?1:r)}
+export function terraceFootprints(){
+ const {firstRadius,depth,rows}=terraceSpec,mid=firstRadius+depth*rows/2
+ return terraceSections.flatMap(section=>{
+  // Short chord segments retain the actual smooth outer curve while giving
+  // the driving collision index efficient local oriented boxes.
+  const n=Math.ceil(terraceLength(section,mid)/2)
+  return Array.from({length:n},(_,i)=>({
+   a:terracePoint(section,i/n,mid),b:terracePoint(section,(i+1)/n,mid),
+   ring:[terracePoint(section,i/n,firstRadius),terracePoint(section,(i+1)/n,firstRadius),terracePoint(section,(i+1)/n,firstRadius+depth*rows),terracePoint(section,i/n,firstRadius+depth*rows)]
+  }))
+ })
+}
+export function onStadiumTerrace(p,padding=0){
+ const dx=p[0]-stadiumCenter[0],dz=p[1]-stadiumCenter[1],u=dx*c-dz*s,v=dx*s+dz*c
+ const r=Math.hypot(u,Math.max(0,Math.abs(v)-halfStraight))
+ return !(u<0&&v>-27&&v<16)&&r>=terraceSpec.firstRadius-padding&&r<=terraceSpec.firstRadius+terraceSpec.depth*terraceSpec.rows+padding
+}
 function shape(ring){return new T.Shape(ring.map(([x,z])=>new T.Vector2(x,-z)))}
 const white=0xf2eee5,orange=0xca6c36,red=0xad4a36,green=0x397b46,roof=0x97a3a6
 export function stadiumLandmark(scene,layout){
@@ -115,29 +162,102 @@ export function stadiumLandmark(scene,layout){
    const [u,v]=mixPoint(a,b,t/l);worldBox(u,1.03,v,.62,2.06,.62,cap,r)
   }
  }
- // Simple double-leaf metal gate, left open along the inside edge.
- const left=border[1].b,right=border[2].a
- const r=edgeAngle(left,right),inward=[-Math.cos(r),Math.sin(r)]
- for(const [x,z] of [left,right]){
-  worldBox(x,1.45,z,.88,2.9,.88,cap,r)
-  worldBox(x,2.94,z,1.04,.15,1.04,masonry,r)
-  const end=[x+inward[0]*3.1,z+inward[1]*3.1],g=edgeAngle([x,z],end)
-  const [u,v]=mixPoint([x,z],end,.5)
-  for(const y of [.23,1.9])worldBox(u,y,v,.09,.10,3.1,green,g)
-  for(let j=0;j<=12;j++){const [a,b]=mixPoint([x,z],end,j/12);worldBox(a,1.06,b,.066,1.8,.066,green,g)}
- }
- // Five-six broad uncovered stone/concrete step seating rows beside the
- // grandstand, as shown in district photographs and described by the user.
- for(const {start,end} of terraces){
-  const length=end-start,v=(start+end)/2
-  for(let j=0;j<6;j++){
-   const h=.39*(j+1),u=-63.75-j*1.07
-   part(u,h/2,v,1.08,h,length,0xb6afa1)
-   part(u,h+.035,v,1.12,.07,length,0xd5cdbc)
-   part(u+.53,h-.19,v,.045,.2,length,0x758b69)
+ // The actual entrance architecture is unverified; no invented arch,
+ // lettering, crest or gatehouse. Keep the approximate mapped-wall break
+ // and open a modest working gate with an evidently passable entry apron.
+ const entry=stadiumEntrance(layout),{left,right,angle:r,point:entryPoint}=entry
+ const iron=0x41554e,ironEdge=0x657269
+ // Flush paver-like apron from shoulder to inside. The 2017 stadium report
+ // confirms paver work on site (not specifically at its entrance). This
+ // threshold is illustrative; do not alter the mapped road alignment.
+ const padHalf=2.85
+ for(let j=0;j<15;j++){
+  const a=-5.9+j*.83,b=a+.82
+  for(let i=0;i<8;i++){
+   const u=-padHalf+i*padHalf/4,w=u+padHalf/4-.013
+   surface([entryPoint(u,a),entryPoint(w,a),entryPoint(w,b),entryPoint(u,b)],.045,
+       [0xb5aea0,0xb9b4aa,0xb2ac9e,0xafa99e][(j*13+i*7)%4])
   }
-  // Central narrow stone stair aisle extends up the terraced rows.
-  for(let j=0;j<12;j++)part(-63.4-j*.54,.10+(j*.195)/2,v,.56,.2+j*.195,2.15,0xd6d0c2)
+ }
+ for(const [x,z] of [left,right]){
+  // Plain masonry piers with base and coping; dimensions are not measured.
+  worldBox(x,.20,z,1.02,.40,1.02,masonry,r)
+  worldBox(x,1.54,z,.84,2.28,.84,cap,r)
+  worldBox(x,2.73,z,1.02,.14,1.02,masonry,r)
+ }
+ for(const {hinge,end} of entry.leaves){
+  const g=edgeAngle(hinge,end),len=dist(hinge,end),[x,z]=mixPoint(hinge,end,.5)
+  // Open lightweight metal leaves sit behind their respective masonry
+  // piers, so they do not look closed or hang unsupported across the road.
+  for(const y of [.20,1.08,1.88])worldBox(x,y,z,.085,.095,len,iron,g)
+  for(let j=0;j<=13;j++){
+   const [u,v]=mixPoint(hinge,end,j/13)
+   worldBox(u,1.04,v,j===0||j===13?.09:.055,1.76,.065,iron,g)
+  }
+  // Visible hinge collars and latch frame; avoid a fictitious elaborate
+  // gate design when the exterior photograph is still missing.
+  for(const y of [.36,1.72])worldBox(hinge[0],y,hinge[1],.15,.13,.15,ironEdge,g)
+  worldBox(end[0],1.10,end[1],.14,.10,.09,ironEdge,g)
+ }
+ // Broad, unpainted granite/concrete seating rather than separate chairs.
+ // Softly varied slab tones and recessed joints give the rough masonry
+ // character of the reference without copying any photographic texture.
+ const {firstRadius,depth,rise,rows}=terraceSpec
+ const stoneTop=[0x9e9e96,0xa3a29a,0x989b96,0xa8a79e,0x969993],
+       stoneFace=[0x777c78,0x81837e,0x737a76,0x858781], mortar=0x6f746f
+ function face(corners,color,cast=true){
+  const coords=[],uv=[]
+  for(const k of [0,1,2,0,2,3]){coords.push(...corners[k]);uv.push(k===1||k===2?1:0,k>=2?1:0)}
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(coords,3))
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  g.computeVertexNormals();add(g,color,cast)
+ }
+ function slab(section,t0,t1,r0,r1,y0,y1,color,includeEnds=false){
+  const p=(t,r,y)=>{const [x,z]=terracePoint(section,t,r);return [x,y,z]}
+  const a=p(t0,r0,y0),b=p(t1,r0,y0),q=p(t1,r1,y0),d=p(t0,r1,y0)
+  const A=p(t0,r0,y1),B=p(t1,r0,y1),Q=p(t1,r1,y1),D=p(t0,r1,y1)
+  // Choose winding from the radial/tangential basis so the normals point
+  // outward for either a straight section or a curved end.
+  const winding=(B[2]-A[2])*(D[0]-A[0])-(B[0]-A[0])*(D[2]-A[2])
+  const put=(corners,tone)=>face(winding>=0?corners:corners.slice().reverse(),tone)
+  put([A,B,Q,D],color)
+  put([a,b,B,A],color)
+  put([q,d,D,Q],color)
+  if(includeEnds){put([d,a,A,D],color);put([b,q,Q,B],color)}
+ }
+ for(let k=0;k<terraceSections.length;k++){
+  const section=terraceSections[k],n=Math.ceil(terraceLength(section,firstRadius+rows*depth/2)/1.65)
+  // Broad paved walking strip between the green fence and front of seats.
+  // Segmented grey surfaces, not a sloped spectator floor.
+  for(let i=0;i<n;i++){
+   const a=i/n,b=(i+1)/n
+   surface([terracePoint(section,a,outer+4),terracePoint(section,b,outer+4),
+      terracePoint(section,b,firstRadius),terracePoint(section,a,firstRadius)],.059,
+      [0xb1afa6,0xb3b1a9,0xaeaca4][(i*7+k)%3])
+  }
+  for(let j=0;j<rows;j++){
+   const r0=firstRadius+j*depth,r1=r0+depth,y0=j*rise,y1=(j+1)*rise
+   for(let i=0;i<n;i++){
+    const a=i/n,b=(i+1)/n,notch=.014/Math.max(1,terraceLength(section,r0))
+    // Continuous structural riser behind discrete cap blocks, avoiding
+    // black holes at joints. The top face exposes the narrow mortar seam.
+    slab(section,a,b,r0,r1,0,y1-.045,mortar,true)
+    const tone=(i*17+j*29+k*13+(i>>2)*3)%stoneTop.length
+    slab(section,a+notch,b-notch,r0-.012,r1-.012,y1-.045,y1,stoneTop[tone],true)
+    const z=(t,r,y)=>{const [x,z]=terracePoint(section,t,r);return [x,y,z]}
+    // Upward-facing normals are handled by double-sided material; this
+    // thin plane slightly in front of the mortar adds natural block tones.
+    face([z(a+notch,r0-.008,y0+.012),z(b-notch,r0-.008,y0+.012),
+          z(b-notch,r0-.008,y1-.045),z(a+notch,r0-.008,y1-.045)],stoneFace[(tone+j)%stoneFace.length])
+   }
+  }
+  // Close the high back with grey stone masonry, all the way to ground.
+  // This is the visible retaining wall of the uppermost terrace.
+  for(let i=0;i<n;i++){
+   const a=i/n,b=(i+1)/n,r=firstRadius+rows*depth
+   slab(section,a,b,r-.025,r,0,rows*rise-.045,stoneFace[(i+k)%stoneFace.length],true)
+  }
  }
  // Gallery aligned to accepted Overture footprint c82367ab…: local
  // u=-77.5..-63.3 and v=-26..14. 2023 estimated height 10.09m.
@@ -201,7 +321,14 @@ export function stadiumCollisions(p,layout,collision){
  for(const {a,b} of stadiumBoundarySegments(layout)){
   const [x,z]=mixPoint(a,b,.5);collision.box(x,.87,z,.4,1.74,dist(a,b),edgeAngle(a,b))
  }
- for(const {start,end} of terraces){
-  const [x,z]=stadiumPoint(-66.4,(start+end)/2);collision.box(x,1.15,z,6.4,2.3,end-start,stadiumYaw)
+ const entrance=stadiumEntrance(layout)
+ for(const [x,z] of [entrance.left,entrance.right])collision.box(x,1.35,z,1.02,2.8,1.02,entrance.angle)
+ for(const {hinge,end} of entrance.leaves){
+  const [x,z]=mixPoint(hinge,end,.5)
+  collision.box(x,1.04,z,.085,1.9,dist(hinge,end),edgeAngle(hinge,end))
+ }
+ const {depth,rise,rows}=terraceSpec
+ for(const {a,b} of terraceFootprints()){
+  const [x,z]=mixPoint(a,b,.5);collision.box(x,rows*rise/2,z,rows*depth,rows*rise,dist(a,b)+.025,edgeAngle(a,b))
  }
 }

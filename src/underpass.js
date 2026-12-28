@@ -12,6 +12,22 @@ const spans=path.slice(1).map((b,i)=>({a:path[i],b,length:dist(path[i],b),i}))
 const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
 const depth=-3.25
 const widths=[6.2,5.5,5.5]
+// Railway 1296006604 intersects the mapped tunnel near this point. The
+// embankment is a modest visual estimate; no measured rail elevations.
+// Ease back to grade before the separate residential crossing 495844895
+// (~243 m down track), so its existing drivable road is not obstructed.
+export const railCrossing=[-579.7,-613.82],railDeckHalfSpan=6.2,railLift=1.25
+const railLen=Math.hypot(65.6,175.6)
+const railX=65.6/railLen,railZ=175.6/railLen
+const railAngle=Math.atan2(railX,railZ)
+export function railChainage([x,z]){
+ return (x-railCrossing[0])*railX+(z-railCrossing[1])*railZ
+}
+export function railElevation(p){
+ const d=railChainage(p)
+ if(Math.abs((p[0]-railCrossing[0])*railZ-(p[1]-railCrossing[1])*railX)>40)return 0
+ return railLift*smooth((d+175)/130)*(1-smooth((d-130)/90))
+}
 const offset=(p,theta,d)=>[p[0]+Math.cos(theta)*d,p[1]-Math.sin(theta)*d]
 const angle=(a,b)=>Math.atan2(b[0]-a[0],b[1]-a[1])
 function hAt(i,t){return i===0?depth*smooth(t):i===1?depth:depth*(1-smooth(t))}
@@ -67,6 +83,8 @@ export function buildGround(p,box,patch){
 }
 export function buildUnderpass(p,box){
  if(dist(p,tunnelCenter)>245)return
+ const level=railElevation(railCrossing)
+ const roofBottom=level-.65
  for(const {a,b,length,i} of spans){
   const r=angle(a,b),n=Math.ceil(length/1.7),w=widths[i],d=length/n
   for(let j=0;j<n;j++){
@@ -81,7 +99,7 @@ export function buildUnderpass(p,box){
     box(x,y+.075,z,.22,.15,len+.07,0xb69f7f,r,pitch,false)
     if(i===1||j>0&&j<n-1||i===0&&j>0||i===2&&j<n-1){
      const [u,v]=offset(q,r,k*3.87)
-     const wallTop=i===1?-.02:.78
+     const wallTop=i===1?roofBottom:.78
      const wallHeight=wallTop-y
      box(u,y+wallHeight/2,v,.55,wallHeight,d+.11,0xcab9a5,r)
      if(i!==1)box(u,.79,v,.68,.14,d+.11,0xe6dcc7,r)
@@ -93,21 +111,24 @@ export function buildUnderpass(p,box){
   }
  }
  const r=angle(tunnelWest,tunnelEast),l=dist(tunnelWest,tunnelEast)
- // Flat railway deck spans the mapped tunnel, while the road goes down.
- // Existing railway sleepers/rails stay at their original elevations.
- box(tunnelCenter[0],-.27,tunnelCenter[1],8.3,.5,l,0xa49a8d,r,0,false)
+ // The roof remains over the cut and supports the elevated bridge slab
+ // aligned with the actual crossing railway. Road floor/grade is unchanged.
+ box(tunnelCenter[0],level-.4,tunnelCenter[1],8.3,.5,l,0xa49a8d,r,0,false)
+ box(railCrossing[0],level-.21,railCrossing[1],4.5,.35,railDeckHalfSpan*2,
+  0x918a82,railAngle,0,false)
  for(const end of [tunnelWest,tunnelEast]){
-  box(end[0],-.13,end[1],8.65,.75,.76,0xc9b7a2,r,0,false)
+  box(end[0],level-.13,end[1],8.65,.75,.76,0xc9b7a2,r,0,false)
   for(const k of [-1,1]){
    const [x,z]=offset(end,r,k*3.87)
-   box(x,-1.36,z,.65,3.75,.8,0xbcad9a,r)
+   const pillarTop=level-.505
+   box(x,(depth+pillarTop)/2,z,.65,pillarTop-depth,.8,0xbcad9a,r)
   }
  }
  for(const t of [.22,.5,.78]){
   const q=mix(tunnelWest,tunnelEast,t)
   for(const k of [-1,1]){
    const [x,z]=offset(q,r,k*3.46)
-   box(x,-.8,z,.17,.11,.8,0xfad78c,r,0,false)
+   box(x,level-.8,z,.17,.11,.8,0xfad78c,r,0,false)
   }
  }
 }

@@ -7,7 +7,6 @@ import {dist,gap,nearby,mix} from './roads.js'
 // premises 496076059. The exact modern bay count/roof layout is unverified;
 // geometry is an original, reference-informed model on mapped footprints.
 export const busStandCenter=[234,-546]
-const mainEntrance=[319.4,-538.7]
 const blue=0x247ea4,cream=0xe8dcc5,grey=0x7c7a75,steel=0x394346,red=0xbd3234
 const mappedFirst=[[161,-576.4],[170.3,-558.6],[206.5,-506.6],[207.7,-512.4],[240.8,-484.4],[253.9,-478.5]]
 export function busStandFootprint(ring){
@@ -41,6 +40,7 @@ export function busStandLandmark(scene,layout){
  }
  surface(layout.boundary.slice(0,-1),.019,0xb3b0a8)
  const placed=[]
+ let entrance=null,stallCount=0
  for(const b of layout.buildings){
   const platform=['osm:way/496076057','osm:way/496076058','overture:d27f8653-4674-4507-9f1a-ef22d7eae51e'].includes(b.id)
   if(!platform){
@@ -56,34 +56,69 @@ export function busStandLandmark(scene,layout){
   }
   const {yaw,width:w,length:l,front:f,at,center}=frame(b.ring)
   const roofH=Math.max(4.4,Math.min(7.4,b.height_m-.55))
+  // The road-facing mapped east shelter is the anchor for the entrance
+  // block. Its attachment and basic arrangement follow the user's photos
+  // and firsthand correction; all component dimensions are scenic estimates.
+  const east=b.id==='osm:way/496076058'
+  const opening=10
+  if(east)entrance={yaw,w,l,f,at,roofH}
   function part(u,y,v,a,h,c,col,solid=false,pitch=0,roll=0){const [x,z]=at(u,v);wb(x,y,z,a,h,c,col,yaw,solid,pitch,roll)}
   // Pale concrete raised platform and dark dado. Long blue metal
   // corrugated roof over the open boarding bays with exposed black truss.
   part(0,.075,0,w,.15,l,0xd5d3c9)
-  part(-f*(w/2-.21),1.63,0,.42,3.26,l,cream,true)
-  part(-f*(w/2-.45),.5,0,.09,.85,l,grey)
-  for(let v=-l/2+2;v<l/2-1;v+=4.5){
-   part(-f*(w/2-.46),1.65,v,.06,1.2,2.55,0x607c7c)
-   part(-f*(w/2-.40),1.65,v,.065,1.1,.095,0xc0bdb0)
-   part(-f*(w/2-.44),.99,v,.08,.11,2.7,white())
+  if(east){
+   // Continuous white shop rear wall broken by the entrance concourse.
+   for(const k of [-1,1]){
+    const span=(l-opening)/2,v=k*(l/2+opening/2)/2
+    part(-f*(w/2-.21),1.63,v,.42,3.26,span,cream,true)
+    part(-f*(w/2-.45),.5,v,.09,.85,span,grey)
+   }
+   for(let v=-l/2+3;v<l/2-2;v+=4.5){
+    if(Math.abs(v)<opening/2+2.2)continue
+    stall(part,-f*(w/2-1.45),v,2.45,3.75,f,stallCount++)
+   }
+  }else{
+   part(-f*(w/2-.21),1.63,0,.42,3.26,l,cream,true)
+   part(-f*(w/2-.45),.5,0,.09,.85,l,grey)
+   for(let v=-l/2+2;v<l/2-1;v+=4.5){
+    part(-f*(w/2-.46),1.65,v,.06,1.2,2.55,0x607c7c)
+    part(-f*(w/2-.40),1.65,v,.065,1.1,.095,0xc0bdb0)
+    part(-f*(w/2-.44),.99,v,.08,.11,2.7,white())
+   }
   }
   for(let v=-l/2+.7;v<l/2;v+=5.1){
-   for(const k of [-1,1]){
+   for(const k of east?[-1,0,1]:[-1,1]){
+    if(east&&k===0&&Math.abs(v)<opening/2)continue
+    if(east&&k===-f&&Math.abs(v)<opening/2)continue
     const u=k*(w/2-.35)
-    part(u,roofH/2,v,.24,roofH,.24,steel,true)
-    // Alternating yellow and green pillar bands and upper lattice bracing.
-    for(let j=0;j<5;j++)part(u,.29+j*.28,v,.53,.28,.53,j%2?0xe6c24d:0x287351)
+    part(u,roofH/2,v,.24,roofH,.24,east?0x254457:steel,true)
+    // Square yellow/green/yellow painted footings from the user's photo.
+    for(let j=0;j<3;j++)part(u,.29+j*.28,v,.68,.28,.68,j===1?0x287351:0xe6c24d)
     for(const side of [-1,1])part(u+side*.19,(roofH+1.5)/2,v,.08,roofH-1.5,.1,steel)
     const steps=Math.ceil((roofH-1.5)/.6),step=(roofH-1.5)/steps
     for(let j=0;j<steps;j++)part(u,1.5+(j+.5)*step,v,.06,Math.hypot(step,.38),.08,steel,false,0,(j%2?1:-1)*Math.atan2(.38,step))
    }
-   part(0,roofH-.15,v,w,.16,.2,steel)
+   // Keep every top chord below and parallel to the sheet roof. A
+   // steeper opposite roll used to leave steel spikes above the canopy.
+   const trussColor=east?0x815b4c:steel
+   part(0,roofH-.15,v,w,.13,.17,trussColor)
+   const chordY=u=>roofH+.235+(w/4-Math.abs(u))*Math.tan(.115)
    for(const k of [-1,1]){
-    part(k*w/4,roofH+.27,v,w/2,.12,.14,steel,false,0,k*.22)
+    part(k*w/4,roofH+.235,v,(w/2)/Math.cos(.115),.10,.14,trussColor,false,0,-k*.115)
+    if(east){
+     // Open triangular braces beneath the sheet, not above it.
+     const n=Math.ceil((w/2)/1.9)
+     for(let j=0;j<n;j++){
+      const a=k*(w/2)*j/n,b=k*(w/2)*(j+1)/n
+      const h1=j%2?roofH-.14:chordY(a),h2=j%2?chordY(b):roofH-.14
+      part((a+b)/2,(h1+h2)/2,v,Math.hypot(b-a,h2-h1),.065,.085,trussColor,false,0,Math.atan2(h2-h1,b-a))
+     }
+    }
    }
   }
   for(const k of [-1,1]){
    part(k*w/4,roofH+.49,0,w/2+.45,.20,l+.8,blue,false,0,-k*.115)
+   if(east)part(k*w/4,roofH+.365,0,w/2+.42,.05,l+.77,0xaaa9a3,false,0,-k*.115)
    part(k*(w/2+.2),roofH+.26,0,.12,.36,l+.85,0x135773)
    // Thin ribs suggest corrugated steel without image textures.
    for(let v=-l/2;v<l/2;v+=1.8)part(k*w/4,roofH+.61,v,w/2+.48,.04,.08,0x398bab,false,0,-k*.115)
@@ -92,8 +127,15 @@ export function busStandLandmark(scene,layout){
   // Simple boarding strips and benches. Placement and count are scenic.
   for(let v=-l/2+3;v<l/2-2;v+=7){
    part(f*(w/2-.05),.16,v,.14,.035,5.5,0xe8c451)
-   part(-f*w*.22,.48,v,.55,.16,2.5,0x6e7472)
-   for(const k of [-1,1])part(-f*w*.22,.25,v+k*.95,.12,.5,.12,steel)
+   if(east&&Math.abs(v)<opening/2+1)continue
+   const benchU=east?f*.9:-f*w*.22
+   part(benchU,.48,v,.55,.16,2.5,0x6e7472)
+   for(const k of [-1,1])part(benchU,.25,v+k*.95,.12,.5,.12,steel)
+   if(east&&Math.abs(v)<l/3&&Math.abs(v)>opening/2+2){
+    part(0,roofH-1.05,v,.18,1.16,.10,steel)
+    part(0,roofH-1.48,v,.11,.58,2.5,0xe7e5d9)
+    part(f*.07,roofH-1.48,v-.77,.025,.24,.65,0xbd3234)
+   }
   }
   // Red/silver bus livery and open apron, from public visual references.
   // Only place vehicles if footprints stay clear of mapped traffic lanes.
@@ -107,27 +149,90 @@ export function busStandLandmark(scene,layout){
    placed.push([x,z]);coach(x,z,by)
   }
  }
- // Street-facing orange and cream entrance fascia based on the Feb 2025
- // local video. Position on the verified SH99 access spur is approximate.
- const entranceAngle=Math.atan2(345.9-284.4,-523.8+558.3)
- function gate(u,y,v,w,h,l,col,solid=false){const x=mainEntrance[0]+Math.cos(entranceAngle)*u+Math.sin(entranceAngle)*v,z=mainEntrance[1]-Math.sin(entranceAngle)*u+Math.cos(entranceAngle)*v;wb(x,y,z,w,h,l,col,entranceAngle,solid)}
- for(const k of [-1,1]){
-  gate(k*5.85,2.05,0,.6,4.1,.75,steel,true)
-  gate(k*5.85,.35,0,.75,.7,.8,grey)
+ // Original procedural shop fronts; names, merchandise and quantities are
+ // illustrative, not identified businesses. Solid backs/counters, visible
+ // open fronts. Merchandise never extends into the through concourse.
+ function stall(part,u,v,depth,width,face,index){
+  const palette=[0xb94a35,0x36825d,0xd9a33b,0x337991]
+  part(u,2.86,v,depth,.12,width,0xe6dcc8)
+  part(u-face*depth*.44,1.4,v,.18,2.8,width,cream,true)
+  for(const k of [-1,1])part(u,1.38,v+k*(width/2-.07),depth,2.76,.14,cream,true)
+  part(u+face*.3,.62,v,.65,.93,width-.35,0x9b8977,true)
+  part(u+face*.3,1.12,v,.78,.12,width-.25,0xd0c5b2)
+  part(u,2.65,v,depth,.28,width,palette[index%4])
+  for(let j=0;j<5;j++){
+   const vv=v-width*.36+j*width*.18
+   for(let k=0;k<3;k++){
+    part(u-face*.48,1.35+k*.38,vv,.38,.08,.48,grey)
+    part(u-face*.39,1.49+k*.38,vv,.23,.2,.35,palette[(index+j+k)%4])
+   }
+  }
  }
- gate(0,4.15,0,13.1,.52,2.0,cream)
- gate(0,4.78,0,13.1,.75,.42,0xd7683b)
- gate(0,4.22,.27,13.08,.42,.12,white())
- // Original lettering, not a downloaded sign or trademark image.
- if(typeof document!=='undefined'){
-  const canvas=document.createElement('canvas');canvas.width=1536;canvas.height=192
-  const g=canvas.getContext('2d');g.fillStyle='#ce6337';g.fillRect(0,0,1536,109);g.fillStyle='#e6dfcd';g.fillRect(0,109,1536,83)
-  g.textAlign='center';g.textBaseline='middle';g.fillStyle='#234d79';g.font='bold 64px "Noto Sans Kannada", sans-serif';g.fillText('ಕರ್ನಾಟಕ ರಾಜ್ಯ ರಸ್ತೆ ಸಾರಿಗೆ ನಿಗಮ',768,55,1280)
-  g.font='bold 46px "Noto Sans Kannada", sans-serif';g.fillStyle='#6c777a';g.fillText('ಬಸ್ ನಿಲ್ದಾಣ – ಕೋಲಾರ  ·  KOLAR KSRTC',768,150,1390)
-  for(const x of [70,1466]){g.beginPath();g.arc(x,55,37,0,2*Math.PI);g.strokeStyle='#234d79';g.lineWidth=5;g.stroke();g.font='bold 21px sans-serif';g.fillStyle='#234d79';g.fillText('KSRTC',x,55)}
-  const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace
-  const panel=new T.Mesh(new T.PlaneGeometry(13.05,1.14),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}))
-  panel.position.set(mainEntrance[0]+Math.sin(entranceAngle)*.4,4.53,mainEntrance[1]+Math.cos(entranceAngle)*.4);panel.rotation.y=entranceAngle;group.add(panel)
+ // Main entrance is now a connected building, not a freestanding gate over
+ // the vehicle access spur. Place the pedestrian passage at the mapped
+ // road-facing shelter's rear wall and extend it into the station forecourt.
+ if(entrance){
+  const {yaw,w,f,at,roofH}=entrance
+  const outer=-f*(w/2+10.4),inner=-f*(w/2-.32),mid=(outer+inner)/2
+  const depth=Math.abs(outer-inner),span=32
+  const frontU=outer-f*.4
+  function part(u,y,v,a,h,c,col,solid=false){const [x,z]=at(u,v);wb(x,y,z,a,h,c,col,yaw,solid)}
+  part(mid,.075,0,depth,.15,span,0xd5d3c9)
+  part(mid,4.3,0,depth+.7,.32,span+.6,cream)
+  part(mid,4.55,0,depth+.72,.19,span+.64,0xc56a3b)
+  // Cream side wing walls and dark recessed windows on either side of the
+  // central passage; the passage continues directly into the blue canopy.
+  for(const k of [-1,1]){
+   const wingV=k*10.5
+   part(outer,2.08,wingV,.36,4.16,11,cream,true)
+   for(let j=0;j<3;j++){
+    const v=k*(7.2+j*3.25)
+    part(frontU,1.93,v,.10,1.58,2.2,0x354449)
+    part(frontU-f*.065,1.93,v,.035,1.54,.055,cream)
+   }
+   part(mid,2.05,k*15.85,depth,4.1,.3,cream,true)
+   // Two anonymous shop units either side of the pedestrian corridor.
+   for(const off of [7.25,12.05]){
+    stall(part,mid,k*off,Math.min(3.6,depth-1),4.42,-f,stallCount++)
+   }
+   // Cream square gate columns, open grille leaves alongside the passage.
+   part(outer,2.06,k*5.15,.72,4.12,.72,cream,true)
+   part(outer-f*.12,.26,k*5.15,.9,.52,.9,grey)
+   for(let j=0;j<12;j++)part(inner-f*.6,.99,k*(5.1+j*.16),.065,1.78,.065,steel)
+   part(inner-f*.6,1.96,k*5.98,.10,.10,1.98,steel)
+  }
+  // Projecting flat slab portico, orange upper fascia, white lower fascia.
+  part(outer-f*.95,4.15,0,2.6,.55,13.2,cream)
+  part(outer-f*2.12,4.81,0,.44,.76,13.2,0xd7683b)
+  part(outer-f*2.12,4.24,0,.46,.40,13.2,white())
+  // Raised square orange section above left wing and a recessed dark inset.
+  part(outer+f*1.08,5.15,10.8,2.6,1.12,4.5,0xd7683b)
+  part(outer-f*.29,5.18,10.8,.14,.61,2.35,0x33434a)
+  // A side line of individual dark bollards (open central walkway).
+  for(let j=0;j<6;j++)
+   part(outer-f*(3.0+j*.9),.45,6.35,.16,.90,.16,steel,true)
+  // A generic separate ATM recess on the frontage; not a copied logo.
+  part(frontU-f*.08,1.24,-12.6,.10,2.4,1.35,0x283a3b)
+  part(frontU-f*.15,1.68,-12.6,.12,.48,.80,0x575e5b)
+  // Original typesetting, not source logos, photos or commercial signs.
+  if(typeof document!=='undefined'){
+   const canvas=document.createElement('canvas');canvas.width=1536;canvas.height=192
+   const g=canvas.getContext('2d');g.fillStyle='#ce6337';g.fillRect(0,0,1536,109);g.fillStyle='#e6dfcd';g.fillRect(0,109,1536,83)
+   g.textAlign='center';g.textBaseline='middle';g.fillStyle='#234d79';g.font='bold 64px "Noto Sans Kannada", sans-serif';g.fillText('ಕರ್ನಾಟಕ ರಾಜ್ಯ ರಸ್ತೆ ಸಾರಿಗೆ ನಿಗಮ',768,55,1420)
+   g.font='bold 46px "Noto Sans Kannada", sans-serif';g.fillStyle='#6c777a';g.fillText('ಬಸ್ ನಿಲ್ದಾಣ – ಕೋಲಾರ',768,150,1390)
+   const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace
+   const panel=new T.Mesh(new T.PlaneGeometry(13.05,1.14),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}))
+   const [px,pz]=at(outer-f*2.37,0);panel.position.set(px,4.53,pz);panel.rotation.y=yaw-f*Math.PI/2;group.add(panel)
+   // The photo shows Platform 1: provide a single original, directional
+   // sign at the approach, with count/other platform assignments unknown.
+   const pc=document.createElement('canvas');pc.width=512;pc.height=128
+   const ctx=pc.getContext('2d');ctx.fillStyle='#f4ece0';ctx.fillRect(0,0,512,128);ctx.fillStyle='#a6332c';ctx.font='bold 58px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('PLATFORM 1',256,64)
+   const pt=new T.CanvasTexture(pc);pt.colorSpace=T.SRGBColorSpace
+   const pm=new T.Mesh(new T.PlaneGeometry(3.3,.825),new T.MeshBasicMaterial({map:pt,side:T.DoubleSide}))
+   const [sx,sz]=at(f*1.8,7.2);pm.position.set(sx,roofH-1.53,sz);pm.rotation.y=yaw;group.add(pm)
+   part(f*1.8,roofH-.59,7.2,.10,1.17,.10,steel)
+  }
+  group.userData.entrancePassage={from:at(outer-f*2.8,0),to:at(0,0),approximate:true}
  }
  // Mission 1 views 7–8. The shelter and signal are visual estimates from
  // the Feb 2025 previews. Keep both service roads and the through lane open.
@@ -252,7 +357,7 @@ export function busStandLandmark(scene,layout){
   const mesh=new T.Mesh(mergeGeometries(converted),new T.MeshLambertMaterial({color,side:T.DoubleSide}));mesh.castShadow=cast;mesh.receiveShadow=true;group.add(mesh)
   for(const g of new Set([...list,...converted]))g.dispose()
  }
-  group.userData.busCount=placed.length;scene.add(group);return group
+  group.userData.busCount=placed.length;group.userData.stallCount=stallCount;scene.add(group);return group
 }
 function inCompound(x,z,ring){
  let yes=false

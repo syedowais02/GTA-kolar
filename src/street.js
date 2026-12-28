@@ -1,6 +1,7 @@
 import {grade,dividerTrees} from './antaragange.js'
 import {tunnelReserved} from './underpass.js'
 import {stadiumCenter} from './stadium.js'
+import {stadiumFrontageLot} from './stadium-frontage.js'
 import {eidgahPoint} from './eidgah.js'
 import {localPoint,yaw} from './passage.js'
 import {island} from './circle.js'
@@ -204,6 +205,8 @@ export function street(scene,lots,box,lines,canopy,areaAt,missionLot){
      crown(x+.8,6,z,2.2,0x77a146);crown(x-1.6,5,z+.6,1.85,0x62953f)
      continue
     }
+    // Keep the reported stadium frontage clear of generated houses.
+    if(stadiumFrontageLot(x,z))continue
     const h=3.8+(n%3)*3.1
     part(0,h/2,0,9,h,7,paint[n%7])
     part(0,h,0,9.3,.25,7.3,0xffedd3)

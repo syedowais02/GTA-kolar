@@ -2,7 +2,7 @@ import {bankFace} from './bank.js'
 import {fork,signalTurn,lowerJoin} from './antaragange.js'
 import {fieldView,fieldCenter} from './alameen.js'
 import {tunnelStart,tunnelEnd} from './underpass.js'
-import {stadiumCenter,stadiumRoad} from './stadium.js'
+import {stadiumCenter,stadiumRoad,stadiumGate} from './stadium.js'
 import {mouth,dargah,masjid} from './passage.js'
 import {eidgahPoint,eidgahRoad} from './eidgah.js'
 import {approach,gateway} from './circle.js'
@@ -26,7 +26,8 @@ export const sites=[
  ['KSRTC · signal turn',signalTurn,lowerJoin],
  ['Antaragange · lower junction',lowerJoin,[257.1,-445.8]],
  ['KSRTC bus stand',[246.6,-556.9],[226,-542]],
- ['KSRTC entrance',[345.9,-523.8],[319.4,-538.7]],
+ ['KSRTC entrance',[312.8,-481.7],[277.27,-497.79]],
+ ['KSRTC · platform and stalls',[235,-528.1],[258.7,-506.275]],
  ['Kolar railway station',[710.3,908.5],[694,918]],
  ['Someshwara Temple',[1264.5,-630.3],[1287,-616]],
  ['Kolaramma Temple',[1327,-676.5],[1339,-693]],
@@ -50,6 +51,8 @@ export const sites=[
  ["Tippasandra",[-1209.8,279.9],[-1204.6,258.4]],
  ["Kuvempu Park",[-58.5,-454.8],[-75,-485]],
  ["Visvesvaraya Stadium",stadiumRoad,stadiumCenter],
+ ["Stadium · Antaragange frontage",[-460,-594.1],stadiumCenter],
+ ["Stadium · entrance",[-480,-598.15],stadiumGate],
  ["Stadium · west stands",[-466.6,-396.7],stadiumCenter],
  ["Antaragange railway underpass",tunnelStart,tunnelEnd],
  ["Bus Depot",[973.6,-1452.8],[930,-1450]],

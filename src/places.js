@@ -1,3 +1,5 @@
+import {bilalRoad,bilalTarget} from './bilal.js'
+import {amarapeteTempleCenter,amarapeteTempleRoad} from './amarapete-temple.js'
 import {bankFace} from './bank.js'
 import {fork,signalTurn,lowerJoin} from './antaragange.js'
 import {fieldView,fieldCenter} from './alameen.js'
@@ -41,6 +43,14 @@ export const sites=[
  ['KSRTC · rear wall',[151.4,-547.4],[183,-546]],
  ['KSRTC · vehicle approach',[302.2,-604.9],[262.3,-576.9]],
  ['KSRTC · platform and stalls',[235,-528.1],[258.7,-506.275]],
+ ['Kalamma Temple Street · shops',[392.8,-513.3],[445.5,-504.8]],
+ ['Amarapete · left turn downhill',[551.6,-509.9],[553.3,-573.2]],
+ ['Sri Kalikamba · gold shrine',amarapeteTempleRoad,amarapeteTempleCenter],
+ ['Ammavaripet · market',[699.8,-782.6],[720.3,-869.9]],
+ ['Bamboo Bazar · timber shops',[742.2,-1040.6],[754.8,-1144]],
+ ['Bilal Masjid · white mosque',[756,-1153.3],[713,-1154]],
+ ['Khaki Shah dargah · green dome',[751.6,-1124.4],[713,-1130]],
+ ['Bilal Masjid & Khaki Shah dargah',bilalRoad,bilalTarget],
  ['Kolar railway station',[710.3,908.5],[694,918]],
  ['Someshwara Temple',[1264.5,-630.3],[1287,-616]],
  ['Kolaramma Temple',[1327,-676.5],[1339,-693]],

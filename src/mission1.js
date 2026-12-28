@@ -30,7 +30,29 @@ function tile(g,f,i){
  for(let b=0;b<bayCount;b++){
   const bw=500/bayCount,x=6+b*bw
   rect(x,58,7,191,wall)
-  if(f.mode==='shutter'||(f.mode==='market'&&b===bayCount-1&&style%4===0)){
+  if(f.mode==='wood'){
+   rect(x+9,65,bw-19,180,'#392a20')
+   // Original plywood, stacked boards, frames and shutters; visually a
+   // real timber-market typology, not claimed store-by-store inventory.
+   for(let k=0;k<8;k++){
+    const u=x+13+k*(bw-28)/8,wide=(bw-36)/8
+    rect(u,94+(k%3)*9,wide,137-(k%3)*9,['#b99562','#d0b080','#966d40','#be9b6a'][k%4])
+    rect(u+2,98+(k%3)*9,2,128-(k%3)*9,'#866240')
+   }
+   rect(x+10,228,bw-20,12,'#7b5b40')
+   rect(x+bw*.15,114,bw*.30,118,'#684a2e')
+   rect(x+bw*.18,119,bw*.24,107,'#c0a17a')
+   rect(x+bw*.21,125,bw*.18,44,'#95734e')
+  }else if(f.mode==='textile'){
+   rect(x+9,64,bw-19,180,'#392f35')
+   const cloth=['#bd4855','#8b4877','#daa84a','#429b8c','#537fba','#da7566','#efd1a5']
+   for(let k=0;k<9;k++){
+    const u=x+12+k*(bw-27)/9,wide=(bw-30)/9
+    rect(u,70+(k%3)*5,wide,80+(k%4)*18,cloth[(i+k+b)%cloth.length])
+    rect(u+wide*.78,70+(k%3)*5,wide*.19,80+(k%4)*18,'rgba(40,22,38,.16)')
+   }
+   for(let y=175;y<235;y+=18)for(let k=0;k<5;k++)rect(x+14+k*(bw-32)/5,y,(bw-32)/5-2,14,cloth[(k+y+i)%cloth.length])
+  }else if(f.mode==='shutter'||(f.mode==='market'&&b===bayCount-1&&style%4===0)){
    rect(x+8,63,bw-19,181,closed)
    for(let y=65;y<243;y+=6)rect(x+9,y,bw-21,2,'rgba(56,56,48,.35)')
    rect(x+9,229,bw-21,5,'#6b6259')
@@ -63,15 +85,15 @@ function tile(g,f,i){
 }
 // Bounded texture pages avoid enormous atlases and repeatable square-window
 // blocks. Every selected facade bay follows a source polygon edge.
-export function missionStreet(scene,{fronts,buildings,route,scope=[],corridorWidth=62,billboards=[]}){
+export function missionStreet(scene,{fronts,buildings,route,scope=[],corridorWidth=62,billboards=[],tileScale=1}){
  const cols=4,rows=6,perPage=cols*rows
  for(let page=0;page<Math.ceil(fronts.length/perPage);page++){
   const subset=fronts.slice(page*perPage,(page+1)*perPage)
-  const atlas=document.createElement('canvas');atlas.width=cols*512;atlas.height=rows*256
+  const atlas=document.createElement('canvas');atlas.width=cols*512*tileScale;atlas.height=rows*256*tileScale
   const g=atlas.getContext('2d'),planes=[]
   for(const [j,f] of subset.entries()){
    const [x,z]=f.p,base=grade(x,z),height=f.height??3
-   g.save();g.translate(j%cols*512,Math.floor(j/cols)*256);tile(g,f,page*perPage+j);g.restore()
+   g.save();g.scale(tileScale,tileScale);g.translate(j%cols*512,Math.floor(j/cols)*256);tile(g,f,page*perPage+j);g.restore()
    const plane=new T.PlaneGeometry(f.width-.06,height)
    const uv=plane.attributes.uv
    // Slight inward tile UV inset prevents adjacent-page colour bleeding.
@@ -104,13 +126,25 @@ export function missionStreet(scene,{fronts,buildings,route,scope=[],corridorWid
   Math.hypot(x-319.4,z+538.7)<18||bounds.some(([a,b,c,d])=>x>a&&x<b&&z>c&&z<d)
 }
 
-export function routeDetails(p,box,{fronts,median,billboards=[]}){
+export function routeDetails(p,box,{fronts,median,billboards=[],pavedAprons=false}){
  for(const [i,f] of fronts.entries()){
   const {p:point,yaw:r,width:w,label}=f
   if(dist(point,p)>165)continue
   const [x,z]=point,c=Math.cos(r),s=Math.sin(r),height=f.height??3
   function part(u,y,v,width,h,d,col,pitch=0,solid=false){const xx=x+c*u+s*v,zz=z-s*u+c*v;box(xx,y+grade(x,z),zz,width,h,d,col,r,pitch,solid)}
   const commercial=f.mode!=='house',color=parseInt(signs[(f.style??i)%9].slice(1),16)
+  if(pavedAprons&&commercial&&f.projection_clear){
+   // Material-only thresholds/footway slabs along existing source
+   // footprints. Each slab is checked at corners against every mapped
+   // road, and remains non-colliding; no new footpath/parcel asserted.
+   for(let v=.23;v<=2.0;v+=.46){
+    const [xx,zz]=[x+s*v,z+c*v],hw=w*.46,hd=.23
+    const corners=[[-hw,-hd],[-hw,hd],[hw,-hd],[hw,hd]].map(([u,d])=>[xx+c*u+s*d,zz-s*u+c*d])
+    if(corners.some(q=>nearby(q).some(t=>gap(q,t)<t.w*.5+.3)))break
+    const y=grade(xx,zz),pitch=-Math.atan2(grade(xx+s*.2,zz+c*.2)-grade(xx-s*.2,zz-c*.2),.4)
+    box(xx,y+.047,zz,w*.92,.087,.454,i%4===0?0xb4a195:0xa89c8b,r,pitch,false)
+   }
+  }
   if(!commercial){
    if(f.projection_clear){part(0,.065,.23,w*.93,.12,.53,0xa49883);part(w*.22,height*.93,.30,w*.35,.10,.58,0xd3c1a8,.06)}
    continue
@@ -131,6 +165,29 @@ export function routeDetails(p,box,{fronts,median,billboards=[]}){
     part(0,y-.08,.56+depth/2,w,.13,.06,color)
     for(const side of [-1,1])part(side*(w*.5-.2),y-.25,.48,.06,.48,.83,0x655a4b,-.55)
    }
+   if(f.mode==='wood'){
+    const tones=[0xb08b5c,0xc9a575,0x987045,0xd4b281]
+    for(let k=0;k<6;k++){
+     const u=-w*.42+k*w*.094,h=1.25+(k%3)*.30
+     part(u,h*.5+.12,.43,.21,h,.11,tones[k%tones.length],-.07)
+     part(u+.035,h*.5+.12,.49,.024,h,.02,0x8a6847,-.07)
+    }
+    // Door and furniture frames stacked against the actual frontage,
+    // not within the mapped vehicle travel lane.
+    const u=w*.26,frameW=Math.min(.83,w*.28),fh=1.72
+    for(const side of [-1,1])part(u+side*frameW*.47,fh*.5+.10,.62,.065,fh,.1,0xa57b4b)
+    for(const y of [.13,.81,fh+.08])part(u,y,.62,frameW,.075,.1,0xa57b4b)
+    part(w*.29,.39,.37,w*.28,.09,.44,0xc29c66)
+    for(const side of [-1,1])part(w*.29+side*w*.10,.18,.38,.06,.35,.06,0x98724a)
+   }
+   if(f.mode==='textile'){
+    const cloth=[0xbf4e5f,0x9964a4,0xe6be5e,0x5b9c8c,0x6384b4,0xdf8a69]
+    part(0,height*.61,.32,w*.9,.045,.07,0x7d7264)
+    for(let k=0;k<6;k++){
+     const u=w*(-.41+k*.16),h=.72+(k%3)*.20
+     part(u,height*.61-h*.5,.39,w*.11,h,.045,cloth[(k+i)%cloth.length])
+    }
+   }
    if(f.mode==='market'&&i%3===0){
     for(let j=0;j<3;j++){
      const u=-w*.32+j*w*.26
@@ -141,7 +198,7 @@ export function routeDetails(p,box,{fronts,median,billboards=[]}){
    // Parked two-wheelers are illustrative roadside props, only in clear
    // physical pockets and not on the mapped road. They do not create new
    // building/parking data or interfere with driver navigation.
-   if(f.mode!=='glass'&&i%4===0){
+   if(!['glass','wood','textile'].includes(f.mode)&&i%4===0){
     const px=x+s*1.8,pz=z+c*1.8
     if(nearby([px,pz]).every(t=>gap([px,pz],t)>t.w/2+1.7)){
      part(-.34,.26,1.72,.42,.45,.19,0x242629)

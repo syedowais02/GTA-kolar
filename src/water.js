@@ -1,5 +1,6 @@
 import * as T from 'three'
-import {gap,dist} from './roads.js'
+import {gap,dist,mix} from './roads.js'
+import {grade,slopeRegions} from './antaragange.js'
 export function water(scene,features){
  const faces=[],bounds=[]
  for(const [kind,points] of features){
@@ -9,16 +10,25 @@ export function water(scene,features){
     const a=points[i-1],b=points[i],length=dist(a,b)
     if(!length)continue
     const u=(b[1]-a[1])/length*1.6,v=(a[0]-b[0])/length*1.6
-    const quad=[a,b,b,a].map(([x,z],j)=>[x+(j<2?u:-u),z+(j<2?v:-v)])
-    polygon(quad)
+    const quad=(p,q)=>[p,q,q,p].map(([x,z],j)=>[x+(j<2?u:-u),z+(j<2?v:-v)])
+    const bounds=quad(a,b),xs=bounds.map(p=>p[0]),zs=bounds.map(p=>p[1])
+    const affected=slopeRegions.some(([l,r,t,b])=>Math.max(...xs)>=l&&Math.min(...xs)<=r&&Math.max(...zs)>=t&&Math.min(...zs)<=b)
+    // Preserve the mapped stream plan and the original estimated width.
+    // Its water surface was previously placed at the game datum (0m),
+    // which floats above the new DSM-backed valley. Drape only the
+    // affected segments onto shared contextual terrain, subdivided like
+    // the road surface so it never stretches up across the sky.
+    // No water-level or channel depth survey exists; this is scene art.
+    const n=affected?Math.ceil(length/2.5):1
+    for(let j=0;j<n;j++)polygon(quad(mix(a,b,j/n),mix(a,b,(j+1)/n)),affected)
    }
   }else polygon(points.slice(0,-1))
  }
- function polygon(pts){
+ function polygon(pts,graded=false){
   const x=pts.map(p=>p[0]),z=pts.map(p=>p[1])
   bounds.push([Math.min(...x),Math.max(...x),Math.min(...z),Math.max(...z),pts])
   for(const tri of T.ShapeUtils.triangulateShape(pts.map(([x,z])=>new T.Vector2(x,z)),[])){
-   for(const i of tri)faces.push(pts[i][0],0,pts[i][1])
+   for(const i of tri)faces.push(pts[i][0],graded?grade(...pts[i])+.012:0,pts[i][1])
   }
  }
  const geo=new T.BufferGeometry()

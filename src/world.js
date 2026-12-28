@@ -1,3 +1,5 @@
+import {bilalLandmark,bilalCollisions,bilalMask} from './bilal.js'
+import {amarapeteTempleLandmark,amarapeteTempleCollisions,amarapeteTempleReserved} from './amarapete-temple.js'
 import {bankSign,bankStreet,underBank} from './bank.js'
 import {tankYard,yardCollisions,showroom} from './tankyard.js'
 import {grade,slopeGround,terminalEdge,plantedMedian,additionalMedian} from './antaragange.js'
@@ -50,6 +52,8 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  eidgahLandmark(scene)
  stadiumLandmark(scene,stadiumLayout)
  parkLandmark(scene)
+ if(mission.bilal)bilalLandmark(scene,mission.bilal)
+ if(mission.temple)amarapeteTempleLandmark(scene,mission.temple)
  busStandLandmark(scene,busLayout)
  circle(scene)
  tankYard(scene)
@@ -58,7 +62,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  campusSign(scene)
  water(scene,features)
  footprints(scene,buildings.filter(([pts])=>pts.every(pt=>Math.hypot(...pt)>500)&&!busStandFootprint(pts)))
- pilot(scene,pilotBuildings,new Set([showroom,...mission.fronts.map(f=>f.building),...(mission.antar?.fronts||[]).map(f=>f.building)]),{...mission.styles,...mission.antar?.styles})
+ pilot(scene,pilotBuildings,new Set([showroom,...mission.fronts.map(f=>f.building),...(mission.antar?.fronts||[]).map(f=>f.building),...(mission.amara?.fronts||[]).map(f=>f.building)]),{...mission.styles,...mission.antar?.styles,...mission.amara?.styles})
  scene.add(cam)
  const interior=cab(cam)
  const groundPatch=tunnelGround(scene)
@@ -131,7 +135,8 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  shadow.scale.set(1.13*sx,1.64,1);shadow.rotation.x=-Math.PI/2;shadow.position.set(.06,.066,.04);scene.add(shadow)
  const baseStreetMask=missionStreet(scene,mission)
  const antarMask=mission.antar?missionStreet(scene,mission.antar):()=>false
- const populate=street(scene,lots,box,lines,canopy.filter(clearFrontages),districts(scene,areas),(x,z)=>baseStreetMask(x,z)||antarMask(x,z))
+ const amaraMask=mission.amara?missionStreet(scene,mission.amara):()=>false
+ const populate=street(scene,lots,box,lines,canopy.filter(clearFrontages),districts(scene,areas),(x,z)=>baseStreetMask(x,z)||antarMask(x,z)||amaraMask(x,z)||bilalMask(x,z)||amarapeteTempleReserved(x,z))
  const light=daylight(scene,renderer,city,mat,groundPatch.material,fieldSurface(scene))
  const drawRoads=roadSurface(scene)
  const animate=activity(scene)
@@ -162,11 +167,14 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  eidgahWalls(p,box,scenery.box)
  stadiumCollisions(p,stadiumLayout,scenery)
  parkCollisions(p,scenery)
+ if(mission.bilal)bilalCollisions(p,mission.bilal,scenery)
+ if(mission.temple)amarapeteTempleCollisions(p,scenery)
  busStandCollisions(p,scenery)
  buildUnderpass(p,box)
  divider(p,box)
  routeDetails(p,box,mission)
  if(mission.antar)routeDetails(p,box,mission.antar)
+ if(mission.amara)routeDetails(p,box,mission.amara)
  bankStreet(p,box)
  terminalEdge(p,busLayout.boundary,box)
  plantedMedian(p,box)

@@ -3,6 +3,7 @@ import {stadiumContextBuildings} from './stadium-frontage.js'
 import {yardBuildings,yardCanopy} from './tankyard.js'
 import {fork,signalTurn,lowerRoad,planDescent} from './antaragange.js'
 import {preview} from './shrine.js'
+import {landmarkStudy} from './landmark-study.js'
 import {prayerLane} from './passage.js'
 import {rise,elevation} from './bridge.js'
 import {crossing,destination} from './bridge.js'
@@ -12,22 +13,25 @@ import {init,nearby,gap} from './roads.js'
 import {world} from './world.js'
 const el=id=>document.getElementById(id)
 async function start(){
- const [[roads,places,features,buildings],buffer,data,pilotBuildings,pins,samples,hidden,city,eidgahCanopy,stadiumCanopy,stadiumLayout,busLayout,mountainData,mission,stadiumContext,stadiumContextCanopy,parkCanopy,detailRoofs,detailFronts,detailCanopy,antarDetail]=await Promise.all([
+ const [[roads,places,features,buildings],buffer,data,pilotBuildings,pins,samples,hidden,city,eidgahCanopy,stadiumCanopy,stadiumLayout,busLayout,mountainData,mission,stadiumContext,stadiumContextCanopy,parkCanopy,detailRoofs,detailFronts,detailCanopy,antarDetail,amarapeteDetail,bilalLayout,templeLayout]=await Promise.all([
  fetch('./kolar.json').then(r=>r.json()), fetch('./lots.bin').then(r=>r.arrayBuffer()),fetch("./places.json").then(r=>r.json()),
  fetch('./pilot/buildings.json').then(r=>r.json()),fetch('./pilot/pins.json').then(r=>r.json()),
- fetch('./pilot/canopy.json').then(r=>r.json()),fetch('./pilot/conflicts.json').then(r=>r.json()),fetch('./city.json').then(r=>r.json()),fetch('./landmarks/eidgah-canopy.json').then(r=>r.json()),fetch('./landmarks/stadium-canopy.json').then(r=>r.json()),fetch('./landmarks/stadium-layout.json').then(r=>r.json()),fetch('./landmarks/ksrtc-layout.json').then(r=>r.json()),fetch('./mountains.json').then(r=>r.ok?r.json():null).catch(()=>null),fetch("./mission1/street.json").then(r=>r.json()),fetch("./landmarks/stadium-context.json").then(r=>r.json()),fetch("./landmarks/stadium-context-canopy.json").then(r=>r.json()),fetch("./landmarks/kuvempu-canopy.json").then(r=>r.json()),fetch("./mission1/street-detail-roofs.json").then(r=>r.json()),fetch("./mission1/street-detail-fronts.json").then(r=>r.json()),fetch("./mission1/street-detail-canopy.json").then(r=>r.json()),fetch("./landmarks/antaragange-context.json").then(r=>r.json())
+ fetch('./pilot/canopy.json').then(r=>r.json()),fetch('./pilot/conflicts.json').then(r=>r.json()),fetch('./city.json').then(r=>r.json()),fetch('./landmarks/eidgah-canopy.json').then(r=>r.json()),fetch('./landmarks/stadium-canopy.json').then(r=>r.json()),fetch('./landmarks/stadium-layout.json').then(r=>r.json()),fetch('./landmarks/ksrtc-layout.json').then(r=>r.json()),fetch('./mountains.json').then(r=>r.ok?r.json():null).catch(()=>null),fetch("./mission1/street.json").then(r=>r.json()),fetch("./landmarks/stadium-context.json").then(r=>r.json()),fetch("./landmarks/stadium-context-canopy.json").then(r=>r.json()),fetch("./landmarks/kuvempu-canopy.json").then(r=>r.json()),fetch("./mission1/street-detail-roofs.json").then(r=>r.json()),fetch("./mission1/street-detail-fronts.json").then(r=>r.json()),fetch("./mission1/street-detail-canopy.json").then(r=>r.json()),fetch("./landmarks/antaragange-context.json").then(r=>r.json()),fetch("./landmarks/amarapete-context.json").then(r=>r.json()),fetch("./landmarks/bilal-layout.json").then(r=>r.json()),fetch("./landmarks/amarapete-temple.json").then(r=>r.json())
  ])
  // SHOP-024 has a dedicated model at the split-level entrance.
  mission.fronts=detailFronts.fronts.filter(f=>f.ref!=='SHOP-024')
  mission.styles=detailFronts.styles;mission.billboards=detailFronts.billboards
  mission.route=detailFronts.route;mission.corridorWidth=detailFronts.corridorWidth
  mission.buildings=mission.buildings.concat(detailRoofs.buildings)
- mission.antar={...antarDetail,median:[],billboards:[]}
- const replaced=new Set(antarDetail.replaceOuter)
+ mission.antar={...antarDetail,median:[],billboards:[],tileScale:.5}
+ mission.amara={...amarapeteDetail,median:[],billboards:[],tileScale:.5,pavedAprons:true}
+ mission.bilal=bilalLayout;mission.temple=templeLayout
+ const replaced=new Set([...antarDetail.replaceOuter,...amarapeteDetail.replaceOuter,...bilalLayout.replaceOuter])
  const outerBuildings=buildings.filter((_,i)=>!replaced.has(i))
- const streetBuildings=yardBuildings(pilotBuildings.concat(mission.buildings,stadiumContextBuildings(stadiumContext),antarDetail.buildings))
+ const bilalBuildings=bilalLayout.buildings.map(([id,h,r])=>[id,bilalLayout.renderOverrides?.[id]?.height_m??h,r]).concat((bilalLayout.visuallyCorroborated||[]).map(b=>[b.id,b.render_height_m,[b.ring]]))
+ const streetBuildings=yardBuildings(pilotBuildings.concat(mission.buildings,stadiumContextBuildings(stadiumContext),antarDetail.buildings,amarapeteDetail.buildings,bilalBuildings))
  init(roads)
- const conflicts=new Set(hidden),canopy=samples.filter((sample,i)=>!conflicts.has(i)&&yardCanopy(sample)).concat(eidgahCanopy,stadiumCanopy.filter(p=>!onStadiumHardscape(p)),stadiumContextCanopy.filter(p=>!onStadiumHardscape(p,.5)),parkCanopy,detailCanopy,antarDetail.canopy)
+ const conflicts=new Set(hidden),canopy=samples.filter((sample,i)=>!conflicts.has(i)&&yardCanopy(sample)).concat(eidgahCanopy,stadiumCanopy.filter(p=>!onStadiumHardscape(p)),stadiumContextCanopy.filter(p=>!onStadiumHardscape(p,.5)),parkCanopy,detailCanopy,antarDetail.canopy,amarapeteDetail.canopy,bilalLayout.canopy)
  const draw=world(places,features,outerBuildings,new Int16Array(buffer),data,streetBuildings,canopy,city,stadiumLayout,busLayout,mountainData,mission),ctx=el('map').getContext('2d')
  const keys={}
  let d,outbound,waiting,money=0
@@ -56,7 +60,8 @@ async function start(){
   waiting=false
  }
  el('reset').onclick=reset
- setupMap(roads,features,streetBuildings,pins,canopy,city,data,outerBuildings,()=>d,([name,p,target])=>{
+ const landmarkMapBuildings=Object.values(bilalLayout.landmarks).map(b=>[b.id,b.height_m,[b.ring]]).concat([[templeLayout.buildingId,templeLayout.heightEstimateM,[templeLayout.ring]]])
+ setupMap(roads,features,streetBuildings.concat(landmarkMapBuildings),pins,canopy,city,data,outerBuildings,()=>d,([name,p,target])=>{
   d=new Driver();d.p=p;d.r=Math.atan2(p[0]-target[0],p[1]-target[1])
   if(p===fork||p===signalTurn){
    d.height=elevation(p);planDescent(d);waiting=false
@@ -153,5 +158,7 @@ async function start(){
  }
  frame(last)
 }
-if(location.search==='?study=dargah')preview()
+const study=new URLSearchParams(location.search).get('study')
+if(study==='dargah')preview()
+else if(['bilal','kalikamba'].includes(study))landmarkStudy(study).catch(e=>{console.error(e);document.querySelector('#study').textContent='Unable to load the landmark model.'})
 else start().catch(e=>{console.error(e);el('task').textContent='Check connection and WebGL 2 support'})

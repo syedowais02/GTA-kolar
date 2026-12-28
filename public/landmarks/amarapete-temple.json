@@ -1,0 +1,25 @@
+{
+  "name": "Sri Kalikamba Kamateshwara Swamy Temple (Kalamma Gudi), Doddapet",
+  "status": "named candidate corroborated by nearby road context and January 2023 visual reference; association with requested route remains provisional",
+  "buildingId": "overture:e44e58ed-3b75-4464-8b04-c75fc180b911",
+  "poiId": "overture:c3835bcd-59a2-4fe1-b3ec-66925f3b5a87",
+  "poiLonLat": [78.13217448, 13.13702426],
+  "ring": [[613.37871,-545.3804],[620.64564,-545.14688],[620.24493,-532.55904],[612.978,-532.79256],[613.37871,-545.3804]],
+  "ringLonLat": [[78.1321437,13.1371045],[78.1322108,13.1371024],[78.1322071,13.1369892],[78.13214,13.1369913],[78.1321437,13.1371045]],
+  "heightEstimateM": 5.2,
+  "source": {
+    "dataset": "Overture Maps Foundation buildings; Google Open Buildings source",
+    "release": "2026-12-16.0",
+    "license": "ODbL-1.0",
+    "record": "7J5W44PJ+RV7W",
+    "confidence": 0.796,
+    "areaM2": 91.35,
+    "heightMethod": "Google Open Buildings 2.5D Temporal 2023-06-30 model median, five 4m effective cells; not survey"
+  },
+  "visual": {
+    "capture": "2023-01 (historical, current condition not verified)",
+    "reference": "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=13.1369%2C78.13217&heading=0",
+    "observed": ["pale yellow small one-storey shrine", "blue-grey cornice, red upper base", "gold layered square vimana with rounded niches and moulded horizontal courses", "rounded fluted gold crown and finial"],
+    "limitations": "Photographs used only to recognize broad appearance. Source roof geometry independently obtained; no imagery traced, retained as texture, or redistributed. Actual positions of perimeter wall, gate, and adjacent lower hall not independently established; omit those structures."
+  }
+}

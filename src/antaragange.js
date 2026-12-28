@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {terrainBase,terrainBounds} from './mb-terrain.js'
 import {campusOffset,campusBounds} from './campus-terrain.js'
+import {eastTerrainOffset,eastTerrainRegions} from './east-terrain.js'
 export {terrainBase}
 import {dist,gap,mix,nearby,route} from './roads.js'
 
@@ -17,7 +18,7 @@ export function planDescent(driver){
  driver.end=lowerRoad
 }
 export const slopeBounds=terrainBounds
-export const slopeRegions=[terrainBounds,campusBounds]
+export const slopeRegions=[terrainBounds,campusBounds,...eastTerrainRegions]
 function ease(t){
  const u=Math.min(1,Math.max(0,t))
  return u*u*(3-2*u)
@@ -31,7 +32,7 @@ export function splitLevelOffset(x,z){
  const drop=(.76*ease((-z-254)/57)+.49*ease((-z-311)/129))
  return -drop*ease((west-4)/14)*ease((x-64)/95)*(1-ease((north-10.7)/3.2))||0
 }
-export function grade(x,z){return terrainBase(x,z)+splitLevelOffset(x,z)+campusOffset(x,z)}
+export function grade(x,z){return terrainBase(x,z)+splitLevelOffset(x,z)+campusOffset(x,z)+eastTerrainOffset(x,z)}
 export function slopeGround(scene,material){
  for(const [a,b,c,d] of slopeRegions){
   const g=new T.PlaneGeometry(b-a,d-c,Math.ceil((b-a)/2.5),Math.ceil((d-c)/2.5))

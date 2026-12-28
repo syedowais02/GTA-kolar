@@ -102,7 +102,7 @@ export function pilot(scene,buildings,shops=new Set(),styles={}){
 
 // Projecting ledges and entrance details along the actual polygon edges.
 export function trim(p,box){
- if(Math.hypot(...p)>930)return
+ if(Math.hypot(...p)>930&&!(p[0]>280&&p[0]<950&&p[1]<-400&&p[1]>-1370))return
  for(const {center:[x,z],h,style} of roofDetails){
   if(dist([x,z],p)>138||style.style%3!==0)continue
   box(x,h+.46,z,1.24,.92,1.11,style.style%2?0x322d28:0xc7a243,0,0,false)

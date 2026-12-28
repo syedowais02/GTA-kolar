@@ -31,6 +31,9 @@ function plaster(){
 }
 export const bazaar=[]
 const walls=[],roofDetails=[]
+// Main school block is corroborated by Overture education POI inside OSM way.
+export const motherSchoolId="osm:way/496076053"
+const motherCampusIds=new Set([motherSchoolId,"overture:7335ffab-b497-49b4-831d-7befcea6c82d","overture:befa99b4-1f48-4afc-8100-11dc37603574","overture:42ca59b0-d223-4932-bcd6-cd1f237bc6a0","overture:2764ca5e-b5e0-48ef-8ab1-c63ca3bace93"])
 const fronts=new Map([
  ['overture:7d15df31-6b15-4b48-ac1f-f4321e3b3769',[0,1]],
  ['overture:229a26ca-9aa4-442f-9896-af65c074cabb',[4,5,7]]
@@ -45,18 +48,19 @@ export function pilot(scene,buildings,shops=new Set(),styles={}){
   const key=ring[0].map(n=>Math.floor(n/128)).join()
   if(!cells.has(key))cells.set(key,{pos:[],uv:[],rgb:[]})
   const {pos,uv,rgb}=cells.get(key)
-  const h=estimate
+  const h=estimate,school=schoolContextIds.has(id),mother=motherCampusIds.has(id),mainSchool=id===motherSchoolId
   const center=ring.reduce((a,b)=>[a[0]+b[0]/ring.length,a[1]+b[1]/ring.length],[0,0]),base=grade(...center),style=styles[id]
   const tint=new T.Color(palette[Array.from(id).reduce((n,c)=>n+c.charCodeAt(0),0)%palette.length])
   if(style)tint.set([0xd9ccad,0xe1ad93,0xadaeac,0xa3bfaf,0xf0e0ca,0xbed0bf,0xc9baca][style.style%7])
   if(campusBlocks.has(id))tint.set(0xffe0ae)
   // Near the directory-reported government school: neutral cream/pink
   // context treatment. Exact school block identity is not confirmed.
-  if(schoolContextIds.has(id))tint.set(0xefdcca)
+  if(school)tint.set(0xefdcca)
+  if(mother)tint.set(mainSchool?0xd8d1be:0xe0d5bf)
   function vertex([x,z],y,u=.1,v=.65,shade=1){
    pos.push(x,y===0?grade(x,z)-.08:base+y,z);uv.push(u,v);rgb.push(tint.r*shade,tint.g*shade,tint.b*shade)
   }
-  if(style&&h>4.4&&ring.length>=4){
+  if(style&&!school&&!mother&&h>4.4&&ring.length>=4){
    const cross=([x,z])=>{let odd=false;for(let i=0;i<ring.length;i++){const [a,b]=ring[i],[c,d]=ring[(i+1)%ring.length];if((b>z)!==(d>z)&&x<a+(c-a)*(z-b)/(d-b))odd=!odd}return odd}
    if([[-.8,-.8],[.8,-.8],[.8,.8],[-.8,.8]].every(([x,z])=>cross([center[0]+x,center[1]+z])))roofDetails.push({center,h:base+h,style})
   }
@@ -67,10 +71,10 @@ export function pilot(scene,buildings,shops=new Set(),styles={}){
   }
   for(let i=0;i<ring.length;i++){
    const a=ring[i],b=ring[(i+1)%ring.length],length=dist(a,b)
-   const u=Math.max(1,Math.round(length/3.55)),v=Math.max(1,Math.round(h/3.4))
+   const u=Math.max(1,Math.round(length/3.55)),v=school?1:Math.max(1,Math.round(h/3.4))
    if(length>3){
     const [x,z]=mix(a,b,.5)
-    walls.push([x,z,h,length,Math.atan2(a[1]-b[1],b[0]-a[0]),fronts.has(id)||shops.has(id),campusBlocks.has(id),base,style])
+    walls.push([x,z,h,length,Math.atan2(a[1]-b[1],b[0]-a[0]),fronts.has(id)||shops.has(id),campusBlocks.has(id),base,style,school,mother,mainSchool])
    }
    const blank=length<2.4
    const U=blank ? .1 : u,V=blank ? .65 : v
@@ -104,11 +108,54 @@ export function trim(p,box){
   box(x,h+.46,z,1.24,.92,1.11,style.style%2?0x322d28:0xc7a243,0,0,false)
   box(x,h+.95,z,1.3,.13,1.16,style.style%2?0x46413b:0xb99a43,0,0,false)
  }
- for(const [x,z,h,w,r,isShop,campus,base,style] of walls){
-  if((x-p[0])**2+(z-p[1])**2>(campus?245:135)**2)continue
+ for(const [x,z,h,w,r,isShop,campus,base,style,school,mother,mainSchool] of walls){
+  if((x-p[0])**2+(z-p[1])**2>(campus||mother||school?245:135)**2)continue
   const c=Math.cos(r),s=Math.sin(r)
-  function beam(u,y,v,width,height,depth,color){
-   box(x+c*u+s*v,y+base,z-s*u+c*v,width,height,depth,color,r)
+  function beam(u,y,v,width,height,depth,color,solid=true){
+   box(x+c*u+s*v,y+base,z-s*u+c*v,width,height,depth,color,r,0,solid)
+  }
+  // Institution façades are original exterior-only interpretations of
+  // published public street/front photos. Building outlines and heights
+  // remain the licensed source shapes; no interiors or access geometry.
+  if(mother){
+   const levels=Math.max(1,Math.round(h/3.5));
+   const courtyardSide=mainSchool&&w>50&&s>0.6
+   beam(0,h+.17,0,w,.42,.20,0xb9b4a9,false)
+   beam(0,.30,.02,w,.55,.13,0x989587,false)
+   for(let f=1;f<levels;f++){
+    const y=h*f/levels
+    beam(0,y,.035,w,.22,.23,courtyardSide?0xe7d8b8:0xc7c3b8,false)
+    if(courtyardSide){
+     // Dark recessed-corridor appearance and pale balustrade, shallow
+     // exterior detail within the mapped outline tolerance.
+     beam(0,y+1.30,.072,w*.985,2.35,.055,0x444841,false)
+     beam(0,y+.46,.16,w*.99,.88,.12,0xe5d9bd,false)
+     const cols=Math.max(3,Math.round(w/4.0))
+     for(let k=0;k<=cols;k++)beam(-w*.49+w*.98*k/cols,y+1.7,.17,.28,2.85,.25,0xdfd6ba,false)
+     for(let k=0;k<cols*3;k++)beam(-w*.49+w*.98*(k+.5)/(cols*3),y+.47,.23,.07,.65,.035,0x958a73,false)
+    }
+   }
+   if(mainSchool&&!courtyardSide&&w>50){
+    // Long pale-gray street-facing elevation visible from road.
+    const cols=Math.max(2,Math.round(w/4.1));
+    for(let k=0;k<cols;k++)for(let f=0;f<levels;f++){
+      const y=(f+.58)*h/levels;
+      beam(-w/2+w*(k+.5)/cols,y,.07,1.58,.98,.055,0x465255,false)
+      beam(-w/2+w*(k+.5)/cols,y+.52,.10,1.83,.10,.2,0xbcbcae,false)
+    }
+   }
+   continue
+  }
+  if(school){
+   beam(0,h,.01,w,.27,.38,0xf0e1d1,false)
+   beam(0,.33,.04,w,.64,.13,0xc19b8f,false)
+   const bays=Math.max(1,Math.round(w/5.5))
+   for(let k=0;k<bays;k++){
+    const u=-w/2+w*(k+.5)/bays
+    beam(u+.48,1.85,.075,1.28,.98,.07,0x5a625f,false)
+    beam(u-.72,1.12,.09,.84,2.16,.09,0x715949,false)
+   }
+   continue
   }
   beam(0,h,.02,w+.14,.22,.42,style?0xc2b7a5:0xffedd0)
   if(style){

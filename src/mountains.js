@@ -2,6 +2,7 @@
 // Data: Copernicus DEM GLO-30, see public/mountains.json + docs/mountains.md.
 import * as T from 'three'
 import {terrainBase} from './mb-terrain.js'
+import {campusOffset} from './campus-terrain.js'
 
 const ANGLES=720, NEAR_LIMIT=3000, MIN_DISTANCE=450, STEP=30
 const WEST_MAX=(78.115-78.12648)*108300  // western hills only; city stays flat
@@ -127,7 +128,7 @@ export function mountains(scene,data){
   if(Math.hypot(x-px,z-pz)>15||Math.abs(y-py)>1.5){
    // The backdrop already samples the DSM beneath the camera. Remove
    // the playable low-frequency DEM component to avoid double counting.
-   const {near,far}=mountainHorizon(grid,x,z,y-terrainBase(x,z))
+   const {near,far}=mountainHorizon(grid,x,z,y-terrainBase(x,z)-campusOffset(x,z))
    distant.draw(far);closer.draw(near);px=x;pz=z;py=y
   }
   distant.mesh.position.copy(cam.position)

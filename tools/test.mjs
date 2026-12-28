@@ -221,7 +221,7 @@ assert.ok(cutPatch.geometry.attributes.position.array.every(Number.isFinite))
 const slabs=[]
 buildGround(tunnelCenter,(...args)=>slabs.push(args),cutPatch)
 assert.equal(cutPatch.visible,true)
-assert.equal(slabs.length,4)
+assert.ok(slabs.length>=4,'terrain cutout sides must remain covered, with extra clipping for campus')
 obstacles();scenery.clear()
 buildUnderpass(tunnelCenter,(x,y,z,w,h,l,c,r,pitch,solid)=>{if(solid!==false)scenery.box(x,y,z,w,h,l,r)})
 for(const [start,end] of [[tunnelStart,tunnelEnd],[tunnelEnd,tunnelStart]]){

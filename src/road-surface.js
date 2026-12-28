@@ -13,7 +13,7 @@ const key=p=>p.join(',')
 const direction=s=>[(s.b[0]-s.a[0])/s.length,(s.b[1]-s.a[1])/s.length]
 const shift=(p,normal,d)=>[p[0]+normal[0]*d,p[1]+normal[1]*d]
 function profile(s,p){
- const shoulder=focus(s) ? .82 : s.type==='residential' ? .46 : .52
+ const shoulder=antar.has(s.id) ? 1.04 : focus(s) ? .82 : s.type==='residential' ? .46 : .52
  // On the long stadium-facing approach use a verge and low upstand, not a
  // painted stripe or a sidewalk occupying the travel lane. Leave the
  // mapped underpass approaches themselves to their own geometry.
@@ -100,7 +100,9 @@ export function buildRoadSurface(segments,allSegments=segments){
    const crown=.018*clamp(Math.min(d-from,to-d)/1.5,0,1)
    // The road edge's last strip is dust-coloured but remains asphalt.
    const edgeWidth=Math.min(.29,half*.23),offsets=[-half,-half+edgeWidth,-half*.57,0,half*.57,half-edgeWidth,half]
-   const palette=[colours.edge,colours.inner,colours.core,colours.inner,colours.core,colours.inner,colours.edge]
+   const palette=antar.has(s.id)
+    ? [0x9f8d7b,0x8c8177,0x777370,0x827971,0x777370,0x8c8177,0x9f8d7b].map(c=>new T.Color(c))
+    : [colours.edge,colours.inner,colours.core,colours.inner,colours.core,colours.inner,colours.edge]
    const top=offsets.map((offset,i)=>{
     const pt=shift(mid,normal,offset)
     const capColour=((j===0&&from>0)||(j===n&&to<s.length))?colours.inner:palette[i]

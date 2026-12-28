@@ -58,7 +58,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  campusSign(scene)
  water(scene,features)
  footprints(scene,buildings.filter(([pts])=>pts.every(pt=>Math.hypot(...pt)>500)&&!busStandFootprint(pts)))
- pilot(scene,pilotBuildings,new Set([showroom,...mission.fronts.map(f=>f.building)]),mission.styles||{})
+ pilot(scene,pilotBuildings,new Set([showroom,...mission.fronts.map(f=>f.building),...(mission.antar?.fronts||[]).map(f=>f.building)]),{...mission.styles,...mission.antar?.styles})
  scene.add(cam)
  const interior=cab(cam)
  const groundPatch=tunnelGround(scene)
@@ -129,7 +129,9 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  }
  const shadow=new T.Mesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({color:0x151019,transparent:true,opacity:.47,depthWrite:false}))
  shadow.scale.set(1.13*sx,1.64,1);shadow.rotation.x=-Math.PI/2;shadow.position.set(.06,.066,.04);scene.add(shadow)
- const populate=street(scene,lots,box,lines,canopy.filter(clearFrontages),districts(scene,areas),missionStreet(scene,mission))
+ const baseStreetMask=missionStreet(scene,mission)
+ const antarMask=mission.antar?missionStreet(scene,mission.antar):()=>false
+ const populate=street(scene,lots,box,lines,canopy.filter(clearFrontages),districts(scene,areas),(x,z)=>baseStreetMask(x,z)||antarMask(x,z))
  const light=daylight(scene,renderer,city,mat,groundPatch.material,fieldSurface(scene))
  const drawRoads=roadSurface(scene)
  const animate=activity(scene)
@@ -164,6 +166,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  buildUnderpass(p,box)
  divider(p,box)
  routeDetails(p,box,mission)
+ if(mission.antar)routeDetails(p,box,mission.antar)
  bankStreet(p,box)
  terminalEdge(p,busLayout.boundary,box)
  plantedMedian(p,box)

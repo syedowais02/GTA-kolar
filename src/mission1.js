@@ -63,7 +63,7 @@ function tile(g,f,i){
 }
 // Bounded texture pages avoid enormous atlases and repeatable square-window
 // blocks. Every selected facade bay follows a source polygon edge.
-export function missionStreet(scene,{fronts,buildings,route,corridorWidth=62,billboards=[]}){
+export function missionStreet(scene,{fronts,buildings,route,scope=[],corridorWidth=62,billboards=[]}){
  const cols=4,rows=6,perPage=cols*rows
  for(let page=0;page<Math.ceil(fronts.length/perPage);page++){
   const subset=fronts.slice(page*perPage,(page+1)*perPage)
@@ -98,7 +98,9 @@ export function missionStreet(scene,{fronts,buildings,route,corridorWidth=62,bil
  const bounds=buildings.map(([,,[ring]])=>{const x=ring.map(p=>p[0]),z=ring.map(p=>p[1]);return [Math.min(...x)-6,Math.max(...x)+6,Math.min(...z)-6,Math.max(...z)+6]})
  const streetEdge={a:[290,-467],b:[331,-515],length:Math.hypot(41,48)}
  const sections=(route||[]).slice(1).map((b,i)=>({a:route[i],b,length:dist(route[i],b)})).filter(s=>s.length>0)
- return (x,z)=>sections.some(s=>gap([x,z],s)<corridorWidth+6)||gap([x,z],streetEdge)<8||Math.hypot(x-268,z+434)<8||
+ const inScope=(x,z)=>{let odd=false;for(let i=0;i<scope.length;i++){const [a,b]=scope[i],[c,d]=scope[(i+1)%scope.length];if((b>z)!==(d>z)&&x<a+(c-a)*(z-b)/(d-b))odd=!odd}return odd}
+ const scopeEdges=scope.map((a,i)=>({a,b:scope[(i+1)%scope.length],length:dist(a,scope[(i+1)%scope.length])})).filter(e=>e.length>.01)
+ return (x,z)=>inScope(x,z)||scopeEdges.some(e=>gap([x,z],e)<6)||sections.some(s=>gap([x,z],s)<corridorWidth+6)||gap([x,z],streetEdge)<8||Math.hypot(x-268,z+434)<8||
   Math.hypot(x-319.4,z+538.7)<18||bounds.some(([a,b,c,d])=>x>a&&x<b&&z>c&&z<d)
 }
 

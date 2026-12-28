@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {terrainBase,terrainBounds} from './mb-terrain.js'
+import {campusOffset,campusBounds} from './campus-terrain.js'
 export {terrainBase}
 import {dist,gap,mix,nearby,route} from './roads.js'
 
@@ -16,6 +17,7 @@ export function planDescent(driver){
  driver.end=lowerRoad
 }
 export const slopeBounds=terrainBounds
+export const slopeRegions=[terrainBounds,campusBounds]
 function ease(t){
  const u=Math.min(1,Math.max(0,t))
  return u*u*(3-2*u)
@@ -29,17 +31,18 @@ export function splitLevelOffset(x,z){
  const drop=(.76*ease((-z-254)/57)+.49*ease((-z-311)/129))
  return -drop*ease((west-4)/14)*ease((x-64)/95)*(1-ease((north-10.7)/3.2))||0
 }
-export function grade(x,z){return terrainBase(x,z)+splitLevelOffset(x,z)}
+export function grade(x,z){return terrainBase(x,z)+splitLevelOffset(x,z)+campusOffset(x,z)}
 export function slopeGround(scene,material){
- const [a,b,c,d]=slopeBounds
- const g=new T.PlaneGeometry(b-a,d-c,Math.ceil((b-a)/2.5),Math.ceil((d-c)/2.5))
- g.rotateX(-Math.PI/2).translate((a+b)/2,0,(c+d)/2)
- const pos=g.attributes.position
- for(let i=0;i<pos.count;i++)pos.setY(i,grade(pos.getX(i),pos.getZ(i))-.045)
- g.computeVertexNormals()
- const surface=new T.Mesh(g,material)
- surface.receiveShadow=true
- scene.add(surface)
+ for(const [a,b,c,d] of slopeRegions){
+  const g=new T.PlaneGeometry(b-a,d-c,Math.ceil((b-a)/2.5),Math.ceil((d-c)/2.5))
+  g.rotateX(-Math.PI/2).translate((a+b)/2,0,(c+d)/2)
+  const pos=g.attributes.position
+  for(let i=0;i<pos.count;i++)pos.setY(i,grade(pos.getX(i),pos.getZ(i))-.045)
+  g.computeVertexNormals()
+  const surface=new T.Mesh(g,material)
+  surface.receiveShadow=true
+  scene.add(surface)
+ }
 }
 
 // Subdivide the declining roads and follow both the longitudinal grade
@@ -222,9 +225,19 @@ export function additionalMedian(p,box){
   const {q,width,r}=result
   if(dist(q,p)>195)continue
   const [u,v]=q,h=grade(...q)
-  // Low profile so road shoulder remains physically traversable in the
-  // current game; no additional guessed collision barriers.
-  box(u,h+.10,v,width,.20,1.60,0xa19481,r,0,false)
-  box(u,h+.215,v,width-.04,.045,1.6,x%5<1.5?0xb3aa91:0xb5ae9c,r,0,false)
+  // The resident's western corridor and dated references show a
+  // grassy centre strip edged with faded dark/light curb blocks.
+  // Retain the mapped gap and open junctions; visual-only low treatment.
+  const i=Math.round((x+371)/1.55),kerb=Math.min(.16,width*.25)
+  box(u,h+.09,v,width,.18,1.60,0xa19481,r,0,false)
+  const inner=Math.max(.08,width-2*kerb-.035)
+  const turf=[0x7e8649,0x858b51,0x78834b,0x91905b][i%4]
+  box(u,h+.205,v,inner,.045,1.60,width>.52?turf:0xaea28a,r,0,false)
+  for(const side of [-1,1]){
+   const offset=side*(width/2-kerb/2),x1=u+Math.cos(r)*offset,z1=v-Math.sin(r)*offset
+   const tone=i%2?[0xaca28b,0xb4ad99,0x9f9785][i%3]:[0x55524d,0x625c51,0x4b4b45][i%3]
+   box(x1,grade(x1,z1)+.162,z1,kerb,.324,1.58,tone,r,0,false)
+   box(x1,grade(x1,z1)+.328,z1,kerb-.02,.013,1.58,i%2?0xc1b7a0:0x68645b,r,0,false)
+  }
  }
 }

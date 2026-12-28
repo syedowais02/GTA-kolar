@@ -12,20 +12,23 @@ import {init,nearby,gap} from './roads.js'
 import {world} from './world.js'
 const el=id=>document.getElementById(id)
 async function start(){
- const [[roads,places,features,buildings],buffer,data,pilotBuildings,pins,samples,hidden,city,eidgahCanopy,stadiumCanopy,stadiumLayout,busLayout,mountainData,mission,stadiumContext,stadiumContextCanopy,parkCanopy,detailRoofs,detailFronts,detailCanopy]=await Promise.all([
+ const [[roads,places,features,buildings],buffer,data,pilotBuildings,pins,samples,hidden,city,eidgahCanopy,stadiumCanopy,stadiumLayout,busLayout,mountainData,mission,stadiumContext,stadiumContextCanopy,parkCanopy,detailRoofs,detailFronts,detailCanopy,antarDetail]=await Promise.all([
  fetch('./kolar.json').then(r=>r.json()), fetch('./lots.bin').then(r=>r.arrayBuffer()),fetch("./places.json").then(r=>r.json()),
  fetch('./pilot/buildings.json').then(r=>r.json()),fetch('./pilot/pins.json').then(r=>r.json()),
- fetch('./pilot/canopy.json').then(r=>r.json()),fetch('./pilot/conflicts.json').then(r=>r.json()),fetch('./city.json').then(r=>r.json()),fetch('./landmarks/eidgah-canopy.json').then(r=>r.json()),fetch('./landmarks/stadium-canopy.json').then(r=>r.json()),fetch('./landmarks/stadium-layout.json').then(r=>r.json()),fetch('./landmarks/ksrtc-layout.json').then(r=>r.json()),fetch('./mountains.json').then(r=>r.ok?r.json():null).catch(()=>null),fetch("./mission1/street.json").then(r=>r.json()),fetch("./landmarks/stadium-context.json").then(r=>r.json()),fetch("./landmarks/stadium-context-canopy.json").then(r=>r.json()),fetch("./landmarks/kuvempu-canopy.json").then(r=>r.json()),fetch("./mission1/street-detail-roofs.json").then(r=>r.json()),fetch("./mission1/street-detail-fronts.json").then(r=>r.json()),fetch("./mission1/street-detail-canopy.json").then(r=>r.json())
+ fetch('./pilot/canopy.json').then(r=>r.json()),fetch('./pilot/conflicts.json').then(r=>r.json()),fetch('./city.json').then(r=>r.json()),fetch('./landmarks/eidgah-canopy.json').then(r=>r.json()),fetch('./landmarks/stadium-canopy.json').then(r=>r.json()),fetch('./landmarks/stadium-layout.json').then(r=>r.json()),fetch('./landmarks/ksrtc-layout.json').then(r=>r.json()),fetch('./mountains.json').then(r=>r.ok?r.json():null).catch(()=>null),fetch("./mission1/street.json").then(r=>r.json()),fetch("./landmarks/stadium-context.json").then(r=>r.json()),fetch("./landmarks/stadium-context-canopy.json").then(r=>r.json()),fetch("./landmarks/kuvempu-canopy.json").then(r=>r.json()),fetch("./mission1/street-detail-roofs.json").then(r=>r.json()),fetch("./mission1/street-detail-fronts.json").then(r=>r.json()),fetch("./mission1/street-detail-canopy.json").then(r=>r.json()),fetch("./landmarks/antaragange-context.json").then(r=>r.json())
  ])
  // SHOP-024 has a dedicated model at the split-level entrance.
  mission.fronts=detailFronts.fronts.filter(f=>f.ref!=='SHOP-024')
  mission.styles=detailFronts.styles;mission.billboards=detailFronts.billboards
  mission.route=detailFronts.route;mission.corridorWidth=detailFronts.corridorWidth
  mission.buildings=mission.buildings.concat(detailRoofs.buildings)
- const streetBuildings=yardBuildings(pilotBuildings.concat(mission.buildings,stadiumContextBuildings(stadiumContext)))
+ mission.antar={...antarDetail,median:[],billboards:[]}
+ const replaced=new Set(antarDetail.replaceOuter)
+ const outerBuildings=buildings.filter((_,i)=>!replaced.has(i))
+ const streetBuildings=yardBuildings(pilotBuildings.concat(mission.buildings,stadiumContextBuildings(stadiumContext),antarDetail.buildings))
  init(roads)
- const conflicts=new Set(hidden),canopy=samples.filter((sample,i)=>!conflicts.has(i)&&yardCanopy(sample)).concat(eidgahCanopy,stadiumCanopy.filter(p=>!onStadiumHardscape(p)),stadiumContextCanopy.filter(p=>!onStadiumHardscape(p,.5)),parkCanopy,detailCanopy)
- const draw=world(places,features,buildings,new Int16Array(buffer),data,streetBuildings,canopy,city,stadiumLayout,busLayout,mountainData,mission),ctx=el('map').getContext('2d')
+ const conflicts=new Set(hidden),canopy=samples.filter((sample,i)=>!conflicts.has(i)&&yardCanopy(sample)).concat(eidgahCanopy,stadiumCanopy.filter(p=>!onStadiumHardscape(p)),stadiumContextCanopy.filter(p=>!onStadiumHardscape(p,.5)),parkCanopy,detailCanopy,antarDetail.canopy)
+ const draw=world(places,features,outerBuildings,new Int16Array(buffer),data,streetBuildings,canopy,city,stadiumLayout,busLayout,mountainData,mission),ctx=el('map').getContext('2d')
  const keys={}
  let d,outbound,waiting,money=0
  try{money=Number(localStorage.chacha)||0}catch{}
@@ -53,7 +56,7 @@ async function start(){
   waiting=false
  }
  el('reset').onclick=reset
- setupMap(roads,features,streetBuildings,pins,canopy,city,data,buildings,()=>d,([name,p,target])=>{
+ setupMap(roads,features,streetBuildings,pins,canopy,city,data,outerBuildings,()=>d,([name,p,target])=>{
   d=new Driver();d.p=p;d.r=Math.atan2(p[0]-target[0],p[1]-target[1])
   if(p===fork||p===signalTurn){
    d.height=elevation(p);planDescent(d);waiting=false

@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
-import {dist,gap,mix} from './roads.js'
+import {dist,gap,mix,nearby} from './roads.js'
+import {grade} from './antaragange.js'
 
 // Actual OSM 485554988, rounded to game metres exactly as public/city.json.
 // See docs/kuvempu-park.md for independent visual references and uncertainty.
@@ -56,6 +57,105 @@ for(const [s,t,side] of [
 }
 export const parkBenches=furniture
 
+// Low masonry base and dark metal mesh were independently observed in 2023
+// street-level park frontage and 2025 published photographs. The alignment
+// follows OSM, with a small illustrative inset and a larger fixed setback
+// on the west side where mapped residential streets overlap/approach the park
+// polygon. It is not a measured fence line. Keep the source pedestrian access
+// and all mapped vehicle roads clear, including the overlapping west edge.
+export function parkFencePanels(){
+ const panels=[]
+ for(let i=1;i<parkBoundary.length;i++){
+  const s=span(parkBoundary[i-1],parkBoundary[i])
+  const setback=i===5||i===6?7.8:i===3?1.7:1.0
+  const n=Math.ceil(s.length/2.3),l=s.length/n
+  for(let j=0;j<n;j++){
+   const a=offset(mix(s.a,s.b,j/n),s.angle,-setback)
+   const b=offset(mix(s.a,s.b,(j+1)/n),s.angle,-setback)
+   const p=mix(a,b,.5)
+   if(!containsRect(p,s.angle,.50,l+.08))continue
+   // Check the entire panel, not only its midpoint. The extra margin
+   // retains collision clearance for both the road surface and auto body.
+   const safe=Array.from({length:9},(_,k)=>mix(a,b,k/8)).every(q=>
+    pathGap(q)>1.7&&nearby(q).every(r=>gap(q,r)>r.w/2+1.25))
+   if(!safe)continue
+   panels.push({p,a,b,r:s.angle,l,edge:i,index:j})
+  }
+ }
+ return panels
+}
+
+function wireMesh(){
+ const n=32,pixels=new Uint8Array(n*n*4)
+ // Original repeating chain-link pattern, transparent between wires.
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  const j=4*(y*n+x),a=(x+y)%n,b=(x-y+n)%n
+  const wire=Math.min(a,n-a,b,n-b)<=1
+  pixels[j]=84;pixels[j+1]=88;pixels[j+2]=81;pixels[j+3]=wire?255:0
+ }
+ const map=new T.DataTexture(pixels,n,n,T.RGBAFormat)
+ map.wrapS=map.wrapT=T.RepeatWrapping;map.magFilter=T.NearestFilter
+ map.minFilter=T.NearestMipmapNearestFilter;map.generateMipmaps=true
+ map.colorSpace=T.SRGBColorSpace;map.needsUpdate=true
+ return new T.MeshLambertMaterial({map,color:0xffffff,side:T.DoubleSide,alphaTest:.5})
+}
+
+function groundTexture(){
+ // A unique, gently mottled ground texture for the whole park rather than a
+ // repeated tile. Original deterministic value noise, not satellite imagery.
+ const n=512,pixels=new Uint8Array(n*n*4)
+ const hash=(x,y,seed)=>{let v=(Math.imul(x+17,73856093)^Math.imul(y+seed,19349663))>>>0;v^=v>>>16;v=Math.imul(v,0x7feb352d);return ((v^(v>>>15))>>>0)/4294967295}
+ const smooth=t=>t*t*(3-2*t),lerp=(a,b,t)=>a+(b-a)*t
+ function noise(x,y,scale,seed){
+  x/=scale;y/=scale
+  const a=Math.floor(x),b=Math.floor(y),u=smooth(x-a),v=smooth(y-b)
+  return lerp(lerp(hash(a,b,seed),hash(a+1,b,seed),u),
+              lerp(hash(a,b+1,seed),hash(a+1,b+1,seed),u),v)
+ }
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  const grass=smooth(Math.max(0,Math.min(1,(noise(x,y,56,7)*.72+noise(x,y,17,23)*.28-.24)/.58)))
+  const fine=(hash(x,y,45)-.5)*13+(noise(x,y,5,83)-.5)*10
+  const j=4*(y*n+x)
+  const soil=[143,124,91],leaf=[111,132,77]
+  for(let k=0;k<3;k++)pixels[j+k]=Math.round(lerp(soil[k],leaf[k],grass)+fine)
+  pixels[j+3]=255
+ }
+ const map=new T.DataTexture(pixels,n,n,T.RGBAFormat)
+ map.magFilter=T.LinearFilter;map.minFilter=T.LinearMipmapLinearFilter
+ map.generateMipmaps=true;map.colorSpace=T.SRGBColorSpace;map.needsUpdate=true
+ return map
+}
+function parkFloor(){
+ // Subdivide the mapped polygon's triangles so the new regional grade
+ // does not leave a floating floor or hide the park's eastern footpath.
+ const shape=new T.ShapeGeometry(new T.Shape(parkBoundary.slice(0,-1).map(([x,z])=>new T.Vector2(x,-z))))
+ shape.rotateX(-Math.PI/2)
+ const src=shape.index?shape.toNonIndexed():shape,v=src.attributes.position
+ const points=[],uv=[]
+ const minX=Math.min(...parkBoundary.map(p=>p[0])),maxX=Math.max(...parkBoundary.map(p=>p[0]))
+ const minZ=Math.min(...parkBoundary.map(p=>p[1])),maxZ=Math.max(...parkBoundary.map(p=>p[1]))
+ function tri(a,b,c){
+  const lengths=[dist(a,b),dist(b,c),dist(c,a)]
+  const len=Math.max(...lengths)
+  if(len>8){
+   if(lengths[0]===len){const m=mix(a,b,.5);tri(a,m,c);tri(m,b,c)}
+   else if(lengths[1]===len){const m=mix(b,c,.5);tri(b,m,a);tri(m,c,a)}
+   else {const m=mix(c,a,.5);tri(c,m,b);tri(m,a,b)}
+   return
+  }
+  for(const [x,z] of [a,b,c]){
+   points.push(x,grade(x,z)-.006,z)
+   uv.push((x-minX)/(maxX-minX),(z-minZ)/(maxZ-minZ))
+  }
+ }
+ for(let i=0;i<v.count;i+=3)tri(...[0,1,2].map(k=>[v.getX(i+k),v.getZ(i+k)]))
+ if(src!==shape)src.dispose();shape.dispose()
+ const floor=new T.BufferGeometry()
+ floor.setAttribute('position',new T.Float32BufferAttribute(points,3))
+ floor.setAttribute('uv',new T.Float32BufferAttribute(uv,2));floor.computeVertexNormals()
+ return floor
+}
+
 function material(color,texture){
  return new T.MeshLambertMaterial({color,...(texture?{map:texture}:{})})
 }
@@ -78,16 +178,15 @@ function grain(colors,seed){
 }
 export function parkLandmark(scene){
  const group=new T.Group();group.name='Kuvempu Park · OSM 485554988'
- const floor=new T.ShapeGeometry(new T.Shape(parkBoundary.slice(0,-1).map(([x,z])=>new T.Vector2(x,-z))))
- floor.rotateX(-Math.PI/2);floor.translate(0,-.006,0)
- const earth=grain([[145,127,83],[123,139,77],[114,132,69]],11)
- const ground=new T.Mesh(floor,material(0xffffff,earth));ground.receiveShadow=true;group.add(ground)
+ const ground=new T.Mesh(parkFloor(),material(0xffffff,groundTexture()));ground.name='Kuvempu Park ground';ground.receiveShadow=true;group.add(ground)
  const pathsMat=material(0xffffff,grain([[163,134,91],[169,146,106],[145,121,83]],31))
  const kerbMat=material(0xb2a48e),hedgeMat=material(0x66883e),hedgeTop=material(0x7f9a4b)
  const stoneMat=material(0xd3d1c2),shadeMat=material(0xb7b8ab)
+ const fenceBase=material(0xb3aa98),fenceCap=material(0x9b9586)
+ const metal=material(0x3e4640),meshMat=wireMesh()
  const parts=new Map()
  function add(geometry,mat,p,y,r=0){
-  geometry.rotateY(r);geometry.translate(p[0],y,p[1])
+  geometry.rotateY(r);geometry.translate(p[0],y+grade(...p),p[1])
   if(mat===pathsMat){
    const pos=geometry.attributes.position,uv=geometry.attributes.uv
    for(let i=0;i<pos.count;i++)uv.setXY(i,pos.getX(i),-pos.getZ(i))
@@ -97,6 +196,24 @@ export function parkLandmark(scene){
  }
  function box(mat,p,y,w,h,l,r){add(new T.BoxGeometry(w,h,l),mat,p,y,r)}
  const strip=(s,p,w,l)=>containsRect(p,s.angle,w,l)
+ // Road-facing low stone/plaster base with dark steel posts and wire mesh;
+ // no unverified signs, gatehouse or high ornamental arches.
+ const posts=new Set()
+ for(const panel of parkFencePanels()){
+  const {p,a,b,r,l}=panel
+  box(fenceBase,p,.26,.35,.52,l+.015,r)
+  box(fenceCap,p,.53,.41,.08,l+.025,r)
+  for(const y of [.62,1.45])box(metal,p,y,.065,.052,l+.025,r)
+  // The fence picture shows a restrained mesh panel, not a solid wall.
+  const g=new T.PlaneGeometry(l,.82),uv=g.attributes.uv
+  for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*l/.115,uv.getY(i)*.82/.115)
+  add(g,meshMat,p,1.03,r-Math.PI/2)
+  for(const q of [a,b]){
+   const key=q.map(v=>v.toFixed(3)).join(',')
+   if(!posts.has(key)){posts.add(key);box(metal,q,1.00,.095,1.02,.095,r)}
+  }
+ }
+
  // Mapped paths are clipped at the source park outline. Keep the existing
  // connecting walkway outside the boundary in the main world renderer.
  for(const s of paths){
@@ -138,12 +255,14 @@ export function parkLandmark(scene){
  }
  for(const [mat,geos] of parts){
   const g=mergeGeometries(geos);geos.forEach(x=>x.dispose())
-  const mesh=new T.Mesh(g,mat);mesh.castShadow=mesh.receiveShadow=true;group.add(mesh)
+  const mesh=new T.Mesh(g,mat);mesh.castShadow=mat!==meshMat;mesh.receiveShadow=true;group.add(mesh)
  }
  scene.add(group);return group
 }
 export function parkCollisions(p,scenery){
  if(dist(p,parkView)>220)return
  for(const {p:[x,z],r} of furniture)
-  scenery.box(x,.49,z,2.02,.98,.69,r)
+  scenery.box(x,grade(x,z)+.49,z,2.02,.98,.69,r)
+ for(const {p:[x,z],r,l} of parkFencePanels())
+  scenery.box(x,grade(x,z)+.755,z,.41,1.51,l+.025,r)
 }

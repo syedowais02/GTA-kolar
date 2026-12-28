@@ -21,8 +21,8 @@ export function elevation(p,previous=0){
  const under=underpassDepth(p);if(under!==null)return under
  if(p[0]>-18||p[0]<-321)return grade(...p)
  const h=rise(p)
- if(Math.abs(h-previous)>.6)return 0
- return nearby(p).some(s=>crossing.has(s.id)&&gap(p,s)<3)?h:0
+ if(Math.abs(h-previous)>.6)return grade(...p)
+ return nearby(p).some(s=>crossing.has(s.id)&&gap(p,s)<3)?h:grade(...p)
 }
 export function deck(s,box){
  const {a,b,angle:r,length,w}=s

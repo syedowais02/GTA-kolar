@@ -1,4 +1,5 @@
 import * as T from 'three'
+import campusCover from './campus-landcover-grid.json' with { type: 'json' }
 
 // Reuse a small sun shadow map while the player remains in the same block.
 export function daylight(scene,renderer,city,mat,patch,field){
@@ -42,9 +43,20 @@ export function daylight(scene,renderer,city,mat,patch,field){
  const noise=new T.DataTexture(data,256,256,T.RedFormat)
  noise.wrapS=noise.wrapT=T.RepeatWrapping
  noise.generateMipmaps=true;noise.minFilter=T.LinearMipMapLinearFilter;noise.magFilter=T.LinearFilter;noise.needsUpdate=true
+ // Separate ESA WorldCover categorical vegetation context for exposed
+ // lower-campus soil. No individual plant or surveyed grass outline.
+ const mask=new Uint8Array(campusCover.classes.map((k,i)=>{
+  const u=i%campusCover.width,v=Math.floor(i/campusCover.width)
+  const fade=Math.min(1,u/2,v/2,(campusCover.width-1-u)/2,(campusCover.height-1-v)/2)
+  return Math.round(fade*({10:170,20:158,30:170,40:120,90:125}[k]||0))
+ }))
+ const cover=new T.DataTexture(mask,campusCover.width,campusCover.height,T.RedFormat)
+ cover.minFilter=cover.magFilter=T.LinearFilter;cover.needsUpdate=true
  // Anchor all grain to the same metre grid, including the underpass cutout.
  for(const material of [mat,patch,field])material.onBeforeCompile=shader=>{
   shader.uniforms.grain={value:noise}
+  shader.uniforms.campusCover={value:cover}
+  shader.uniforms.coverPatch={value:material===patch?1:0}
   const varying='varying vec3 pos; varying vec4 road;\n'
   shader.uniforms.soilKind={value:material===field?-2:-1}
   const instanced=material===mat
@@ -58,7 +70,7 @@ export function daylight(scene,renderer,city,mat,patch,field){
     pos=position;
     road=vec4(soilKind,0.,0.,0.);
    #endif`)
-  shader.fragmentShader='uniform sampler2D grain; '+varying+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  shader.fragmentShader='uniform sampler2D grain; uniform sampler2D campusCover; uniform float coverPatch; '+varying+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    vec2 uvw=pos.xz+vec2(.37,1.)*pos.y;
    float grainy=texture2D(grain,uvw*.21).r-.5;
    float grit=texture2D(grain,uvw*.017).r-.5;
@@ -75,6 +87,11 @@ export function daylight(scene,renderer,city,mat,patch,field){
     earth*=1.+.57*grainy+.34*clods+.16*grit;
     earth+=vec3(.21,.165,.12)*smoothstep(.25,.47,grainy+.25*clods);
     if(road.x<0.){
+     if(coverPatch>.5 && pos.x>=-350. && pos.x<=-20. && pos.z>=-810. && pos.z<=-500.){
+      vec2 cv=(pos.xz+vec2(355.,815.))/vec2(340.,320.);
+      float greenWeight=texture2D(campusCover,cv).r;
+      earth=mix(earth,vec3(.20,.245,.081)*(1.+.42*grainy+.27*grit),greenWeight);
+     }
      diffuseColor.rgb=road.x< -1.5?mix(earth,diffuseColor.rgb,.55):earth;
     }else{
      float edge=road.x*.5-abs(road.y);

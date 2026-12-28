@@ -1,3 +1,6 @@
+import {yardBuildings,yardCanopy} from './tankyard.js'
+import {fork,signalTurn,lowerRoad,planDescent} from './antaragange.js'
+import {preview} from './shrine.js'
 import {prayerLane} from './passage.js'
 import {rise,elevation} from './bridge.js'
 import {crossing,destination} from './bridge.js'
@@ -7,14 +10,17 @@ import {init,nearby,gap} from './roads.js'
 import {world} from './world.js'
 const el=id=>document.getElementById(id)
 async function start(){
- const [[roads,places,features,buildings],buffer,data,pilotBuildings,pins,samples,hidden,city,eidgahCanopy,stadiumCanopy,stadiumLayout,busLayout,mountainData]=await Promise.all([
+ const [[roads,places,features,buildings],buffer,data,pilotBuildings,pins,samples,hidden,city,eidgahCanopy,stadiumCanopy,stadiumLayout,busLayout,mountainData,mission]=await Promise.all([
  fetch('./kolar.json').then(r=>r.json()), fetch('./lots.bin').then(r=>r.arrayBuffer()),fetch("./places.json").then(r=>r.json()),
  fetch('./pilot/buildings.json').then(r=>r.json()),fetch('./pilot/pins.json').then(r=>r.json()),
- fetch('./pilot/canopy.json').then(r=>r.json()),fetch('./pilot/conflicts.json').then(r=>r.json()),fetch('./city.json').then(r=>r.json()),fetch('./landmarks/eidgah-canopy.json').then(r=>r.json()),fetch('./landmarks/stadium-canopy.json').then(r=>r.json()),fetch('./landmarks/stadium-layout.json').then(r=>r.json()),fetch('./landmarks/ksrtc-layout.json').then(r=>r.json()),fetch('./mountains.json').then(r=>r.ok?r.json():null).catch(()=>null)
+ fetch('./pilot/canopy.json').then(r=>r.json()),fetch('./pilot/conflicts.json').then(r=>r.json()),fetch('./city.json').then(r=>r.json()),fetch('./landmarks/eidgah-canopy.json').then(r=>r.json()),fetch('./landmarks/stadium-canopy.json').then(r=>r.json()),fetch('./landmarks/stadium-layout.json').then(r=>r.json()),fetch('./landmarks/ksrtc-layout.json').then(r=>r.json()),fetch('./mountains.json').then(r=>r.ok?r.json():null).catch(()=>null),fetch("./mission1/street.json").then(r=>r.json())
  ])
+ // SHOP-024 has a dedicated model at the split-level entrance.
+ mission.fronts=mission.fronts.filter(f=>f.ref!=='SHOP-024')
+ const streetBuildings=yardBuildings(pilotBuildings.concat(mission.buildings))
  init(roads)
- const conflicts=new Set(hidden),canopy=samples.filter((_,i)=>!conflicts.has(i)).concat(eidgahCanopy,stadiumCanopy)
- const draw=world(places,features,buildings,new Int16Array(buffer),data,pilotBuildings,canopy,city,stadiumLayout,busLayout,mountainData),ctx=el('map').getContext('2d')
+ const conflicts=new Set(hidden),canopy=samples.filter((sample,i)=>!conflicts.has(i)&&yardCanopy(sample)).concat(eidgahCanopy,stadiumCanopy)
+ const draw=world(places,features,buildings,new Int16Array(buffer),data,streetBuildings,canopy,city,stadiumLayout,busLayout,mountainData,mission),ctx=el('map').getContext('2d')
  const keys={}
  let d,outbound,waiting,money=0
  try{money=Number(localStorage.chacha)||0}catch{}
@@ -42,8 +48,13 @@ async function start(){
   waiting=false
  }
  el('reset').onclick=reset
- setupMap(roads,features,pilotBuildings,pins,canopy,city,data,buildings,()=>d,([name,p,target])=>{
+ setupMap(roads,features,streetBuildings,pins,canopy,city,data,buildings,()=>d,([name,p,target])=>{
   d=new Driver();d.p=p;d.r=Math.atan2(p[0]-target[0],p[1]-target[1])
+  if(p===fork||p===signalTurn){
+   d.height=elevation(p);planDescent(d);waiting=false
+   el('mode').hidden=false;el('panel').hidden=true
+   return
+  }
   if(name==='Green gumbaz'){
    d.height=0;d.plan(prayerLane);waiting=false
    el('mode').hidden=false;el('panel').hidden=true
@@ -64,9 +75,9 @@ async function start(){
  navigate();waiting=false;el('panel').hidden=true
  }
  function arrive(){
- if(d.goal===destination||d.goal===prayerLane){
+ if(d.goal===destination||d.goal===prayerLane||d.goal===lowerRoad){
   keys.go=false;keys.back=false
-  if(d.goal===prayerLane)d.site={name:'Dargah & masjid',p:d.p}
+  if(d.goal===prayerLane)d.site={name:'Dargah Mohalla',p:d.p}
   d.speed=0;d.goal=null;d.assist=false;d.path=[];el('mode').hidden=true
   return
  }
@@ -111,7 +122,7 @@ async function start(){
    if(m<meters){closest=s;meters=m}
   }
   el('task').textContent=closest?(d.site&&Math.hypot(d.site.p[0]-p[0],d.site.p[1]-p[1])<50?d.site.name:closest.name||'Kolar')+' · '+(closest.source==='estimate'||closest.source==='lanes'?'≈':'')+closest.w+' m':'Kolar'
- }else if(!waiting)el('task').textContent=(d.goal===prayerLane?'Dargah & masjid':d.goal===destination?'SH99 bridge':outbound?'Bus stand':'Clock Tower')+' · '+Math.ceil(d.remaining)+' m'
+ }else if(!waiting)el('task').textContent=(d.goal===lowerRoad?'Antaragange Road':d.goal===prayerLane?'Dargah Mohalla':d.goal===destination?'SH99 bridge':outbound?'Bus stand':'Clock Tower')+' · '+Math.ceil(d.remaining)+' m'
  ctx.fillStyle='#183c41';ctx.fillRect(0,0,256,256)
  ctx.save();ctx.translate(128,128);ctx.rotate(r)
  function line(points,color,w){
@@ -134,4 +145,5 @@ async function start(){
  }
  frame(last)
 }
-start().catch(e=>{console.error(e);el('task').textContent='Check connection and WebGL 2 support'})
+if(location.search==='?study=dargah')preview()
+else start().catch(e=>{console.error(e);el('task').textContent='Check connection and WebGL 2 support'})

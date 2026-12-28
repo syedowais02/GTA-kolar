@@ -1,3 +1,4 @@
+import {grade} from './antaragange.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {dist,gap,nearby,mix} from './roads.js'
@@ -70,8 +71,11 @@ export function busStandLandmark(scene,layout){
    for(const k of [-1,1]){
     const u=k*(w/2-.35)
     part(u,roofH/2,v,.24,roofH,.24,steel,true)
-    part(u,.48,v,.37,.96,.37,0x659249)
-    part(u,.95,v,.38,.18,.38,0xe6c24d)
+    // Alternating yellow and green pillar bands and upper lattice bracing.
+    for(let j=0;j<5;j++)part(u,.29+j*.28,v,.53,.28,.53,j%2?0xe6c24d:0x287351)
+    for(const side of [-1,1])part(u+side*.19,(roofH+1.5)/2,v,.08,roofH-1.5,.1,steel)
+    const steps=Math.ceil((roofH-1.5)/.6),step=(roofH-1.5)/steps
+    for(let j=0;j<steps;j++)part(u,1.5+(j+.5)*step,v,.06,Math.hypot(step,.38),.08,steel,false,0,(j%2?1:-1)*Math.atan2(.38,step))
    }
    part(0,roofH-.15,v,w,.16,.2,steel)
    for(const k of [-1,1]){
@@ -125,18 +129,115 @@ export function busStandLandmark(scene,layout){
   const panel=new T.Mesh(new T.PlaneGeometry(13.05,1.14),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}))
   panel.position.set(mainEntrance[0]+Math.sin(entranceAngle)*.4,4.53,mainEntrance[1]+Math.cos(entranceAngle)*.4);panel.rotation.y=entranceAngle;group.add(panel)
  }
- // Low railing outside the vehicular opening, preserving existing access.
+ // Mission 1 views 7–8. The shelter and signal are visual estimates from
+ // the Feb 2025 previews. Keep both service roads and the through lane open.
+ const frontage=Math.atan2(49.9,43.1)
+ function streetFrame(x,z,r){
+  const c=Math.cos(r),s=Math.sin(r)
+  return (u,y,v,w,h,l,color,solid=false,pitch=0)=>wb(x+c*u+s*v,y,z-s*u+c*v,w,h,l,color,r,solid,pitch)
+ }
+ const shelter=streetFrame(310,-493,frontage)
+ shelter(0,.09,0,25,.18,4.3,grey)
+ for(let j=-4;j<=4;j++){
+  const angle=j*.185
+  shelter(0,2.26+2.65*Math.cos(angle),2.65*Math.sin(angle),24,.12,.51,0x80293c,false,angle)
+ }
+ for(let j=-3;j<=3;j++){
+  for(const v of [-1.54,1.54])shelter(j*3.8,2.26,v,.12,4.24,.12,steel,true)
+  shelter(j*3.8,4.28,0,.13,.14,3.45,cream)
+  shelter(j*3.8,.54,2.05,.17,.98,.17,steel,true)
+  shelter(j*3.8,.86,2.05,.18,.11,.18,cream)
+ }
+ for(let j=-2;j<=2;j++){
+  shelter(4*j,.63,-.89,3,.13,.54,steel)
+  for(const k of [-1,1])shelter(4*j+k,.4,-.89,.12,.5,.42,steel,true)
+ }
+ // Three parked autos face parallel to the road.
+ for(const u of [-7,-3.5,0]){
+  const yellow=0xf0aa25,green=0x147c48,dark=0x282d30
+  const part=(a,y,v,w,h,l,col,solid=false)=>shelter(u+a,y,3.66+v,w,h,l,col,solid)
+  function wheel(a,v){
+   for(const [r,depth,col] of [[.235,.15,dark],[.115,.16,grey]]){
+    const g=new T.CylinderGeometry(r,r,depth,12)
+    g.rotateX(Math.PI/2).rotateY(frontage)
+    g.translate(310+Math.cos(frontage)*(u+a)+Math.sin(frontage)*(3.66+v),.237,
+     -493-Math.sin(frontage)*(u+a)+Math.cos(frontage)*(3.66+v))
+    add(g,col)
+   }
+  }
+  part(0,.46,0,2.36,.32,1.25,green,true)
+  part(-.76,.79,0,.9,.45,1.28,green)
+  part(-1.15,1.28,0,.12,.65,1.25,yellow)
+  part(-1.22,1.26,0,.04,.34,.87,dark)
+  part(-1.24,.66,0,.04,.16,.43,yellow)
+  part(-1.21,.36,0,.14,.1,1.31,dark)
+  part(-.67,1.04,0,.17,.46,1.14,dark)
+  part(.22,.85,0,.12,.54,.55,dark)
+  part(.95,.81,0,.42,.54,1.16,green)
+  part(1,1.26,0,.09,.52,1.13,0x233941)
+  part(0,1.63,0,2.39,.23,1.32,yellow)
+  part(0,1.76,0,2.2,.07,1.16,yellow)
+  for(const side of [-1,1]){
+   part(1,1.27,side*.59,.09,.61,.07,yellow)
+   part(-1.23,.74,side*.5,.06,.21,.12,red)
+   part(-.77,1.27,side*.6,.71,.54,.06,yellow)
+   part(-.8,1.27,side*.64,.45,.33,.04,0x233941)
+   part(.05,.35,side*.66,1.27,.07,.13,dark)
+   wheel(-.76,side*.61)
+  }
+  wheel(1.09,0)
+  part(1.16,.72,0,.05,.14,.4,cream)
+ }
+ // Produce carts beside the shelter, based on the street approach previews.
+ for(const u of [5.1,8.2]){
+  shelter(u,.79,3.38,2.05,.43,1.03,0x925733,true)
+  for(const side of [-1,1]){
+   shelter(u+side*.72,.36,3.78,.55,.55,.16,0x282d30)
+   shelter(u+side*.92,1.65,3,.06,1.7,.06,steel)
+  }
+  for(let j=-3;j<=3;j++){
+   shelter(u+j*.32,2.52,3.38,.32,.11,1.63,j%2?cream:0x80293c)
+   for(let k=0;k<3;k++)shelter(u+j*.27,1.07,3.08+k*.3,.25,.18,.26,[0x659249,0xe6c24d,red][(j+3+k)%3])
+  }
+ }
+ // Waiting passengers, kept on the shelter side of the parked autos.
+ for(const [u,v,shirt,skirt] of [[-8,1,cream,false],[-6,.7,blue,true],[-1,1,red,false],[2,1.2,0xe6c24d,true],[4,.4,cream,false],[7,.82,0x287351,true]]){
+  const skin=0x935c3f
+  if(skirt)shelter(u,.59,v,.45,.8,.32,shirt)
+  else for(const side of [-1,1])shelter(u+side*.1,.56,v,.15,.77,.19,steel)
+  shelter(u,1.23,v,.4,.6,.27,shirt)
+  shelter(u,1.69,v,.25,.31,.25,skin)
+  shelter(u,1.83,v-.02,.27,.13,.28,0x282d30)
+  for(const side of [-1,1])shelter(u+side*.246,1.2,v,.095,.54,.14,skin)
+  shelter(u+.29,.73,v,.21,.49,.39,steel)
+ }
+ // Five hooded lenses. No verified operating phases or gameplay stop rule.
+ const signalYaw=-Math.atan2(35.9,70.6)
+ const signal=streetFrame(268,-434,signalYaw)
+ signal(0,3.26+grade(268,-434)/2,0,.22,6.52-grade(268,-434),.22,grey,true)
+ signal(3.2,6.32,0,6.6,.19,.19,grey)
+ signal(4.5,5.89,0,3.27,.72,.26,0x282d30)
+ for(let i=-2;i<=2;i++){
+  const u=4.5+i*.61
+  signal(u,6.13,.29,.5,.07,.38,steel)
+  const lens=new T.CylinderGeometry(.205,.205,.09,12)
+  lens.rotateX(Math.PI/2).rotateY(signalYaw)
+  lens.translate(268+Math.cos(signalYaw)*u+.17*Math.sin(signalYaw),5.88,-434-Math.sin(signalYaw)*u+.17*Math.cos(signalYaw))
+  add(lens,[0x80293c,0x80293c,0x906942,0x205448,0x205448][i+2],false)
+ }
+
  function white(){return 0xf0eee5}
  function coach(x,z,yaw){
+  const body=placed.length===2?blue:red
   const c=Math.cos(yaw),s=Math.sin(yaw),len=10.6
   const at=(u,v)=>[x+c*u+s*v,z-s*u+c*v]
   function p(u,y,v,w,h,l,col){const [a,b]=at(u,v);wb(a,y,b,w,h,l,col,yaw)}
-  p(0,.64,0,2.52,.65,len,red)
+  p(0,.64,0,2.52,.65,len,body)
   p(0,1.37,0,2.52,.82,len,0xb7bcbd)
   p(0,2.55,0,2.46,1.43,len-.15,0x233941)
-  p(0,3.34,0,2.57,.28,len+.02,red)
+  p(0,3.34,0,2.57,.28,len+.02,body)
   for(const side of [-1,1]){
-   p(side*1.27,1.63,0,.047,.13,len,red)
+   p(side*1.27,1.63,0,.047,.13,len,body)
    for(let j=-4;j<=4;j++)p(side*1.24,2.54,j*1.08,.045,1.2,.12,0xbcc3c0)
    for(const v of [-3.35,3.2]){
     const [a,b]=at(side*1.18,v);const g=new T.CylinderGeometry(.5,.5,.29,16);g.rotateZ(Math.PI/2);g.rotateY(yaw);g.translate(a,.48,b);add(g,0x282d30)

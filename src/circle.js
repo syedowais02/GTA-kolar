@@ -5,6 +5,7 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {gateway,yaw} from './passage.js'
 export {gateway}
 export const island=[34,-22.95]
+export const treeIsland=[17.4,12.4]
 export const lamp=[1.6,4.5]
 export const mast=[23,-16.85]
 export const approach=[58.3,-31.3]
@@ -141,4 +142,30 @@ export function circle(scene){
  }
  for(let i=0;i<12;i++)put(new T.IcosahedronGeometry(.58,1),i%2?0x689535:0x537535,1.06*Math.sin(i*.524),.68,4.55*Math.cos(i*.524))
  join(...island,-1.09)
+
+ // Planted splitter on the southeast fork, estimated from the January 2023 view.
+ const corners=[[-5.6,.1],[.55,-5.5],[5.6,4.3]]
+ const soil=new T.Shape(corners.map(([x,z])=>new T.Vector2(x,-z)))
+ put(new T.ExtrudeGeometry(soil,{depth:.26,bevelEnabled:false}).rotateX(-Math.PI/2),0x906942)
+ let stripe=0
+ for(let i=0;i<3;i++){
+  const [x,z]=corners[i],[u,v]=corners[(i+1)%3]
+  const dx=u-x,dz=v-z,length=Math.hypot(dx,dz),count=Math.round(length/.74)
+  for(let j=0;j<count;j++){
+   const t=(j+.5)/count
+   block(x+t*dx,.2,z+t*dz,length/count+.02,.4,.31,stripe++%2?0x383633:0xe5ad3c,Math.atan2(-dz,dx))
+  }
+ }
+ const fork=vec(.08,2.32,-.14)
+ rod(vec(0,.2,0),fork,.31,0x554232,9)
+ for(let i=0;i<9;i++){
+  const a=i*2.4,r=2.25+1.12*Math.sin(i*1.7)
+  const tip=vec(r*Math.cos(a),5.95+.58*Math.cos(i*1.6),r*Math.sin(a))
+  const elbow=vec(tip.x*.58,3.6+.4*Math.sin(i),tip.z*.58)
+  rod(fork,elbow,.135,0x51402e)
+  rod(elbow,tip,.084,0x604b36)
+  put(new T.IcosahedronGeometry(1,1).scale(2.1,1.47,1.85),[0x49622e,0x637d39,0x364f2b][i%3],tip.x,tip.y,tip.z,a)
+  put(new T.IcosahedronGeometry(1,1).scale(1.55,1.12,1.42),i%2?0x718a42:0x526d35,tip.x*.92,tip.y+.83,tip.z*.92,a)
+ }
+ join(...treeIsland)
 }

@@ -24,24 +24,6 @@ export function junction(p,box){
   }
   court(0,4.68,3,6.2,.94,1.16,0x34816c)
   court(0,5.21,3,6.42,.16,1.27,0xecc685)
-  // Anonymous prayer site within OSM way 868202183.
-  const hall=frame([-52,-92],0)
-  // Illustrative entrances on the east side of the worship compound.
-  for(const z of [-79,-96]){
-   box(-32,5.5,z,2.8,1.1,8,0x27796b)
-   box(-31.5,6.24,z,3,.28,8.5,0xe6c585)
-   for(const side of [-1,1]){
-    box(-31,2.6,z+side*3,.74,5.2,.74,0xffefd6)
-    box(-31,5,z+side*3,1,.48,1,0x34816c)
-   }
-   box(-31.59,2,z,.24,4,3.6,0x604033)
-  }
-  hall(0,6.55,0,40,.4,47,0xece2cb)
-  for(const k of [-1,1]){
-   hall(k*13,7.6,19,1.7,15.2,1.7,0xf1e9d2)
-   for(const y of [10,13,15])hall(k*13,y,19,2.3,.48,2.3,0x3b806f)
-   hall(k*13,16,19,.35,1.8,.35,0xc8a666)
-  }
  }
  // Street props are illustrative and kept outside the travel lanes.
  const curb=frame([-33,2.25],.496)

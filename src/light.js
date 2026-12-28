@@ -1,7 +1,7 @@
 import * as T from 'three'
 
 // Reuse a small sun shadow map while the player remains in the same block.
-export function daylight(scene,renderer,city,mat){
+export function daylight(scene,renderer,city,mat,patch,field){
  const sky=new T.Mesh(new T.SphereGeometry(212,32,20),new T.ShaderMaterial({
   side:T.BackSide,depthWrite:false,
   vertexShader:'varying vec3 ray; void main(){ray=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -42,17 +42,52 @@ export function daylight(scene,renderer,city,mat){
  const noise=new T.DataTexture(data,256,256,T.RedFormat)
  noise.wrapS=noise.wrapT=T.RepeatWrapping
  noise.generateMipmaps=true;noise.minFilter=T.LinearMipMapLinearFilter;noise.magFilter=T.LinearFilter;noise.needsUpdate=true
- mat.onBeforeCompile=shader=>{
+ // Anchor all grain to the same metre grid, including the underpass cutout.
+ for(const material of [mat,patch,field])material.onBeforeCompile=shader=>{
   shader.uniforms.grain={value:noise}
-  shader.vertexShader='varying vec3 pos;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-   pos=(instanceMatrix*vec4(position,1.)).xyz;`)
-  shader.fragmentShader='uniform sampler2D grain; varying vec3 pos;\n'+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  const varying='varying vec3 pos; varying vec4 road;\n'
+  shader.uniforms.soilKind={value:material===field?-2:-1}
+  const instanced=material===mat
+  shader.vertexShader='uniform float soilKind;\n'+varying+(instanced?'attribute float surfaceWidth;\n':'')+
+   shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+   #ifdef USE_INSTANCING
+    pos=(instanceMatrix*vec4(position,1.)).xyz;
+    float span=length(instanceMatrix[2].xyz);
+    road=vec4(surfaceWidth,position.x*surfaceWidth,span,position.z*span);
+   #else
+    pos=position;
+    road=vec4(soilKind,0.,0.,0.);
+   #endif`)
+  shader.fragmentShader='uniform sampler2D grain; '+varying+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    vec2 uvw=pos.xz+vec2(.37,1.)*pos.y;
    float grainy=texture2D(grain,uvw*.21).r-.5;
    float grit=texture2D(grain,uvw*.017).r-.5;
-   float surface=pos.y<.04?1.:.28;
-   diffuseColor.rgb*=1.+surface*(.58*grainy+.22*grit);
-   if(pos.y>.08)diffuseColor.rgb*=.72+.28*smoothstep(.0,2.,pos.y);`)
+   if(road.x==0.){
+    diffuseColor.rgb*=1.+(pos.y<.04?1.:.28)*(.58*grainy+.22*grit);
+    if(pos.y>.08)diffuseColor.rgb*=.72+.28*smoothstep(.0,2.,pos.y);
+   }else{
+    // Broad clay patches, broken clods and flecks of pale gravel.
+    vec2 soilUV=pos.xz;
+    float clay=texture2D(grain,soilUV*.0014).r-.5;
+    float clods=texture2D(grain,soilUV*.064).r-.5;
+    float dry=smoothstep(-.43,.44,clay+.6*grit+.32*clods);
+    vec3 earth=mix(vec3(.265,.105,.05),vec3(.47,.245,.126),dry);
+    earth*=1.+.57*grainy+.34*clods+.16*grit;
+    earth+=vec3(.21,.165,.12)*smoothstep(.25,.47,grainy+.25*clods);
+    if(road.x<0.){
+     diffuseColor.rgb=road.x< -1.5?mix(earth,diffuseColor.rgb,.55):earth;
+    }else{
+     float edge=road.x*.5-abs(road.y);
+     float dust=1.-smoothstep(-.07,.5,edge+.36*grit+.19*clods+.09*grainy);
+     // Let adjoining streets meet without a hard line of dust across the junction.
+     float endDistance=road.z*.5-abs(road.w);
+     dust*=mix(1.,smoothstep(.75,3.6,endDistance),smoothstep(4.,8.,road.z));
+     float wheel=abs(abs(road.y)-min(.88,road.x*.23));
+     float wear=1.-smoothstep(.05,.47,wheel);
+     diffuseColor.rgb*=1.+.57*grainy+.27*grit+.12*clay-.07*wear;
+     diffuseColor.rgb=mix(diffuseColor.rgb,earth,.72*dust+.04*dry);
+    }
+   }`)
  }
  let cx=Infinity,cz=Infinity
  return (p,cam,rebuild)=>{

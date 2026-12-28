@@ -1,8 +1,9 @@
+import {treeIsland} from './circle.js'
 import {busStandFootprint} from './busstand.js'
 import {width,height as bodyHeight} from './vehicle.js'
 const radius=width/2
 import {cell,gap,dist} from './roads.js'
-import {localPoint} from './passage.js'
+import {localPoint,worshipOutline,dargah,masjid,frontagePoint} from './passage.js'
 
 // Contact shapes are derived from visible building, prop and shoreline geometry.
 function index(){
@@ -40,9 +41,14 @@ function index(){
 const fixed=index(),local=index()
 export function obstacles(pilot=[],buildings=[],features=[]){
  fixed.clear()
- for(const [id,height,[ring]] of pilot)if(height!==null&&id!=='osm:way/510645556')fixed.outline(ring)
+ fixed.box(treeIsland[0],1.2,treeIsland[1],.62,2.4,.62)
+ for(const [id,height,[ring]] of pilot)if(height!==null&&id!==worshipOutline&&id!=='osm:way/510645556')fixed.outline(ring)
  for(const [ring] of buildings)if(ring.every(pt=>Math.hypot(...pt)>500)&&!busStandFootprint(ring)&&![[1361,-680.1],[705,936.4]].some(pt=>dist(pt,ring[0])<.3))fixed.outline(ring)
  for(const [kind,ring] of features)if(kind==='water')fixed.outline(ring,true)
+ for(const site of [dargah,masjid]){
+  const [x,z]=frontagePoint(site,0,-site.depth/2)
+  fixed.box(x,2,z,site.width*site.scale,4,site.depth*site.scale,site.angle)
+ }
  for(const x of [-3.34,3.34])for(const z of [-3.34,3.34]){
   const [u,v]=localPoint(x,z)
   fixed.box(u,2,v,.91,4,.91)

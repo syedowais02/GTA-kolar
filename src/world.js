@@ -1,3 +1,9 @@
+import {bankSign,bankStreet,underBank} from './bank.js'
+import {tankYard,yardCollisions,showroom} from './tankyard.js'
+import {grade,slopeGround,slopeRoad,terminalEdge,plantedMedian} from './antaragange.js'
+import {missionStreet,routeDetails} from './mission1.js'
+import {fieldCenter,fieldView,schoolGround,campusSign,fieldSurface} from './alameen.js'
+import {prayerSites} from './shrine.js'
 import {mountains} from './mountains.js'
 import {busStandLandmark,busStandCollisions,busStandFootprint,busStandInteriorRoad} from './busstand.js'
 import {tunnelGround,buildGround,buildUnderpass,isUnderpassSegment} from './underpass.js'
@@ -6,7 +12,7 @@ import {eidgahLandmark,eidgahWalls,eidgahPoint} from './eidgah.js'
 import {divider} from './median.js'
 import {districts} from './city.js'
 import {width,height as bodyHeight,length as bodyLength,wheelRadius} from './vehicle.js'
-import {prayerLane} from './passage.js'
+import {prayerLane,clearFrontages} from './passage.js'
 import {obstacles,scenery} from './clearance.js'
 import {circle} from './circle.js'
 import {pilot,trim} from './pilot.js'
@@ -22,7 +28,7 @@ import {water} from './water.js'
 import {delta} from './drive.js'
 import * as T from 'three'
 import {cell,nearby,gap,dist,mix} from './roads.js'
-export function world(places,features,buildings,lots,data,pilotBuildings,canopy,[areas,,paths],stadiumLayout,busLayout,mountainData){
+export function world(places,features,buildings,lots,data,pilotBuildings,canopy,[areas,,paths],stadiumLayout,busLayout,mountainData,mission){
  const renderer=new T.WebGLRenderer({canvas:document.querySelector('#view'),antialias:true})
  const scene=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.1,250)
  let glance=0,drag=null
@@ -43,12 +49,17 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  stadiumLandmark(scene,stadiumLayout)
  busStandLandmark(scene,busLayout)
  circle(scene)
+ tankYard(scene)
+ bankSign(scene)
+ prayerSites(scene)
+ campusSign(scene)
  water(scene,features)
  footprints(scene,buildings.filter(([pts])=>pts.every(pt=>Math.hypot(...pt)>500)&&!busStandFootprint(pts)))
- pilot(scene,pilotBuildings)
+ pilot(scene,pilotBuildings,new Set([showroom,...mission.fronts.map(f=>f.building)]))
  scene.add(cam)
  const interior=cab(cam)
  const groundPatch=tunnelGround(scene)
+ slopeGround(scene,groundPatch.material)
  function resize(){
  cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<.85?78:62;cam.updateProjectionMatrix()
  renderer.setSize(innerWidth*Math.min(1,1000/innerWidth),innerHeight*Math.min(1,1000/innerWidth),false)
@@ -56,12 +67,16 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  resize();window.addEventListener('resize',resize)
  const cube=new T.BoxGeometry(),mat=new T.MeshLambertMaterial()
  const city=new T.InstancedMesh(cube,mat,16000),auto=new T.Group()
+ // Negative values mark dirt, positive values give asphalt width in metres.
+ const surface=new T.InstancedBufferAttribute(new Float32Array(city.instanceMatrix.count),1)
+ cube.setAttribute('surfaceWidth',surface)
  city.frustumCulled=false;scene.add(city,auto)
  const obj=new T.Object3D(),color=new T.Color()
- function box(x,y,z,w,h,l,c,a=0,pitch=0,solid=true){
+ function box(x,y,z,w,h,l,c,a=0,pitch=0,solid=true,roadWidth=0,roll=0){
  if(city.count>=16000)return
  if(solid)scenery.box(x,y,z,w,h,l,a)
- obj.position.set(x,y,z);obj.rotation.set(pitch,a,0,"YXZ");obj.scale.set(w,h,l);obj.updateMatrix()
+ obj.position.set(x,y,z);obj.rotation.set(pitch,a,roll,"YXZ");obj.scale.set(w,h,l);obj.updateMatrix()
+ surface.setX(city.count,roadWidth)
  city.setMatrixAt(city.count,obj.matrix);city.setColorAt(city.count++,color.set(c))
  }
  const dark=0x20252b,yellow=0xffb514,green=0x008251
@@ -111,8 +126,8 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  }
  const shadow=new T.Mesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({color:0x151019,transparent:true,opacity:.47,depthWrite:false}))
  shadow.scale.set(1.13*sx,1.64,1);shadow.rotation.x=-Math.PI/2;shadow.position.set(.06,.066,.04);scene.add(shadow)
- const populate=street(scene,lots,box,lines,canopy,districts(scene,areas))
- const light=daylight(scene,renderer,city,mat)
+ const populate=street(scene,lots,box,lines,canopy.filter(clearFrontages),districts(scene,areas),missionStreet(scene,mission))
+ const light=daylight(scene,renderer,city,mat,groundPatch.material,fieldSurface(scene))
  const animate=activity(scene)
  let last=''
  document.getElementById('lots').onchange=()=>{last=''}
@@ -136,22 +151,34 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
   const a=pts[i-1],b=pts[i],length=dist(a,b)
   if(!length||gap(p,{a,b,length})>175)continue
   const [x,z]=mix(a,b,.5)
-  box(x,-.004,z,kind==='track'?2.4:1.15,.005,length+.25,kind==='steps'?0x9a8978:0xc09970,Math.atan2(b[0]-a[0],b[1]-a[1]))
+  box(x,-.004,z,kind==='track'?2.4:1.15,.005,length+.25,kind==='steps'?0x9a8978:0xb78057,Math.atan2(b[0]-a[0],b[1]-a[1]),0,false,kind==='steps'?0:-1)
  }
  district(p,box,lines)
  junction(p,box)
+ yardCollisions(p,scenery)
+ schoolGround(p,box)
  eidgahWalls(p,box,scenery.box)
  stadiumCollisions(p,stadiumLayout,scenery)
  busStandCollisions(p,scenery)
  buildUnderpass(p,box)
  divider(p,box)
+ routeDetails(p,box,mission)
+ bankStreet(p,box)
+ terminalEdge(p,busLayout.boundary,box)
+ plantedMedian(p,box)
  if(dist(p,[-220,96])<420)lights(box)
  for(const s of roads){
  if(isUnderpassSegment(s)||busStandInteriorRoad(s,busLayout))continue
  if(crossing.has(s.id)){deck(s,box);continue}
+ if(slopeRoad(s,box))continue
  const {a,b,w,angle:r,length:l}=s,[x,z]=mix(a,b,.5)
- box(x,.001,z,w+.78,.016,l+1.9,0xad9a83,r)
- box(x,.014,z,w,.032,l+1.7,0x50515a,r)
+ // Packed dirt lane between the trucks, with a flared entrance off MB Road.
+ if(s.id==='133641655'&&a[0]>=143&&b[0]>=151){
+  box(x,.004,z,7.4,.033,l+.6,0xc6a273,r,0,false,-1)
+  continue
+ }
+ box(x,.001,z,w+.78,.016,l+1.9,0xa36e49,r,0,false,-1)
+ box(x,.014,z,w,.032,l+1.7,0x585556,r,0,false,w)
  if(w>=4.5&&l>11)for(const side of [-1,1]){
   const edge=side*(w/2-.16)
   box(x+Math.cos(r)*edge,.037,z-Math.sin(r)*edge,.07,.01,l-4,0xdac7a3,r)
@@ -164,7 +191,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  trim(p,box)
  populate(p)
  if(Math.hypot(...p)<165)tower(box)
- city.instanceMatrix.needsUpdate=true;city.instanceColor.needsUpdate=true
+ surface.needsUpdate=true;city.instanceMatrix.needsUpdate=true;city.instanceColor.needsUpdate=true
  }
  let cameraYaw,previous,previousSpeed=0,sway=0
  return (driver,dt)=>{
@@ -179,21 +206,29 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  previousSpeed=speed
  const moving=Math.min(1,Math.abs(speed)/5)
  auto.position.set(p[0],height+.012*moving*Math.sin(km*2),p[1])
- auto.rotation.set(0,r,-steer*moving*.055,'YXZ')
+ const pitch=Math.atan((grade(p[0]-Math.sin(r),p[1]-Math.cos(r))-grade(p[0]+Math.sin(r),p[1]+Math.cos(r)))/2)
+ auto.rotation.set(pitch,r,-steer*moving*.055,'YXZ')
  wheels.forEach(w=>w.rotation.x=-km/wheelRadius)
  const entering=driver.goal===prayerLane?Math.max(0,1-driver.km/9):0
- const underWeight=Math.max(0,Math.min(1,-height/2.2))
+ const underWeight=p[0]>0?Math.max(0,Math.min(1,(15-dist(p,underBank))/6)):Math.max(0,Math.min(1,-height/2.2))
  const arm=((cam.aspect<.85?6.4:5.9+moving*.7)+entering*1.5)*(1-underWeight)+4.3*underWeight
- const cameraHeight=3.03-.68*underWeight
+ const looking=driver.site?.heading!=null
+ const viewing=looking&&['Dargah Mohalla · dargah','Dargah Mohalla · masjid'].includes(driver.site.name)
+ const tankLook=looking&&driver.site.name==='MB Road · double tanks'
+ const fieldLook=looking&&driver.site.name===fieldView
+ const cameraHeight=fieldLook?16:3.03-.68*underWeight
  cam.position.set(p[0]+Math.sin(cameraYaw)*arm,height+cameraHeight,p[1]+Math.cos(cameraYaw)*arm)
- cam.lookAt(p[0]-Math.sin(r)*3,height+(cam.aspect<.85?.6:1.66)+entering*1.72,p[1]-Math.cos(r)*3)
+ cam.lookAt(p[0]-Math.sin(r)*3,height+(cam.aspect<.85?.6:1.66)+entering*1.72+(viewing?3.38:0),p[1]-Math.cos(r)*3)
+ if(tankLook)cam.lookAt(159,6,-249)
+ if(looking&&driver.site.name==='MB Road · bank')cam.lookAt(219,4.25,-365)
+ if(fieldLook)cam.lookAt(fieldCenter[0],-14,fieldCenter[1])
  const seated=interior(speed,steer)
  auto.visible=shadow.visible=!seated
  sway+=(steer*moving-sway)*(1-Math.exp(-dt*5))
  if(seated){
   const yaw=r+sway*.05
   cam.position.set(p[0]-.58*Math.sin(r),height+1.55*sy+moving*.016*Math.sin(km*1.73),p[1]-.58*Math.cos(r))
-  cam.rotation.set(-.055,yaw,-sway*.035,'YXZ')
+  cam.rotation.set(pitch-.055,yaw,-sway*.035,'YXZ')
  }else cam.rotateZ(-sway*.022)
  if(!drag)glance*=Math.exp(-dt*5)
  if(Math.abs(glance)>.001){
@@ -205,7 +240,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
   }
  }
  // The large landmark needs a clear view across the entire oval/field.
- const visibility=Math.max(0,1-Math.min(dist(p,stadiumCenter),dist(p,eidgahPoint))/240)
+ const visibility=fieldLook?1:Math.max(0,1-Math.min(dist(p,stadiumCenter),dist(p,eidgahPoint),Math.max(0,dist(p,fieldCenter)-90))/240)
  scene.fog.density=.011-.0075*visibility
  light(p,cam,rebuilt)
  animate(p,dt)

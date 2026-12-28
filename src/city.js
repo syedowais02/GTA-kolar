@@ -11,11 +11,12 @@ export function project(p,s){
 }
 export function districts(scene,areas){
  const positions=[],colors=[],limits=[]
- for(const [,kind,,rings] of areas){
+ for(const [id,kind,,rings] of areas){
   const [outer,...holes]=rings.map(r=>r.slice(0,-1).map(([x,z])=>new T.Vector2(x,z)))
   const indices=T.ShapeUtils.triangulateShape(outer,holes),points=outer.concat(...holes)
   const color=new T.Color(grass[kind]||paving[kind]||0xcbbba2)
-  for(const tri of indices)for(const i of tri){
+  // The graded ground and station apron supply these surfaces.
+  if(!['496076047','496076059'].includes(id))for(const tri of indices)for(const i of tri){
    positions.push(points[i].x,-.012,points[i].y)
    colors.push(color.r,color.g,color.b)
   }

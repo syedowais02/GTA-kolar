@@ -1,3 +1,4 @@
+import {slopeBounds} from './antaragange.js'
 import * as T from 'three'
 import {dist,gap,mix} from './roads.js'
 // Antaragange Road OSM 792828021, tunnel=yes/layer=-1. Connected
@@ -45,16 +46,23 @@ export function tunnelGround(scene){
  const xy=r=>r.map(([x,z])=>new T.Vector2(x,-z))
  const shape=new T.Shape(xy(ring));shape.holes.push(new T.Path(xy(cut)))
  const geom=new T.ShapeGeometry(shape);geom.rotateX(-Math.PI/2);geom.translate(0,-.025,0)
- const mesh=new T.Mesh(geom,new T.MeshLambertMaterial({color:0xd9b78d,side:T.DoubleSide}));mesh.receiveShadow=true;scene.add(mesh)
+ const mesh=new T.Mesh(geom,new T.MeshLambertMaterial({color:0xa36e49,side:T.DoubleSide}));mesh.receiveShadow=true;scene.add(mesh)
  return mesh
 }
 export function buildGround(p,box,patch){
  const [x,z]=p,lo=x-300,hi=x+300,bottom=z-300,top=z+300
  const {x1,x2,z1,z2}=bounds
- function slab(a,b,c,d){if(b>a&&d>c)box((a+b)/2,-.25,(c+d)/2,b-a,.45,d-c,0xd9b78d,0,0,false)}
+ function slab(a,b,c,d){if(b>a&&d>c)box((a+b)/2,-.25,(c+d)/2,b-a,.45,d-c,0xa36e49,0,0,false,-1)}
  const use=x1>lo&&x2<hi&&z1>bottom&&z2<top
  patch.visible=use
- if(!use){slab(lo,hi,bottom,top);return}
+ if(!use){
+  const [a,b,c,d]=slopeBounds
+  if(hi<=a||lo>=b||top<=c||bottom>=d){slab(lo,hi,bottom,top);return}
+  slab(lo,a,bottom,top);slab(b,hi,bottom,top)
+  slab(Math.max(a,lo),Math.min(b,hi),bottom,c)
+  slab(Math.max(a,lo),Math.min(b,hi),d,top)
+  return
+ }
  slab(lo,x1,bottom,top);slab(x2,hi,bottom,top);slab(x1,x2,bottom,z1);slab(x1,x2,z2,top)
 }
 export function buildUnderpass(p,box){
@@ -67,7 +75,7 @@ export function buildUnderpass(p,box){
    // The floor fills the cut, the retaining walls follow the portal
    // grade and remain out of the traffic lanes.
    box(q[0],y-.12,q[1],8.24,.24,len+.08,0xb0a69a,r,pitch,false)
-   box(q[0],y+.008,q[1],w,.035,len+.08,0x50535a,r,pitch,false)
+   box(q[0],y+.008,q[1],w,.035,len+.08,0x585556,r,pitch,false,w)
    for(const k of [-1,1]){
     const [x,z]=offset(q,r,k*(w/2+.11))
     box(x,y+.075,z,.22,.15,len+.07,0xb69f7f,r,pitch,false)

@@ -55,7 +55,7 @@ assert.equal(blocks.filter(([,height])=>height!==null).length,826)
 assert.ok(blocks.every(([,height,[ring]])=>(height===null||height>0)&&ring.length>=3&&ring.every(pt=>Math.hypot(...pt)<504)))
 assert.equal(new Set(blocks.map(b=>b[0])).size,blocks.length)
 import * as T from 'three'
-import {circle,island,lamp,mast} from '../src/circle.js'
+import {circle,island,treeIsland,lamp,mast} from '../src/circle.js'
 const junction=new T.Scene()
 circle(junction)
 for(const mesh of junction.children){
@@ -65,13 +65,15 @@ for(const mesh of junction.children){
 for(const [base,radius] of [[lamp,.38],[mast,1],[island,1.68]]){
  assert.ok(nearby(base).every(s=>gap(base,s)>s.w/2+radius))
 }
-const curb=junction.children.find(m=>m.position.x===island[0])
+for(const center of [island,treeIsland]){
+const curb=junction.children.find(m=>m.position.x===center[0])
 const vertices=curb.geometry.attributes.position
-const streets=nearby(island)
+const streets=nearby(center)
 for(let i=0;i<vertices.count;i++){
  const v=new T.Vector3().fromBufferAttribute(vertices,i).applyMatrix4(curb.matrixWorld)
  if(v.y>.45)continue
  assert.ok(streets.every(s=>gap([v.x,v.z],s)>=s.w/2),'island crosses road')
+}
 }
 
 import {obstacles,scenery,blocked} from '../src/clearance.js'
@@ -239,4 +241,143 @@ for(const goal of [station,home]){
  for(let i=0;i<60*180&&!done;i++)done=terminalDriver.step(1/60,{go:true})
  assert.ok(done,'terminal round trip failed');terminalDriver.speed=0
 }
+scenery.clear()
+
+import {worshipOutline,pinNotes} from '../src/passage.js'
+import {shrine} from '../src/shrine.js'
+const unresolved=blocks.find(([id])=>id===worshipOutline)
+assert.ok(unresolved)
+scenery.clear()
+// The visible dargah overlaps one corner. The original outline must not
+// introduce any additional contacts beyond the modelled structures.
+obstacles()
+const contacts=()=>unresolved[2][0].map(pt=>blocked(pt,0,false))
+const modelContacts=contacts()
+assert.ok(modelContacts.includes(false))
+obstacles([unresolved])
+assert.deepEqual(contacts(),modelContacts,'unresolved outline added an invisible wall')
+const sourcePins=JSON.parse(fs.readFileSync('public/pilot/pins.json'))
+assert.equal(sourcePins.filter(pin=>pinNotes[pin[3]]).length,3)
+const guide=fs.readFileSync('public/pilot/gumbaz-route.csv','utf8').trim().split(/\r?\n/).slice(1)
+for(const [index,point] of [[0,mouth],[5,prayerLane]]){
+ const [,lon,lat]=guide[index].split(',')
+ assert.ok(Math.hypot((lon-78.12648)*108300-point[0],(13.1322-lat)*111200-point[1])<.1)
+}
+const facadeStudy=shrine()
+assert.ok(facadeStudy.geometry.attributes.position.array.every(Number.isFinite))
+
+import {dargah,masjid,frontagePoint} from '../src/passage.js'
+for(const site of [dargah,masjid]){
+ assert.ok(blocked(frontagePoint(site,0,-1),0,false))
+ assert.ok(!blocked(frontagePoint(site,0,2),0,false))
+ for(const side of [-1,1])for(const v of [0,-site.depth]){
+  const pt=frontagePoint(site,side*site.width/2,v)
+  assert.ok(nearby(pt).every(s=>gap(pt,s)>s.w/2),'frontage on lane')
+ }
+}
+
+import {fieldEdge,campusBlocks,schoolGround} from '../src/alameen.js'
+assert.deepEqual(frontagePoint(dargah,dargah.width/2,0).map(Math.round),frontagePoint(masjid,-masjid.width/2,0).map(Math.round))
+assert.equal(blocks.filter(([id])=>campusBlocks.has(id)).length,5)
+const school=areas.find(([id])=>id==='496076060')[3][0]
+assert.ok(fieldEdge.every(([x,z])=>inside(x,z,school)))
+scenery.clear()
+schoolGround([-180,20],(x,y,z,w,h,l,c,r,pitch,solid=true)=>{
+ if(solid)scenery.box(x,y,z,w,h,l,r)
+})
+for(const s of nearby([-180,20],3))for(let i=0;i<=s.length;i++){
+ assert.ok(!scenery.blocked(s.a.map((v,j)=>v+(s.b[j]-v)*i/s.length),0,true),'campus blocked a road')
+}
+scenery.clear()
+
+import {routeDetails} from '../src/mission1.js'
+const mission=JSON.parse(fs.readFileSync('public/mission1/street.json'))
+const corridor=[...blocks,...mission.buildings]
+assert.equal(new Set(corridor.map(b=>b[0])).size,corridor.length)
+for(const f of mission.fronts){
+ assert.ok(corridor.some(b=>b[0]===f.building))
+ assert.ok(f.width>3&&Number.isFinite(f.yaw))
+}
+obstacles(corridor)
+busStandCollisions(busStandCenter,scenery)
+for(const [a,b] of mission.median){
+ for(const pt of [a,b])assert.ok(nearby(pt).every(s=>gap(pt,s)>s.w/2+.3),'median intersects lane')
+}
+for(const pos of [[131,-145],[215,-320],[310,-500]])routeDetails(pos,(x,y,z,w,h,l,c,r,pitch,solid=true)=>{
+ if(solid)scenery.box(x,y,z,w,h,l,r)
+},mission)
+const ride=new Driver()
+for(const target of [station,home]){
+ ride.plan(target)
+ let arrived=false
+ for(let frame=0;frame<60*110&&!arrived;frame++)arrived=ride.step(1/60,{go:true})
+ assert.ok(arrived,'Chapter 1 route blocked')
+ ride.speed=0
+}
+scenery.clear()
+
+import {fork,signalTurn,lowerJoin,planDescent,grade,dividerTrees,plantedMedian,terminalEdge} from '../src/antaragange.js'
+const junctionBox=(x,y,z,w,h,l,c,r,pitch,solid=true)=>{if(solid)scenery.box(x,y,z,w,h,l,r)}
+plantedMedian(lowerJoin,junctionBox)
+terminalEdge(lowerJoin,busLayout.boundary,junctionBox)
+busStandCollisions(busStandCenter,scenery)
+for(const pt of dividerTrees){
+ assert.ok(nearby(pt).every(s=>gap(pt,s)>s.w/2+.98),'tree outside divider')
+}
+for(const road of nearby(lowerJoin,4))for(let i=0;i<=road.length;i++){
+ const p=road.a.map((v,j)=>v+(road.b[j]-v)*i/road.length)
+ assert.ok(!scenery.blocked(p,grade(...p),true),'KSRTC edging obstructs '+road.id)
+}
+for(const start of [fork,signalTurn]){
+ const auto=new Driver()
+ auto.p=start;auto.height=elevation(start);planDescent(auto)
+ assert.equal(auto.height,0)
+ if(start===fork)assert.ok(auto.path.some(p=>p[0]===204.4))
+ let arrived=false
+ for(let frame=0;frame<1800&&!arrived;frame++){
+  const old=auto.height
+  arrived=auto.step(1/60,{go:true})
+  assert.ok(Math.abs(old-auto.height)<.055,'abrupt descent')
+ }
+ assert.ok(arrived&&auto.height< -1.1,'left descent failed')
+}
+scenery.clear()
+
+import {yardBuildings,tankRoof,tankYard,yardCollisions} from '../src/tankyard.js'
+const tankScene=new T.Scene()
+tankYard(tankScene)
+assert.ok(tankScene.children[0].geometry.attributes.position.array.every(Number.isFinite))
+const updated=yardBuildings(corridor)
+assert.ok(!updated.some(([id])=>id===tankRoof))
+obstacles(updated)
+yardCollisions([165,-235],scenery)
+assert.ok(blocked([169,-240.3],0,false))
+for(const road of nearby([165,-235]))for(let i=0;i<=road.length;i+=.5){
+ const pt=road.a.map((v,j)=>v+(road.b[j]-v)*i/road.length)
+ if(pt[0]<125||pt[0]>239||pt[1]<-345||pt[1]>-214)continue
+ assert.ok(!blocked(pt,elevation(pt),true),'Tank yard blocks road '+road.id+' at '+pt)
+}
+const yardRide=new Driver()
+for(const target of [station,home]){
+ yardRide.plan(target)
+ let done=false
+ for(let frame=0;frame<6600&&!done;frame++)done=yardRide.step(1/60,{go:true})
+ assert.ok(done,'showroom drive failed')
+ yardRide.speed=0
+}
+scenery.clear()
+
+import {bankStreet,bankFace,underBank} from '../src/bank.js'
+bankStreet(bankFace,junctionBox)
+assert.ok(!blocked(underBank,grade(...underBank),true))
+for(const road of nearby(bankFace))for(let i=0;i<road.length;i+=.5){
+ const pt=road.a.map((v,j)=>v+(road.b[j]-v)*i/road.length)
+ assert.ok(!scenery.blocked(pt,elevation(pt),true),'Bank obstructs '+road.id+' at '+pt)
+}
+const serviceRide=new Driver()
+serviceRide.p=fork;serviceRide.height=0
+planDescent(serviceRide)
+let joined=false
+for(let i=0;i<3000&&!joined;i++)joined=serviceRide.step(1/60,{go:true})
+assert.ok(joined,'Auto failed to pass under bank entrance')
 scenery.clear()

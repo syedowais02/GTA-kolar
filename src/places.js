@@ -1,6 +1,9 @@
+import {bankFace} from './bank.js'
+import {fork,signalTurn,lowerJoin} from './antaragange.js'
+import {fieldView,fieldCenter} from './alameen.js'
 import {tunnelStart,tunnelEnd} from './underpass.js'
 import {stadiumCenter,stadiumRoad} from './stadium.js'
-import {mouth} from './passage.js'
+import {mouth,dargah,masjid} from './passage.js'
 import {eidgahPoint,eidgahRoad} from './eidgah.js'
 import {approach,gateway} from './circle.js'
 import * as T from 'three'
@@ -14,6 +17,14 @@ export const sites=[
  ['Shahi Eidgah',eidgahRoad,eidgahPoint],
  ['Eidgah · east view',[-379.9,228.2],[-478,297]],
  ['SH99 bridge',[-40.9,21.6],[-230,100]],
+ ['MB Road · double tanks',[175.4,-215.8],[159,-249]],
+ ['MB Road · electronics',[180.7,-235.8],[196,-244]],
+ ['Tempo stand',[174,-235.8],[151,-235.8]],
+ ['MB Road · bank',[235.2,-360],bankFace],
+ ['Lower road · bank approach',[215.7,-348.7],[224,-366]],
+ ['KSRTC · left fork',fork,[178.1,-259.9]],
+ ['KSRTC · signal turn',signalTurn,lowerJoin],
+ ['Antaragange · lower junction',lowerJoin,[257.1,-445.8]],
  ['KSRTC bus stand',[246.6,-556.9],[226,-542]],
  ['KSRTC entrance',[345.9,-523.8],[319.4,-538.7]],
  ['Kolar railway station',[710.3,908.5],[694,918]],
@@ -22,10 +33,15 @@ export const sites=[
  ['Kolaramma Kere',[1439.4,-1005.6],[1445,-960]],
  ['Antaragange steps',[-2341.3,-1036.7],[-2351,-1046.8]],
  ['Masjid-e-Quba',[109.3,19.4],[90,18]],
- ['Dargah area',[-57,14.4],[-56,-4]],
+ ['Historic tomb area',[-57,14.4],[-56,-4]],
  ['Clock Tower shops',[-8.2,3.6],[-38,-3]],
  ['Bridge approach',approach,[4,-6]],
  ['Green gumbaz',mouth,gateway],
+ ['Dargah Mohalla · dargah',[-10.3,-67.4],dargah.front],
+ ['Dargah Mohalla · masjid',[-14.6,-70.4],masjid.front],
+ ['Dargah Mohalla · bend',[-21.4,-75.2],[-28.7,-90.8]],
+ [fieldView,[-228.6,99.8],fieldCenter],
+ ['Dargah Mohalla · north junction',[-28.9,-119.4],[-28.7,-90.8]],
  ["Tamaka",[4083.7,86.1],[4085.5,80.5]],
  ["Harohalli",[-240.2,892.2],[-250.7,894]],
  ["Vibhutipura",[-1000.7,-462.4],[-1002.4,-485.1]],
@@ -103,8 +119,6 @@ export function skyline(scene){
  const panel=new T.Mesh(new T.PlaneGeometry(5,2.5),new T.MeshBasicMaterial({map:board}))
  panel.position.set(697.5,3.2,915);panel.rotation.y=1.87;scene.add(panel)
  dome(-80,8,-13,4.2,0xf1e9cf,scene)
- dome(-52,6.75,-89,5.4,0x49917e,scene)
- dome(-39.5,6.8,-79,3.4,0xfaf1dc,scene)
  dome(90,7.2,18,3.2,0x6eab90,scene)
 
 }

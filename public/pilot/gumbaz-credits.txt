@@ -1,0 +1,20 @@
+Kolar Gumbaz Evidence · 2026-12-28
+
+ODbL 1.0 layers:
+© OpenStreetMap contributors, https://www.openstreetmap.org/copyright
+© Overture Maps Foundation, https://docs.overturemaps.org/attribution/
+Google Open Buildings V3, https://sites.research.google/gr/open-buildings/
+Google Open Buildings 2.5D Temporal V1, https://sites.research.google/gr/open-buildings/temporal/
+Contains modified Copernicus Sentinel data processed by ESA (Open Buildings Temporal).
+Google datasets offer ODbL and CC BY 4.0 alternatives; ODbL is selected here for these separate layers. See ODbL-1.0.html and BUILDING_SOURCES.md. Modified: geographically filtered/clipped, coordinate-derived measurements, model cell centre selection. OSM and Overture-derived files remain source-labelled and shared under ODbL; actual architectural details unknown.
+
+CDLA-Permissive-2.0 layer:
+© Overture Maps Foundation and Meta et al., Places release 2026-12-16.0, user-provided data. See ATTRIBUTION_PLACES.md and LICENSE_CDLA-Permissive-2.0.txt. Kept separate from ODbL geometry. Original source records reproduced without new location claims.
+
+CC BY 4.0 canopy layer:
+Meta/WRI Global Canopy Height Maps v2 model, CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+https://registry.opendata.aws/dataforgood-fb-forestsv2/
+Modified: prior UTM nearest-resampled data clipped to focus area, model patch statistics computed. 2019 acquisition metadata; actual tree positions/height unknown. The underlying Vantor imagery is not distributed or licensed by this model license. See open-imagery-research.md and canopy-summary.json.
+
+Reference-only media/reports:
+Links, observed facts, date uncertainty and permitted use are documented in sources.csv. All images/video without confirmed commercial reuse rights are link-only. No protected media, map traces, photos or textures from external sites are bundled. The supplied guide is the user's own request/context, not a new survey. Rendered maps are original visualizations of the separate licensed data, not satellite photographs.

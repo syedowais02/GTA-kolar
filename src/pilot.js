@@ -1,3 +1,6 @@
+import {grade} from './antaragange.js'
+import {campusBlocks} from './alameen.js'
+import {worshipOutline} from './passage.js'
 import * as T from 'three'
 import {dist,mix} from './roads.js'
 
@@ -31,19 +34,20 @@ const fronts=new Map([
  ['overture:7d15df31-6b15-4b48-ac1f-f4321e3b3769',[0,1]],
  ['overture:229a26ca-9aa4-442f-9896-af65c074cabb',[4,5,7]]
 ])
-export function pilot(scene,buildings){
+export function pilot(scene,buildings,shops=new Set()){
  const cells=new Map(),palette=[0xf4c491,0xe7debc,0xa1c9ba,0xfce6cb,0xe8b5a2,0xb7ccde,0xffdfae]
  const mat=new T.MeshLambertMaterial({map:plaster(),vertexColors:true,side:T.FrontSide})
  bazaar.length=walls.length=0
  for(const [id,estimate,[ring]] of buildings){
-  if(estimate===null||id==='osm:way/510645556')continue // existing tomb compound model
+  if(id===worshipOutline||estimate===null||id==='osm:way/510645556')continue // existing tomb compound model
   const key=ring[0].map(n=>Math.floor(n/128)).join()
   if(!cells.has(key))cells.set(key,{pos:[],uv:[],rgb:[]})
   const {pos,uv,rgb}=cells.get(key)
   const h=estimate
   const tint=new T.Color(palette[Array.from(id).reduce((n,c)=>n+c.charCodeAt(0),0)%palette.length])
+  if(campusBlocks.has(id))tint.set(0xffe0ae)
   function vertex([x,z],y,u=.1,v=.65,shade=1){
-   pos.push(x,y,z);uv.push(u,v);rgb.push(tint.r*shade,tint.g*shade,tint.b*shade)
+   pos.push(x,y===0?grade(x,z):y,z);uv.push(u,v);rgb.push(tint.r*shade,tint.g*shade,tint.b*shade)
   }
   const points=ring.map(([x,z])=>new T.Vector2(x,z))
   if(!T.ShapeUtils.isClockWise(points)){ring.reverse();points.reverse()}
@@ -55,7 +59,7 @@ export function pilot(scene,buildings){
    const u=Math.max(1,Math.round(length/3.55)),v=Math.max(1,Math.round(h/3.4))
    if(length>3){
     const [x,z]=mix(a,b,.5)
-    walls.push([x,z,h,length,Math.atan2(a[1]-b[1],b[0]-a[0]),fronts.has(id)])
+    walls.push([x,z,h,length,Math.atan2(a[1]-b[1],b[0]-a[0]),fronts.has(id)||shops.has(id),campusBlocks.has(id)])
    }
    const blank=length<2.4
    const U=blank ? .1 : u,V=blank ? .65 : v
@@ -83,14 +87,21 @@ export function pilot(scene,buildings){
 
 // Projecting ledges and entrance details along the actual polygon edges.
 export function trim(p,box){
- if(Math.hypot(...p)>680)return
- for(const [x,z,h,w,r,isShop] of walls){
-  if((x-p[0])**2+(z-p[1])**2>135**2)continue
+ if(Math.hypot(...p)>930)return
+ for(const [x,z,h,w,r,isShop,campus] of walls){
+  if((x-p[0])**2+(z-p[1])**2>(campus?245:135)**2)continue
   const c=Math.cos(r),s=Math.sin(r)
   function beam(u,y,v,width,height,depth,color){
-   box(x+c*u+s*v,y,z-s*u+c*v,width,height,depth,color,r)
+   box(x+c*u+s*v,y+(y<2.5?grade(x+c*u+s*v,z-s*u+c*v):0),z-s*u+c*v,width,height,depth,color,r)
   }
   beam(0,h,.02,w+.14,.22,.42,0xffedd0)
+  if(campus){
+   beam(0,h+.19,0,w,.43,.28,0x974d3e)
+   beam(0,.37,0,w,.68,.21,0x874839)
+   const levels=Math.max(1,Math.round(h/3.5))
+   for(let i=1;i<=levels;i++)beam(0,h*i/levels-.28,0,w+.18,.18,1.02,0xf5eee1)
+   for(let k=0;k<=Math.round(w/7);k++)beam(-w/2+w*k/Math.max(1,Math.round(w/7)),h/2,0,.34,h,.42,0xb36349)
+  }
   if(isShop)continue
   const floors=Math.max(1,Math.round(h/3.4))
   for(let f=1;f<floors;f++)beam(0,h*f/floors,.09,w,.17,.32,0xe8dbc2)

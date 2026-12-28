@@ -1,3 +1,5 @@
+import {fieldCenter,fieldEdge} from './alameen.js'
+import {worshipOutline,pinNotes,dargah,masjid,frontagePoint} from './passage.js'
 import {tunnelCenter} from './underpass.js'
 import {stadiumCenter,trackRing} from './stadium.js'
 import {eidgahOutline,eidgahPoint} from './eidgah.js'
@@ -50,6 +52,7 @@ export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,path
   }
   trace(eidgahOutline);ctx.closePath();ctx.fillStyle='#777550';ctx.fill();ctx.setLineDash([3/scale,2/scale]);ctx.lineWidth=1/scale;ctx.strokeStyle='#e4d4a9';ctx.stroke();ctx.setLineDash([])
   if(detail){
+   trace(fieldEdge);ctx.fillStyle='#a97040';ctx.fill()
    trace(trackRing(49.61));ctx.closePath();ctx.fillStyle='#c35a42';ctx.fill();trace(trackRing(36.5));ctx.closePath();ctx.fillStyle='#769f50';ctx.fill()
    ctx.fillStyle='#548a50'
    ctx.beginPath()
@@ -59,9 +62,12 @@ export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,path
    }
    ctx.fill()
    ctx.fillStyle='#b99965';ctx.strokeStyle='#b99965';ctx.lineWidth=.85/scale
-   for(const [,height,[ring]] of buildings){
+   for(const [id,height,[ring]] of buildings){
     trace(ring);ctx.closePath()
-    if(height===null)ctx.stroke()
+    if(id===worshipOutline){
+     ctx.save();ctx.strokeStyle='#ffb56c';ctx.lineWidth=2/scale
+     ctx.setLineDash([5/scale,3/scale]);ctx.stroke();ctx.restore()
+    }else if(height===null)ctx.stroke()
     else ctx.fill()
    }
   }
@@ -83,6 +89,12 @@ export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,path
    ctx.lineWidth=Math.max(.7/scale,width);ctx.stroke()
   }
   if(detail){trace(median);ctx.strokeStyle="#e2b15e";ctx.lineWidth=Math.max(1,1/scale);ctx.stroke()}
+  if(detail&&!regional&&!wide){
+   for(const site of [dargah,masjid]){
+    trace([-1,1].map(side=>frontagePoint(site,side*site.width/2,0)))
+    ctx.strokeStyle='#7dd8ef';ctx.lineWidth=2/scale;ctx.stroke()
+   }
+  }
   trace([d.p,...d.path]);ctx.lineWidth=2/scale;ctx.strokeStyle='#ffdf52';ctx.stroke()
   ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(...d.p,5/scale,0,7);ctx.fill()
   ctx.font='600 '+(city?11:12)/scale+'px system-ui'
@@ -100,6 +112,10 @@ export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,path
   }
   label('Clock Tower',[6/scale,0],'#ffdc78')
   if(!city)label('SH99 bridge',[-265,96])
+  if(detail&&!regional){
+   label('Al Ameen Ground',fieldCenter,'#ffe4b2')
+   label('School / college',[-220,-102],'#ffe4b2')
+  }
   label('Shahi Eidgah · approx.',eidgahPoint,'#ffe1a0')
   label('Visvesvaraya Stadium',stadiumCenter,'#ffe1a0')
   label('Antaragange underpass',tunnelCenter,'#ffe1a0')
@@ -108,8 +124,13 @@ export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,path
   for(const [name,pt] of names)label(name,pt,'#ffe1a0')
   for(const [name,pt] of labels)label(name,pt)
   if(!city)for(const [,pts,,,id,name] of roads)if(name&&pts.length>1)label(name,pts[Math.floor(pts.length/2)],'#cddcde')
-  if(detail)for(const [,pt] of pins){
+  if(detail)for(const [,pt,,id] of pins){
    ctx.beginPath();ctx.arc(...pt,(all?3:5)/scale,0,2*Math.PI)
+   if(pinNotes[id]&&!all&&!region){
+    ctx.strokeStyle='#193f42';ctx.lineWidth=3/scale;ctx.fillStyle='#73ffe3'
+    ctx.strokeText(pinNotes[id][0],pt[0]+6/scale,pt[1]+4/scale)
+    ctx.fillText(pinNotes[id][0],pt[0]+6/scale,pt[1]+4/scale)
+   }
    ctx.fillStyle='#73ffe3';ctx.fill();ctx.strokeStyle='#122827';ctx.lineWidth=1.5/scale;ctx.stroke()
   }
   info.textContent=region?'Tap a neighbourhood to see individual streets.':all?'Green = estimated canopy · Outlines = unknown height · Tap to zoom.':detail?'Tap a mint pin for its name, a gold building for height or a road for width.':'Tap an area to zoom · OSM snapshot checked 28 Dec 2026'
@@ -127,7 +148,7 @@ export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,path
   if(wide){if(Math.hypot(...p)<=505)render(false,false,p);return}
   if(detail){
    const pin=pins.find(([,pt])=>Math.hypot(pt[0]-p[0],pt[1]-p[1])*scale<9)
-   if(pin){info.textContent=pin[0]+' · Overture point, unverified';return}
+   if(pin){info.textContent=pin[0]+' · '+(pinNotes[pin[3]]||'Overture point, unverified');return}
    const hit=buildings.find(([,,[ring]])=>{
     let inside=false
     for(let i=0,j=ring.length-1;i<ring.length;j=i++){
@@ -136,6 +157,7 @@ export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,path
     }
     return inside
    })
+   if(hit?.[0]===worshipOutline){info.textContent='Worship site · Roof, courtyard and entrances unresolved.';return}
    if(hit){info.textContent=(hit[0].startsWith('osm:')?'OSM':'Overture')+' footprint · '+(hit[1]===null?'Height unknown':hit[1]+' m estimated height');return}
   }
   const s=nearby(p,2).sort((a,b)=>gap(p,a)-gap(p,b))[0]

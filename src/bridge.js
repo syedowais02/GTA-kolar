@@ -1,3 +1,4 @@
+import {grade} from './antaragange.js'
 import {underpassDepth} from './underpass.js'
 // OSM ways 793000644 (outbound), 496076063 (inbound), railway 1296006604.
 // Measured plan geometry, illustrative elevation and street furniture.
@@ -18,7 +19,7 @@ export function rise([x,z]){
 }
 export function elevation(p,previous=0){
  const under=underpassDepth(p);if(under!==null)return under
- if(p[0]>-18||p[0]<-321)return 0
+ if(p[0]>-18||p[0]<-321)return grade(...p)
  const h=rise(p)
  if(Math.abs(h-previous)>.6)return 0
  return nearby(p).some(s=>crossing.has(s.id)&&gap(p,s)<3)?h:0
@@ -31,11 +32,11 @@ export function deck(s,box){
   const [x,z]=mix(start,end,.5),h=(rise(start)+rise(end))/2
   const pitch=-Math.atan2(rise(end)-rise(start),length/steps)
   const l=length/steps/Math.cos(pitch)
-  function slab(u,y,width,height,color){
-   box(x+u*Math.cos(r),h+y,z-u*Math.sin(r),width,height,l+.13,color,r,pitch,y>0)
+  function slab(u,y,width,height,color,roadWidth=0){
+   box(x+u*Math.cos(r),h+y,z-u*Math.sin(r),width,height,l+.13,color,r,pitch,y>0,roadWidth)
   }
   slab(0,-.34,w+.85,.62,0x9a8f7c)
-  slab(0,-.04,w,.14,0x55565a)
+  slab(0,-.04,w,.14,0x585556,w)
   if(x> -204&&h>.25)slab(0,-h*.5-.35,w+.25,h,0xc3a889)
   if(x> -29)continue
   // Fill the space between the two independently mapped carriageways.

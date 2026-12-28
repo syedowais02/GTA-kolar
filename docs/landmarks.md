@@ -48,3 +48,29 @@ The actual Doddapet premises is [OSM 496076059](https://www.openstreetmap.org/wa
 Local visual references, not redistributed: [KA-07 Kolar new bus stand, February 2025](https://www.youtube.com/watch?v=ExyJMR3T-Ek), [December 2025](https://www.youtube.com/watch?v=ZzxVbLaSV3o), [2023](https://www.youtube.com/watch?v=JqMsTdOIo6Y), [newly built terminal 2018](https://www.youtube.com/watch?v=LldiWjcGm5g). Features observed: orange-red and cream fascia, Kannada sign, dark steel columns, cyan/blue corrugated metal roofs over boarding bays, cream walls with ticket windows and dark-grey dado, pale concrete platform, red/light-grey buses with dark windows. All recreated as original geometry and lettering; no video frames, photo textures or logos copied.
 
 The sign is placed on the mapped MB Road/SH99 access spur; exact location and dimensions are approximate. Number/placement of bus props, kiosks, platforms, detailed roof truss geometry and windows are visual interpretation, not verified dimensions or live vehicles. The Karnataka Legislative Council [official reply, item 166](https://kla.kar.nic.in/council/Replies/starred/19082025/sq868%2819082025%29.pdf#page=59) says the proposed foot overbridge at KSRTC and MB Road was dropped; no pedestrian bridge added. Boundary/roads/building database © OpenStreetMap contributors, ODbL; Overture source information in public/landmarks/ksrtc-layout.json, see public/pilot/BUILDING_SOURCES.md.
+
+## Dargah Mohalla evidence, 28 December 2026
+
+KOLAR_GUMBAZ_EVIDENCE confirms the centreline used by the game. The assisted Green gumbaz route follows OSM 1200999112 and 495851108 to S5, about 120 m from SH99. S6 is a branch with no established gate. The arch location and 4 m lane width are illustrative. The game does not establish public vehicle access.
+
+The dashed OSM outline 868202183 has no extrusion or collider. Its 5.23 m estimate aggregates model cells and does not establish a continuous roof. Unmodelled space does not establish a courtyard. The two separate Overture records A and B likely identify the same shrine. Pin C does not establish an entrance or shared parcel.
+
+Open the map's Dargah 3D link for a separate facade study. Its two dome treatments, lattice panels, vents, finials and arched doors use written observations VIS-05 and VIS-06. The arrangement, dimensions and ornament are approximations. No source photos are included. To refine placement, obtain public exterior views from S4 toward the frontage and from S5 looking back along the lane, with a known dimension if possible.
+
+The local account places the dargah about 50 m beyond the green arch with a mosque beside it. The two blue frontages on the nearby map show approximate game positions. Adjust the front, angle, scale and dimensions in src/passage.js for both the rendered models and collision boxes. The user-supplied exterior photographs and Khutub_dargah.mp4 show a continuous frontage. The view at 0–4 seconds shows the shrine gate and striped dome. At 10–11 seconds the view includes a two-vent wall and mosque portal on the right. The updated elevation interprets those details and the twin minarets. Dimensions, building depth and exact names on the signs remain provisional.
+
+## Al Ameen ground
+
+The resident identified the open ground on the right when driving from Clock Tower onto the bridge. The school parcel is OSM way 496076060. Five existing pilot footprints have illustrative campus finishes. No assignment of individual school or college wings is confirmed. The field surface, boundary treatment and Al Ameen sign are approximate. Explore → Al Ameen · bridge view uses an elevated camera until driving starts.
+
+### Mission 1 street references
+
+Run `node tools/mission1.mjs /path/to/KOLAR_M1_EVIDENCE` after a route change. The generated [street data](../public/mission1/street.json) adds selected roof estimates outside the pilot, skips terminal duplicates and keeps crossing roads clear. The median follows paired SH99 centrelines. Kerb dimensions, railing extents and storefront assignments are approximate. Each shop carries a Dot observation ID and host building ID. Category pins do not establish business identity or exact entrances. See [place credits](../public/mission1/ATTRIBUTION_ROADSIDE.md).
+
+Visual references include three preview stills per video from [KA-07](https://www.youtube.com/watch?v=ExyJMR3T-Ek), [the bus stand vlog](https://www.youtube.com/watch?v=ZzxVbLaSV3o) and [the historical terminal view](https://www.youtube.com/watch?v=LldiWjcGm5g), plus Dot's storyboard observations SB-001 through SB-012. The bus colours, column bands, lattice supports and shelter scene use original geometry. Signal phases, exact shelter location and public auto access remain unresolved. The mission still ends on the existing internal route.
+
+### KSRTC fork and Antaragange descent
+
+Use the map shortcuts **KSRTC · left fork** or **KSRTC · signal turn** and hold GO. Both drives pass the mapped join at [260.2, −444.7] before continuing west. The preview rides leave fare progress unchanged. The side lane follows OSM way 792925957 from SH99 to 495847903. The signal and service lane meet at the same estimated 1.25 m drop. Widths, roadside kerbs and grade are approximate. The boundary follows premises 496076059, with openings left near mapped roads. It is not a surveyed wall.
+
+The six supplied January 2023 street views inform the curved railing on MB Road, the grassy divider with narrow trees for roughly 100 m on Antaragange Road, and the poster wall on the station side. Tree and poster counts are illustrative.

@@ -1,0 +1,8 @@
+stop_id,longitude,latitude,east_m_utm_relative,north_m_utm_relative,chainage_m,forward_heading_deg_true,notes
+S0,78.1267927,13.1324554,34.25,27.89,0,328.6,"Mapped junction, not arch"
+S1,78.12673075,13.13255495,27.66,38.99,12.91,328.6,Route planning midpoint. Actual arch station unknown.
+S2,78.1266688,13.1326545,21.06,50.09,25.82,298.0,Mapped junction with east branch; corner width unknown
+S3,78.12652405,13.1327262,5.44,58.2,43.42,295.6,Mapped centreline midpoint for field check
+S4,78.1262821,13.132876,-20.62,75.09,74.56,330.7,Mapped bend; not a gate coordinate
+S5,78.1262135,13.1332741,-27.56,119.25,120.35,359.8,Mapped north-side junction; access unknown
+S6,78.1260275,13.1332631,-47.76,118.26,140.57,266.5,"Mapped branch near north edge of rectangle, not proven B entrance"

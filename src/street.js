@@ -1,3 +1,4 @@
+import {grade,dividerTrees} from './antaragange.js'
 import {tunnelReserved} from './underpass.js'
 import {stadiumCenter} from './stadium.js'
 import {eidgahPoint} from './eidgah.js'
@@ -55,7 +56,7 @@ function facade(name,i){
  const texture=new T.CanvasTexture(c);texture.colorSpace=T.SRGBColorSpace
  return new T.MeshBasicMaterial({map:texture})
 }
-export function street(scene,lots,box,lines,canopy,areaAt){
+export function street(scene,lots,box,lines,canopy,areaAt,missionLot){
  const blocks=new Map(),key=(i,j)=>i*1000+j
  for(let i=0;i<lots.length;i+=3){
   const k=key(Math.floor(lots[i]/320),Math.floor(lots[i+1]/320))
@@ -97,6 +98,17 @@ export function street(scene,lots,box,lines,canopy,areaAt){
  const paint=[0xe5a886,0x97c2b4,0xffda99,0xe5b7aa,0xdac4a0,0x99bbcd,0xefdfc0]
  return p=>{
   leaves.count=0;for(const shop of shops)shop.count=0
+  for(const [i,[x,z]] of dividerTrees.entries()){
+   if(dist(p,[x,z])>205)continue
+   const h=grade(x,z),height=8.4+1.45*Math.sin(i*2.13)
+   const radius=.98+.12*Math.cos(i*3.7)
+   crown(x,h+height*.69,z,radius*.84,0x274731,height*.32)
+   for(let j=0;j<14;j++){
+    const a=j*2.4+i,t=j/14,r=radius*(1-t*.47)
+    crown(x+Math.cos(a)*r*.64,h+2.95+(height-2.95)*t,z+Math.sin(a)*r*.64,
+     r*.62,[0x38562d,0x496538,0x557140,0x304b29][(i+j)%4],1.05-.31*t)
+   }
+  }
   const local=lines.filter(s=>gap(p,s)<200)
   // Nearby canopy patches share the foliage draw call. No trunk collisions.
   if(Math.hypot(...p)<1000){
@@ -115,8 +127,8 @@ export function street(scene,lots,box,lines,canopy,areaAt){
      const fork=Math.min(top*.48,top-width*.83)
      if(base===sample){
       const w=.13+size*.12
-      box(x,fork*.5,z,w,fork,w,0x624635,0,0,false)
-      crown(x,.004,z,r*.98,shade%2?0x87834a:0x8f895d,.024)
+      box(x,(fork+grade(x,z))*.5,z,w,fork-grade(x,z),w,0x624635,0,0,false)
+      crown(x,grade(x,z)+.004,z,r*.98,shade%2?0x87834a:0x8f895d,.024)
      }
      const length=dist(sample,base),angle=Math.atan2(x-u,z-v)
      box((u+x)/2,(fork+y)/2,(v+z)/2,.18,.18,Math.hypot(length,y-fork)+.16,0x644932,angle,-Math.atan2(y-fork,length),false)
@@ -178,7 +190,7 @@ export function street(scene,lots,box,lines,canopy,areaAt){
   if(document.getElementById('lots').checked)for(let i=a-3;i<=a+3;i++)for(let j=b-3;j<=b+3;j++){
    for(const t of blocks.get(key(i,j))||[]){
     const x=lots[t]/5,z=lots[t+1]/5,r=lots[t+2]/10000
-    if(Math.hypot(x,z)<506||areaAt(x,z))continue
+    if(Math.hypot(x,z)<506||areaAt(x,z)||missionLot(x,z))continue
     const distance=dist(p,[x,z])
     if(Math.hypot(x-98,z-18)<19||Math.hypot(x+61,z+3)<19||Math.hypot(x-1338,z+680)<14||Math.hypot(x-1445,z+987)<31)continue
     if(tunnelReserved(x,z)||reserved(x,z)||distance>185||clearTrack(x,z)||local.some(s=>gap([x,z],s)<7))continue

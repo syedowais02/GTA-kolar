@@ -17,28 +17,43 @@ export function trackRing(radius,n=96){
  for(let i=0;i<=n/2;i++){const a=Math.PI*i/(n/2);ring.push(stadiumPoint(-radius*Math.cos(a),-halfStraight-radius*Math.sin(a)))}
  return ring
 }
-// North entrance on the road frontage; approximate location inferred from
-// the coarse optical approach and user description, not a cadastral survey.
-export const stadiumGate=[-480,-588.06]
+// Resident correction: entrance lies opposite the railway, on the east
+// boundary facing the covered west gallery. OSM way 792927295 terminates
+// at stadiumRoad (node 7414690836), 7.60 m from edge 3; project the mapped
+// endpoint onto that boundary. Gate dimensions and exact architecture
+// remain provisional, not a survey.
+export const stadiumGate=[-312.2352373770354,-463.09147161544456]
+const stadiumGateEdge=3
+const stadiumGateWidth=7
+const entranceApproach=dist(stadiumRoad,stadiumGate)
+function entranceApronHalfWidth(along){
+ // Resident describes a junction/entrance: flare the illustrative paved
+ // threshold outside the gate, taper to the existing 4m modeled street,
+ // and do not add a new public-road leg to the mapped network.
+ if(along>=0)return 2.85
+ const t=Math.max(0,Math.min(1,1+along/entranceApproach))
+ return 2+(2.85-2)*t+.95*Math.sin(Math.PI*t)
+}
+
 export function stadiumBoundarySegments(layout){
  const result=[]
  for(let i=1;i<layout.boundary.length;i++){
   const a=layout.boundary[i-1],b=layout.boundary[i],l=dist(a,b)
-  if(i!==2){result.push({a,b});continue}
+  if(i!==stadiumGateEdge){result.push({a,b});continue}
   const t=((stadiumGate[0]-a[0])*(b[0]-a[0])+(stadiumGate[1]-a[1])*(b[1]-a[1]))/l**2
-  result.push({a,b:mixPoint(a,b,t-3.5/l)},{a:mixPoint(a,b,t+3.5/l),b})
+  result.push({a,b:mixPoint(a,b,t-stadiumGateWidth/(2*l))},{a:mixPoint(a,b,t+stadiumGateWidth/(2*l)),b})
  }
  return result
 }
 function mixPoint(a,b,t){return a.map((v,i)=>v+(b[i]-v)*t)}
 function edgeAngle(a,b){return Math.atan2(b[0]-a[0],b[1]-a[1])}
 export function stadiumEntrance(layout){
- const border=stadiumBoundarySegments(layout),left=border[1].b,right=border[2].a
+ const border=stadiumBoundarySegments(layout),left=border[stadiumGateEdge-1].b,right=border[stadiumGateEdge].a
  const center=mixPoint(left,right,.5),angle=edgeAngle(left,right)
  const inward=[-Math.cos(angle),Math.sin(angle)],across=[Math.sin(angle),Math.cos(angle)]
  const point=(u,v)=>center.map((x,i)=>x+u*across[i]+v*inward[i])
  const leaves=[-1,1].map(side=>{
-  const hinge=point(side*3.5,.42),end=point(side*3.5,3.32)
+  const hinge=point(side*stadiumGateWidth/2,.42),end=point(side*stadiumGateWidth/2,3.32)
   return {side,hinge,end}
  })
  return {center,left,right,angle,inward,across,point,leaves}
@@ -48,8 +63,15 @@ export function stadiumEntrance(layout){
 // treads and risers, a paved concourse, plus a separate covered gallery.
 // Positions, count and dimensions are visual estimates, not a survey.
 export const terraceSpec=Object.freeze({firstRadius:58.8,depth:1.0,rise:.36,rows:6})
+// A real stadium entrance needs access through the seating ring too.
+// Open the game terraces in line with the resident-confirmed east gate;
+// the exact width/stair arrangement is a provisional circulation detail.
+const gateLocalU=(stadiumGate[0]-stadiumCenter[0])*c-(stadiumGate[1]-stadiumCenter[1])*s
+const gateLocalV=(stadiumGate[0]-stadiumCenter[0])*s+(stadiumGate[1]-stadiumCenter[1])*c
+const entryGapHalf=3.85
 const terraceSections=[
- {type:'east',a:-halfStraight,b:halfStraight},
+ {type:'east',a:-halfStraight,b:gateLocalV-entryGapHalf},
+ {type:'east',a:gateLocalV+entryGapHalf,b:halfStraight},
  {type:'south',a:0,b:Math.PI},
  {type:'west',a:halfStraight,b:16},
  {type:'west',a:-27,b:-halfStraight},
@@ -78,7 +100,7 @@ export function terraceFootprints(){
 export function onStadiumTerrace(p,padding=0){
  const dx=p[0]-stadiumCenter[0],dz=p[1]-stadiumCenter[1],u=dx*c-dz*s,v=dx*s+dz*c
  const r=Math.hypot(u,Math.max(0,Math.abs(v)-halfStraight))
- return !(u<0&&v>-27&&v<16)&&r>=terraceSpec.firstRadius-padding&&r<=terraceSpec.firstRadius+terraceSpec.depth*terraceSpec.rows+padding
+ return !(u<0&&v>-27&&v<16)&&!(u>0&&Math.abs(v-gateLocalV)<entryGapHalf-padding)&&r>=terraceSpec.firstRadius-padding&&r<=terraceSpec.firstRadius+terraceSpec.depth*terraceSpec.rows+padding
 }
 // The hardscape includes the track, complete paved concourse, stone tiers and
 // the apron in front of the covered west stand. Do not render historical
@@ -86,7 +108,13 @@ export function onStadiumTerrace(p,padding=0){
 export function onStadiumHardscape(p,padding=0){
  const dx=p[0]-stadiumCenter[0],dz=p[1]-stadiumCenter[1],u=dx*c-dz*s,v=dx*s+dz*c
  const r=Math.hypot(u,Math.max(0,Math.abs(v)-halfStraight))
- return r<=terraceSpec.firstRadius+padding || onStadiumTerrace(p,padding) ||
+ // Hide historical canopy crossing the gate apron; surrounding source-
+ // derived trees behind seating and outside the approach remain.
+ const gdx=p[0]-stadiumGate[0],gdz=p[1]-stadiumGate[1],aLen=dist(stadiumGate,stadiumRoad)
+ const ix=(stadiumGate[0]-stadiumRoad[0])/aLen,iz=(stadiumGate[1]-stadiumRoad[1])/aLen
+ const along=gdx*ix+gdz*iz,across=gdx*iz-gdz*ix
+ const entryApron=along>=-aLen-.12-padding&&along<=4.6+padding&&Math.abs(across)<=entranceApronHalfWidth(along)+padding
+ return entryApron || (u>=terraceSpec.firstRadius-padding&&u<=gateLocalU+padding&&Math.abs(v-gateLocalV)<=entryGapHalf+padding) || r<=terraceSpec.firstRadius+padding || onStadiumTerrace(p,padding) ||
     (u>=-77.6-padding&&u<=-58+padding&&v>=-27-padding&&v<=16+padding)
 }
 // Public stadium short shows high masts on both sides of the oval, with
@@ -94,6 +122,16 @@ export function onStadiumHardscape(p,padding=0){
 // Representative four locations in the concourse; count/position/height
 // are deliberately approximate until a surveyed lighting plan exists.
 export const floodlightPositions=Object.freeze([-1,1].flatMap(side=>[-33,33].map(v=>Object.freeze({u:side*53,v,side,height:19.5}))))
+// The resident identifies a basketball court to the left (south) entering
+// from the east gate. Honda's 2018–19 report independently names basketball;
+// a public 10m Sentinel crop supports reddish southern infield hardscape but
+// cannot resolve court lines. This is an illustrative crosswise full court
+// on that apron, not measured geometry or imagery-derived dimensions.
+export const basketballCourtSpec=Object.freeze({u:0,v:63,length:28,width:15})
+export function basketballCourtCorners(padding=0){
+ const {u,v,length,width}=basketballCourtSpec,l=length/2+padding,w=width/2+padding
+ return [[u-l,v-w],[u+l,v-w],[u+l,v+w],[u-l,v+w]].map(p=>stadiumPoint(...p))
+}
 function shape(ring){return new T.Shape(ring.map(([x,z])=>new T.Vector2(x,-z)))}
 // The 2023 modeled adjacent canopy/roof record projects directly across
 // the track-facing half of the west gallery. The 2024 completion images
@@ -103,7 +141,7 @@ function shape(ring){return new T.Shape(ring.map(([x,z])=>new T.Vector2(x,-z)))}
 export const stadiumReviewOnlyBuildings=Object.freeze(['overture:c8790b6a-e4ef-43a2-8703-a7e5dd704a18'])
 const white=0xf2eee5,orange=0xc77142,red=0xa84736,green=0x397b46,roof=0x747d80
 export function stadiumLandmark(scene,layout){
- const group=new T.Group(),pieces=new Map()
+ const group=new T.Group(),pieces=new Map(),netLines=[]
  group.name='Sir M. Visvesvaraya District Stadium'
  const add=(g,color,cast=true)=>{
   const key=color+':'+Number(cast)
@@ -132,6 +170,12 @@ export function stadiumLandmark(scene,layout){
  // The public stills show broad grey paved circulation between the track
  // and open seating, including the gap across the covered stand's frontage.
  surface(trackRing(terraceSpec.firstRadius),.056,0xb0afa5,[trackRing(outer)])
+ // Continuous paved pedestrian opening between the gate and the apron.
+ // End at the existing perimeter walk, not on the running lanes.
+ surface([stadiumPoint(terraceSpec.firstRadius-.2,gateLocalV-entryGapHalf),
+          stadiumPoint(gateLocalU-.3,gateLocalV-entryGapHalf),
+          stadiumPoint(gateLocalU-.3,gateLocalV+entryGapHalf),
+          stadiumPoint(terraceSpec.firstRadius-.2,gateLocalV+entryGapHalf)],.059,0xb0afa5)
  surface(trackRing(outer),.065,0xb9503c,[trackRing(inner)])
  surface(trackRing(inner),.075,0x7b9053)
  // A continuous drainage edge is confirmed in the district completion
@@ -164,7 +208,7 @@ export function stadiumLandmark(scene,layout){
   part(0,2.44,sign*50,7.44,.12,.12,white)
   // Simple open goal frames with fine netting, rather than solid backs.
   // Football pitch documented; these are generic regulation-style goals.
-  const net=[]
+  const net=netLines
   const netPoint=(u,y,v)=>{const [x,z]=stadiumPoint(u,v);return [x,y,z]}
   const edge=(a,b)=>net.push(...netPoint(...a),...netPoint(...b))
   for(const u of [-3.66,3.66]){
@@ -179,9 +223,56 @@ export function stadiumLandmark(scene,layout){
   }
   for(let y=.075;y<=2.44;y+=.22)edge([-3.66,y,sign*51.7],[3.66,y,sign*51.7])
   for(let depth=.22;depth<1.7;depth+=.22)edge([-3.66,2.44,sign*(50+depth)],[3.66,2.44,sign*(50+depth)])
-  group.add(new T.LineSegments(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(net,3)),new T.LineBasicMaterial({color:0xd8d8cc,transparent:true,opacity:.55})))
   part(0,.16,sign*41,.24,.008,.24,white)
  }
+ // Approximate reddish hardscape visible in the open southern infield.
+ // The court is left of the corrected east gate and separated from the
+ // football goal and track; model only the independently documented sport.
+ const apronV=52,arcA=Math.asin((apronV-halfStraight)/(inner-.17))
+ const southApron=Array.from({length:61},(_,i)=>{
+  const a=arcA+(Math.PI-2*arcA)*i/60
+  return pitch([(inner-.17)*Math.cos(a),halfStraight+(inner-.17)*Math.sin(a)])
+ })
+ surface(southApron,.082,0xb26e56)
+ const {u:cu,v:cv,length:cl,width:cw}=basketballCourtSpec,L=cl/2,W=cw/2
+ const courtPoint=([u,v])=>pitch([cu+u,cv+v])
+ const courtRect=(u1,v1,u2,v2)=>[[u1,v1],[u2,v1],[u2,v2],[u1,v2]].map(courtPoint)
+ // Muted red court surface with white lines. Standard-style dimensions
+ // are used solely to visualize the court; surface finish, dimensions
+ // and line positions are explicitly unverified.
+ surface(basketballCourtCorners(.28),.095,0xa65b49)
+ path(courtRect(-L,-W,L,W),.075,white,true,.103)
+ line(courtPoint([0,-W]),courtPoint([0,W]),.075,white,.103)
+ const courtCircle=(u,v,r,a,b,n=40)=>Array.from({length:n+1},(_,i)=>{const q=a+(b-a)*i/n;return courtPoint([u+r*Math.cos(q),v+r*Math.sin(q)])})
+ path(courtCircle(0,0,1.8,0,Math.PI*2),.075,white,false,.103)
+ for(const side of [-1,1]){
+  path(courtRect(side*L,-2.45,side*(L-5.8),2.45),.075,white,true,.103)
+  const free=side*(L-5.8)
+  path(courtCircle(free,0,1.8,side===1?Math.PI/2:-Math.PI/2,side===1?Math.PI*1.5:Math.PI/2),.075,white,false,.103)
+  const hoop=side*(L-1.6),r3=6.55
+  // Continuous three-point arc clipped within side boundary.
+  const theta=Math.acos(.95/r3),arc=side===1?courtCircle(hoop,0,r3,theta,Math.PI*2-theta):courtCircle(hoop,0,r3,-Math.PI+theta,Math.PI-theta)
+  path(arc,.075,white,false,.103)
+  for(const sign of [-1,1])line(courtPoint([side*L,sign*r3*Math.sin(theta)]),courtPoint([hoop+side*.95,sign*r3*Math.sin(theta)]),.075,white,.103)
+  // Generic practice-style goal posts, straight boom, open backboard
+  // and fine net lines (no unverified logos or permanent structures).
+  const pole=cu+side*(L+.95),board=cu+side*(L-1.12),rimU=cu+hoop
+  part(pole,1.78,cv,.15,3.50,.15,0x616865)
+  part((pole+board)/2,3.39,cv,Math.abs(pole-board),.12,.12,0x616865)
+  part(board,3.56,cv,.09,1.06,1.8,white)
+  const faceU=board-side*.052
+  for(const sign of [-1,1])part(faceU,3.56,cv+sign*.29,.014,.45,.04,0x737d7c)
+  for(const y of [3.335,3.785])part(faceU,y,cv,.014,.04,.58,0x737d7c)
+  const [x,z]=stadiumPoint(rimU,cv),ring=new T.TorusGeometry(.225,.025,8,24)
+  ring.rotateX(Math.PI/2);ring.translate(x,3.13,z);add(ring,orange)
+  const net=netLines
+  for(let i=0;i<12;i++){
+   let a=i*Math.PI/6,b=(i+.5)*Math.PI/6
+   net.push(x+.225*Math.cos(a),3.105,z+.225*Math.sin(a),x+.14*Math.cos(b),2.74,z+.14*Math.sin(b))
+   net.push(x+.225*Math.cos(a),3.105,z+.225*Math.sin(a),x+.14*Math.cos(b-Math.PI/6),2.74,z+.14*Math.sin(b-Math.PI/6))
+  }
+ }
+ group.add(new T.LineSegments(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(netLines,3)),new T.LineBasicMaterial({color:0xd8d8cc,transparent:true,opacity:.65})))
  // The green fence seen in the video has closely spaced mesh diamonds
  // and regular vertical posts, not tall diagonal bars. Line geometry is
  // batched and adds no textured assets.
@@ -229,7 +320,7 @@ export function stadiumLandmark(scene,layout){
    }
   }
  }
- // Exact mapped perimeter, unverified stylistic wall and north gate.
+ // Exact mapped perimeter, resident-confirmed east entry side and unverified styling.
  const masonry=0x979b94,cap=0xb2b2a7
  function worldBox(x,y,z,w,h,l,color,r=0,cast=true){
   const g=new T.BoxGeometry(w,h,l);g.rotateY(r);g.translate(x,y,z);add(g,color,cast)
@@ -261,12 +352,16 @@ export function stadiumLandmark(scene,layout){
  // Flush paver-like apron from shoulder to inside. The 2017 stadium report
  // confirms paver work on site (not specifically at its entrance). This
  // threshold is illustrative; do not alter the mapped road alignment.
- const padHalf=2.85
+ // Connect the mapped road terminus to the inner threshold; do not
+ // extend the apron through the adjacent stone seating or invent a road.
+ const approachLength=dist(stadiumRoad,stadiumGate)
+ const apronStart=-approachLength-.12,apronEnd=4.6
  for(let j=0;j<15;j++){
-  const a=-5.9+j*.83,b=a+.82
+  const a=apronStart+(apronEnd-apronStart)*j/15,b=apronStart+(apronEnd-apronStart)*(j+1)/15-.012
+  const aw=entranceApronHalfWidth(a),bw=entranceApronHalfWidth(b)
   for(let i=0;i<8;i++){
-   const u=-padHalf+i*padHalf/4,w=u+padHalf/4-.013
-   surface([entryPoint(u,a),entryPoint(w,a),entryPoint(w,b),entryPoint(u,b)],.045,
+   const f=-1+i/4,ff=f+1/4
+   surface([entryPoint(f*aw,a),entryPoint(ff*aw-.013,a),entryPoint(ff*bw-.013,b),entryPoint(f*bw,b)],.045,
        [0xb5aea0,0xb9b4aa,0xb2ac9e,0xafa99e][(j*13+i*7)%4])
   }
  }
@@ -466,6 +561,11 @@ export function stadiumCollisions(p,layout,collision){
  for(const {hinge,end} of entrance.leaves){
   const [x,z]=mixPoint(hinge,end,.5)
   collision.box(x,1.04,z,.085,1.9,dist(hinge,end),edgeAngle(hinge,end))
+ }
+ const {u:cu,v:cv,length:cl}=basketballCourtSpec
+ for(const side of [-1,1]){
+  const [x,z]=stadiumPoint(cu+side*(cl/2+.95),cv)
+  collision.box(x,1.78,z,.22,3.5,.22,stadiumYaw)
  }
  for(const {u,v,height} of floodlightPositions){
   const [x,z]=stadiumPoint(u,v);collision.box(x,height/2,z,1.05,height,1.05,stadiumYaw)

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import * as T from 'three'
-import {stadiumCenter,stadiumPoint,stadiumYaw,stadiumLandmark,floodlightPositions,onStadiumHardscape,stadiumReviewOnlyBuildings,stadiumCollisions} from '../src/stadium.js'
+import {stadiumCenter,stadiumPoint,stadiumYaw,stadiumLandmark,floodlightPositions,onStadiumHardscape,stadiumReviewOnlyBuildings,stadiumCollisions,stadiumEntrance,basketballCourtSpec,basketballCourtCorners} from '../src/stadium.js'
 const layout=JSON.parse(fs.readFileSync(new URL('../public/landmarks/stadium-layout.json',import.meta.url)))
 const inside=([x,z],ring)=>{
  let result=false
@@ -33,6 +33,22 @@ for(const {u,v,side,height} of floodlightPositions){
 }
 const scene=new T.Scene(),stadium=stadiumLandmark(scene,layout)
 const toLocal=(x,z)=>[(x-stadiumCenter[0])*Math.cos(stadiumYaw)-(z-stadiumCenter[1])*Math.sin(stadiumYaw),(x-stadiumCenter[0])*Math.sin(stadiumYaw)+(z-stadiumCenter[1])*Math.cos(stadiumYaw)]
+// Resident-confirmed court left of the east entrance: placement is
+// illustrative, but it must not occupy the track, pitch or buildings.
+const entry=stadiumEntrance(layout),court=basketballCourtSpec
+const center=stadiumPoint(court.u,court.v),delta=[center[0]-entry.center[0],center[1]-entry.center[1]]
+assert.ok(delta[0]*entry.inward[1]-delta[1]*entry.inward[0]>0,'court is left when entering east gate')
+for(const [x,z] of basketballCourtCorners(.28)){
+ const [u,v]=toLocal(x,z)
+ assert.ok(inside([x,z],layout.boundary),'court within stadium plot')
+ assert.ok(Math.hypot(u,Math.max(0,Math.abs(v)-42.195))<36.5,'court avoids running track')
+ assert.ok(v>51.7,'court separated from football pitch and net')
+ assert.ok(!layout.buildings.some(b=>inside([x,z],b.ring)),'court avoids mapped building polygons')
+}
+for(const side of [-1,1]){
+ const [x,z]=stadiumPoint(court.u+side*(court.length/2+.95),court.v)
+ assert.ok(colliders.some(box=>Math.hypot(box[0]-x,box[2]-z)<.01&&box[4]===3.5),'basketball post collider')
+}
 // The tricolor belongs at the upper-deck slab, not the roof silhouette.
 const fasciaColors=new Set([0x397b46,0xf2eee5,0xc77142])
 const fascia=stadium.children.filter(m=>m.isMesh&&fasciaColors.has(m.material.color.getHex()))
@@ -47,4 +63,4 @@ const deckBands=fascia.flatMap(mesh=>{
 assert.ok(deckBands.length>=70,'elevated continuous deck bands visible')
 assert.ok(new T.Box3().setFromObject(stadium).max.y>=20,'floodlights give correct tall skyline silhouette')
 assert.ok(stadium.children.length<65,'batched color meshes and lines limit draw calls')
-console.log('Stadium realism: source-aligned raised balcony, floodlight silhouettes, physical bases, canopy exclusion and enclosed plot verified.')
+console.log('Stadium realism: source-aligned raised balcony, floodlights, court clearance, physical bases, canopy exclusion and enclosed plot verified.')

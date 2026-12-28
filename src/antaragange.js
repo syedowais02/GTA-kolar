@@ -66,32 +66,90 @@ export function slopeRoad({a,b,w,length,angle:r,id},box){
  return true
 }
 
-// Follow the mapped premises, leaving road crossings and frontage open.
-// A low visual edging avoids inventing gates or a continuous perimeter wall.
+// Source geometry stays in the station layout. The rear and southern
+// enclosure is masonry (user's correction and dated visual references).
+// Road-facing portions use an open forecourt and low wall/metal railing.
+// The offsets, gates, construction and dimensions are NOT a survey.
+const terminalPortal=[277.4514,-497.7105],terminalDoor=[258.7,-506.275]
+const terminalFrontDir=[terminalPortal[0]-terminalDoor[0],terminalPortal[1]-terminalDoor[1]]
+const terminalFrontSpan=Math.hypot(...terminalFrontDir)
+function terminalPassageClear(q){
+ const v=[q[0]-terminalPortal[0],q[1]-terminalPortal[1]]
+ const along=(v[0]*terminalFrontDir[0]+v[1]*terminalFrontDir[1])/terminalFrontSpan
+ const side=Math.abs(v[0]*terminalFrontDir[1]-v[1]*terminalFrontDir[0])/terminalFrontSpan
+ return along>=-3&&along<=65&&side<14
+}
+const accessWays=new Set(['792931088','795921001'])
+export function terminalBoundarySegments(ring){
+ const pieces=[]
+ for(let i=1;i<ring.length;i++){
+  const a=ring[i-1],b=ring[i],len=dist(a,b)
+  if(len<.01)continue
+  const n=Math.ceil(len/1.7),l=len/n,r=Math.atan2(b[0]-a[0],b[1]-a[1])
+  // Counterclockwise plot in x/z; its interior is the left side. Choose
+  // the smallest inset with room for both the mapped carriageway and wall.
+  const inward=[-Math.cos(r),Math.sin(r)]
+  const fence=i>=6&&i<=10
+  const samples=Array.from({length:n},(_,j)=>mix(a,b,(j+.5)/n))
+  // An entire edge's offset is stable, avoiding a jagged fence. Where
+  // OSM has a road coincident with the plot boundary, allow the wall to
+  // sit on the compound side, clear of the mapped road.
+  const parallel=samples.some(q=>nearby(q).some(s=>Math.abs(Math.sin(s.angle-r))<.3&&gap(q,s)<s.w/2+1.0&&!accessWays.has(s.id)))
+  const shift=parallel?3.6:.48
+  for(let j=0;j<n;j++){
+   const q=samples[j].map((v,k)=>v+inward[k]*shift)
+   const roads=nearby(q)
+   // Never close the actual car/bus access ways or block road users.
+   // The deeper setback is approximate; this uses the original OSM
+   // geometry, not a tracing of satellite or Street View images.
+   const opening=roads.some(s=>gap(q,s)<(accessWays.has(s.id)?Math.max(5.8,s.w/2+3):s.w/2+1.35))
+   if(opening||terminalPassageClear(q))continue
+   pieces.push({p:q,r,l,edge:i,index:j,fence,shift})
+  }
+ }
+ return pieces
+}
 export function terminalEdge(p,ring,box){
  if(dist(p,[234,-546])>285)return
- for(let i=1;i<ring.length;i++){
-  const a=ring[i-1],b=ring[i],len=dist(a,b),n=Math.ceil(len/2)
-  const r=Math.atan2(b[0]-a[0],b[1]-a[1])
-  for(let j=0;j<n;j++){
-   const q=mix(a,b,(j+.5)/n),[x,z]=q
-   if(dist(q,p)>185||dist(q,[310,-493])<17||dist(q,[319.4,-538.7])<15)continue
-   if(nearby(q).some(s=>gap(q,s)<s.w/2+3))continue
-   if(i===ring.length-1){
-    // The photographed station-side wall carries a changing row of posters.
-    const base=grade(x,z)
-    box(x,base+.85,z,.35,1.76,len/n+.04,0xd8bf96,r)
-    box(x,base+1.77,z,.46,.12,len/n+.05,0x8f785e,r)
+ const pieces=terminalBoundarySegments(ring)
+ for(const {p:q,r,l,edge,index:j,fence} of pieces){
+  const [x,z]=q
+  if(dist(q,p)>205)continue
+  const base=grade(x,z)
+  // Both the visible wall and its physical collision use the same edge.
+  if(!fence){
+   const tone=[0xc0af90,0xbdae94,0xb6a68c,0xc7b59b][(edge+j)%4]
+   box(x,base+.21,z,.4,.43,l+.05,0x7d7668,r)
+   box(x,base+1.02,z,.31,1.64,l+.05,tone,r)
+   box(x,base+1.89,z,.43,.13,l+.05,0x8b7d69,r)
+   // Subtle darker, weathered lower band and columns; original simple
+   // material banding rather than pasted photographs.
+   box(x,base+.54,z,.325,.44,l+.02,0xa0947b,r,0,false)
+   if(j%3===0)box(x,base+.98,z,.47,1.96,.43,0xc6b59a,r)
+   if(edge===ring.length-1&&j%4!==0){
+    // Anonymous faded notice panels on the exterior of the south wall.
     const tile=(u,y,w,h,l,col)=>box(x+Math.cos(r)*u,base+y,z-Math.sin(r)*u,w,h,l,col,r,0,false)
-    if(j%6!==0){
-     tile(.19,.99,.04,1.2,1.68,0xece2cb)
-     tile(.22,1.32,.025,.39,1.57,[0xb54535,0x377a85,0xda9338,0x89476c][j%4])
-     tile(.22,.55,.025,.14,1.57,0x8b3728)
-     tile(.22,.89,.025,.32,.53,j%2?0xdd952b:0x336a77)
-    }
-    continue
+    tile(.17,1.03,.025,.91,l*.84,0xe2d7b9)
+    tile(.185,1.34,.029,.23,l*.81,[0xb77056,0x6f8e83,0xc2a36e][j%3])
+    tile(.186,.8,.03,.09,l*.72,0x9d8971)
    }
-   box(x,.119,z,.32,.21,len/n+.015,j%2?0xc2afa0:0x797670,r,0,false)
+  }else{
+   // Low masonry plinth with metal rail, not a waist-high kerb alone.
+   box(x,base+.29,z,.36,.58,l+.035,0xc2b194,r)
+   box(x,base+.61,z,.45,.10,l+.035,0x9c8d74,r)
+   for(const y of [.81,1.56])box(x,base+y,z,.065,.075,l+.04,0x353b37,r,0,false)
+   for(let k=0;k<Math.ceil(l/.20);k++){
+    const d=l*(k+.5)/Math.ceil(l/.20)-l/2
+    const u=x+Math.sin(r)*d,v=z+Math.cos(r)*d
+    box(u,base+1.14,v,.045,1.12,.045,0x303933,r,0,false)
+    box(u,base+1.73,v,.07,.10,.07,0x8e7c46,r,0,false)
+   }
+   if(j%3===0){
+    box(x,base+1.18,z,.18,1.3,.17,0x414842,r)
+    box(x,base+1.84,z,.22,.10,.20,0x93875d,r,0,false)
+   }
+   // Rail itself physically encloses the lot, matching its visible span.
+   // Collision spec is on the plinth at vehicle height, so no fake wall.
   }
  }
 }

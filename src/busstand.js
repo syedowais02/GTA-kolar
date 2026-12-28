@@ -396,6 +396,17 @@ export function busStandLandmark(scene,layout){
   }
   group.userData.entrancePassage={from:at(outer-f*3.0,0),to:at(0,0),approximate:true,width:8.7}
   group.userData.eastFrame={width:w,roofEaves:roofH,at,front:f}
+  // The station forecourt has a clear concrete walking approach between
+  // the attached entry hall and public roadside. It is inside the mapped
+  // plot, distinct from the vehicle lanes. Floor joints are illustrative.
+  for(let d=6;d<=43;d+=2.5){
+   const q=at(outer-f*d,0)
+   if(nearby(q).some(s=>gap(q,s)<s.w/2+.2))break
+   // Blend to the roadside shoulder without painting over the carriageway.
+   const y=grade(q[0],q[1])+.017
+   part(outer-f*d,y,0,2.52,.018,10.2,0xb7ada0)
+   part(outer-f*d+f*1.22,y+.011,0,.028,.004,10.2,0x9d9586)
+  }
  }
  // Mission 1 views 7–8. The shelter and signal are visual estimates from
  // the Feb 2025 previews. Keep both service roads and the through lane open.
@@ -404,7 +415,11 @@ export function busStandLandmark(scene,layout){
   const c=Math.cos(r),s=Math.sin(r)
   return (u,y,v,w,h,l,color,solid=false,pitch=0)=>wb(x+c*u+s*v,y,z-s*u+c*v,w,h,l,color,r,solid,pitch)
  }
- const shelter=streetFrame(310,-493,frontage)
+ // Keep the pedestrian entrance approach open; the waiting shelter is a
+ // separate roadside feature, not a barrier across the front hall. Its
+ // precise position is approximate and not digitized from a photo.
+ const shelterCenter=[310+Math.cos(frontage)*22,-493-Math.sin(frontage)*22]
+ const shelter=streetFrame(...shelterCenter,frontage)
  shelter(0,.09,0,25,.18,4.3,grey)
  for(let j=-4;j<=4;j++){
   const angle=j*.185
@@ -428,8 +443,8 @@ export function busStandLandmark(scene,layout){
    for(const [r,depth,col] of [[.235,.15,dark],[.115,.16,grey]]){
     const g=new T.CylinderGeometry(r,r,depth,12)
     g.rotateX(Math.PI/2).rotateY(frontage)
-    g.translate(310+Math.cos(frontage)*(u+a)+Math.sin(frontage)*(3.66+v),.237,
-     -493-Math.sin(frontage)*(u+a)+Math.cos(frontage)*(3.66+v))
+    g.translate(shelterCenter[0]+Math.cos(frontage)*(u+a)+Math.sin(frontage)*(3.66+v),.237,
+     shelterCenter[1]-Math.sin(frontage)*(u+a)+Math.cos(frontage)*(3.66+v))
     add(g,col)
    }
   }

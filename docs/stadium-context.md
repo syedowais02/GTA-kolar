@@ -36,8 +36,11 @@ z -710 to -300, plus a 6 m anti-overhang display margin).
 * January 2023 public Street View shows the railway underpass to the west
   and historically continuous masonry wall at the earlier illustrative
   north gate. This does **not** establish the current gate after renovation;
-  no Street View imagery or derived geometry is included. The entrance
-  remains provisional pending recent corroboration.
+  no Street View imagery or derived geometry is included. The resident's
+  later correction places the gate opposite the railway, on the east
+  boundary facing the gallery; the model follows the OSM way 792927295
+  terminus and restores the uninterrupted north boundary. The exact
+  gate architecture remains provisional pending recent corroboration.
 
 The cadastral plot, road and rail alignment are still OSM, © OpenStreetMap
 contributors. Overture Maps Foundation and upstream sources; [ODbL 1.0](../public/pilot/ODbL-1.0.html)

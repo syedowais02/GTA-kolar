@@ -55,16 +55,30 @@ assert.equal(blocks.filter(([,height])=>height!==null).length,826)
 assert.ok(blocks.every(([,height,[ring]])=>(height===null||height>0)&&ring.length>=3&&ring.every(pt=>Math.hypot(...pt)<504)))
 assert.equal(new Set(blocks.map(b=>b[0])).size,blocks.length)
 import * as T from 'three'
-import {circle,island,treeIsland,lamp,mast} from '../src/circle.js'
+import {circle,island,treeIsland} from '../src/circle.js'
 const junction=new T.Scene()
 circle(junction)
 for(const mesh of junction.children){
  assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite))
  mesh.updateMatrixWorld()
 }
-for(const [base,radius] of [[lamp,.38],[mast,1],[island,1.68]]){
+for(const [base,radius] of [[island,1.68]]){
  assert.ok(nearby(base).every(s=>gap(base,s)>s.w/2+radius))
 }
+assert.ok(junction.children.every(m=>!(m.position.x===23&&m.position.z===-16.85)&&!(m.position.x===1.6&&m.position.z===4.5)),
+ 'No unverified electrical or high-light mast at the Clock Tower')
+import {lights} from '../src/approach.js'
+let lightCount=0
+lights((x,y,z,w,h,l,color,yaw,pitch,solid=true)=>{
+ assert.ok(Math.hypot(x,z)>65,'No bridge light near the junction')
+ assert.ok(w!==.035,'No decorative hanging electrical cables')
+ if(h===7.2){
+  lightCount++
+  assert.ok(nearby([x,z]).every(seg=>gap([x,z],seg)>=seg.w/2+.12),
+    'Standalone light pole must be outside the travel lane')
+ }else assert.equal(solid,false,'Overhead luminaires must not add vehicle colliders')
+})
+assert.ok(lightCount>0&&lightCount<10,'Sparse standalone bridge lights')
 for(const center of [island,treeIsland]){
 const curb=junction.children.find(m=>m.position.x===center[0])
 const vertices=curb.geometry.attributes.position

@@ -102,7 +102,7 @@ export function missionStreet(scene,{fronts,buildings,route,corridorWidth=62,bil
   Math.hypot(x-319.4,z+538.7)<18||bounds.some(([a,b,c,d])=>x>a&&x<b&&z>c&&z<d)
 }
 
-export function routeDetails(p,box,{fronts,median,poles=[],billboards=[]}){
+export function routeDetails(p,box,{fronts,median,billboards=[]}){
  for(const [i,f] of fronts.entries()){
   const {p:point,yaw:r,width:w,label}=f
   if(dist(point,p)>165)continue
@@ -152,23 +152,8 @@ export function routeDetails(p,box,{fronts,median,poles=[],billboards=[]}){
    }
   }
  }
- // Concrete utility posts, crossbars and overhead sagging cable bundles.
- // Approximate scene accessories placed only in source-map clear pockets.
- for(const [i,post] of poles.entries()){
-  const [x,z]=post.p;if(dist(p,post.p)>175)continue
-  const base=grade(x,z),h=post.height
-  box(x,base+h/2,z,.22,h,.20,0x95918a,0,0,false)
-  box(x,base+h-.32,z,1.12,.075,.12,0x6b6862,0,0,false)
-  for(const u of [-.47,0,.47])box(x+u,base+h-.21,z,.075,.18,.075,0x3d4642,0,0,false)
-  const prev=poles[post.previous];if(!prev)continue
-  for(const off of [-.41,0,.41]){
-   const pts=Array.from({length:7},(_,k)=>{const t=k/6,[u,v]=mix(prev.p,post.p,t),y=(grade(...prev.p)+prev.height-.16)*(1-t)+(base+h-.16)*t-.38*Math.sin(Math.PI*t);return [u+off,y,v]})
-   for(let k=1;k<pts.length;k++){
-    const a=pts[k-1],b=pts[k],dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],l=Math.hypot(dx,dz)
-    box((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,.031,.031,Math.hypot(l,dy)+.04,0x343538,Math.atan2(dx,dz),-Math.atan2(dy,l),false)
-   }
-  }
- }
+ // No inferred utility poles or overhead cables: the resident reported
+ // clutter and an obstructed junction. Retain the actual mapped frontages.
  for(const b of billboards){
   if(dist(p,b.p)>145)continue
   const [x,z]=b.p,y=grade(...b.p)+b.height,c=Math.cos(b.yaw),s=Math.sin(b.yaw)

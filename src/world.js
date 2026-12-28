@@ -143,13 +143,9 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  buildGround(p,box,groundPatch)
  const roads=nearby(p,3).filter(s=>gap(p,s)<198)
 
- for(const [kind,pts] of features){
- if(kind!=='tower'||dist(pts[0],p)>145)continue
- const [x,z]=pts[0]
-
- box(x,8+grade(x,z),z,.42,16,.42,0x555856)
- for(const h of [11,14,16])box(x,h+grade(x,z),z,5,.22,.22,0x555856)
- }
+ // Source power points mix poles and towers without height or structure
+ // tags. Preserve them in data, but don't turn them into unsupported giant
+ // electrical props in the driving scene.
  // Paths are visual context only. They never enter auto routing.
  for(const [kind,pts] of paths)for(let i=1;i<pts.length;i++){
   const a=pts[i-1],b=pts[i],length=dist(a,b)

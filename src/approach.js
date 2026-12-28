@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {dist,mix} from './roads.js'
+import {dist,mix,gap,nearby} from './roads.js'
 import {rise} from './bridge.js'
 
 // Ambient activity on the mapped inbound carriageway. Local distances are metres.
@@ -15,21 +15,15 @@ function sample(distance){
  }
 }
 export function lights(box){
- let prev
- for(let i=0;i<470;i+=26){
+ // Keep only sparse standalone streetlights on the bridge approach.
+ // No decorative inter-pole cables or electrical gantries.
+ for(let i=0;i<420;i+=52){
   const [x,z,r,h]=sample(i),c=Math.cos(r),s=Math.sin(r)
   const u=x-2.64*c,v=z+2.64*s
+  if(Math.hypot(u,v)<70||nearby([u,v]).some(seg=>gap([u,v],seg)<seg.w/2+.12))continue
   box(u,h+3.6,v,.14,7.2,.14,0x485159,r)
-  box(u+c,h+7.2,v-s,2.2,.1,.12,0x485159,r)
-  box(u+2*c,h+7.14,v-2*s,.66,.15,.35,0xffefba,r)
-  if(prev){
-   const dx=u-prev[0],dz=v-prev[2],l=Math.hypot(dx,dz)
-   for(let j=0;j<4;j++){
-    const t=(j+.5)/4,dy=h-prev[1]+2.4*(2*t-1)
-    box(prev[0]+dx*t,prev[1]+6.52+(h-prev[1])*t-2.4*t*(1-t),prev[2]+dz*t,.035,.035,Math.hypot(l,dy)/4+.04,0x252733,Math.atan2(dx,dz),-Math.atan2(dy,l))
-   }
-  }
-  prev=[u,h,v]
+  box(u+c,h+7.2,v-s,2.2,.1,.12,0x485159,r,0,false)
+  box(u+2*c,h+7.14,v-2*s,.66,.15,.35,0xffefba,r,0,false)
  }
 }
 export function activity(scene){

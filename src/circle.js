@@ -6,13 +6,10 @@ import {gateway,yaw} from './passage.js'
 export {gateway}
 export const island=[34,-22.95]
 export const treeIsland=[17.4,12.4]
-export const lamp=[1.6,4.5]
-export const mast=[23,-16.85]
 export const approach=[58.3,-31.3]
 export function circle(scene){
  const parts=[]
  const ivory=0xf9f4dc, brass=0xe9b046, green=0x097753, jade=0x124f38, mint=0x92c794
- const steel=0x68767c
  const vec=(...args)=>new T.Vector3(...args)
  function put(shape,c,x=0,y=0,z=0,rot=0){
   const g=shape.index?shape.toNonIndexed():shape
@@ -110,32 +107,9 @@ export function circle(scene){
   }
  }
  join(...gateway,yaw)
- // High mast with radial luminaires.
- post(0,9,0,.12,18,steel)
- post(0,.62,0,.38,1.24,0x9b988a)
- put(new T.TorusGeometry(1.35,.065,5,24).rotateX(Math.PI/2),steel,0,17.77,0)
- for(let i=0;i<12;i++){
-  const r=i*Math.PI/6,x=Math.sin(r),z=Math.cos(r)
-  rod(vec(0,17.8,0),vec(x*1.35,17.8,z*1.35),.034,steel)
-  block(x*1.35,17.82,z*1.35,.41,.23,.55,0x46525b,r)
-  block(x*1.35,17.69,z*1.35,.36,.066,.47,0xffebaa,r)
- }
- join(...lamp)
- // Triangular communications mast, separate from the circular light.
- function corner(i,h){
-  const a=i*2*Math.PI/3,r=.99-h*.022
-  return vec(r*Math.sin(a),h,r*Math.cos(a))
- }
- for(let i=0;i<3;i++){
-  rod(corner(i,0),corner(i,30),.066,steel)
-  for(let h=0;h<30;h+=2){
-   rod(corner(i,h),corner(i+1,h),.041,steel)
-   rod(corner(i,h),corner(i+1,h+2),.037,steel)
-   rod(corner(i+1,h),corner(i,h+2),.035,steel)
-  }
- }
- post(0,30.8,0,.047,2.4,0xa25242)
- join(...mast)
+ // The former illustrative high-light and communications masts were
+ // removed after on-the-ground feedback. Keep the junction open; do not
+ // introduce unsurveyed electrical structures beside the landmark.
  // Small planted refuge between the carriageways.
  for(const [y,w,d,c] of [[.14,1.68,5.8,0xb6a892],[.3,1.53,5.55,0x71883d]]){
   put(new T.CylinderGeometry(1,1,.24,24).scale(w,1,d),c,0,y,0)

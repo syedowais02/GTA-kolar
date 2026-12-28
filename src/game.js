@@ -19,7 +19,7 @@ async function start(){
  ])
  // SHOP-024 has a dedicated model at the split-level entrance.
  mission.fronts=detailFronts.fronts.filter(f=>f.ref!=='SHOP-024')
- mission.styles=detailFronts.styles;mission.poles=detailFronts.poles;mission.billboards=detailFronts.billboards
+ mission.styles=detailFronts.styles;mission.billboards=detailFronts.billboards
  mission.route=detailFronts.route;mission.corridorWidth=detailFronts.corridorWidth
  mission.buildings=mission.buildings.concat(detailRoofs.buildings)
  const streetBuildings=yardBuildings(pilotBuildings.concat(mission.buildings,stadiumContextBuildings(stadiumContext)))

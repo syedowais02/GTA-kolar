@@ -41,11 +41,11 @@ doorway/awning dimensions.
   No real brand/name is used in the new shop labels. Decorative parked
   two-wheelers and goods are kept in clear roadside pockets and scenery
   only; approximate prop counts and locations are not a traffic survey.
-- Generic overhead utility posts (37), cable spans and three rooftop
-  hoardings reflect the observed street's character. Placements are
-  geometric art choices tested against the original road/roof layers,
-  not measured pole locations or known advertisers. Real source data
-  remains separate from these illustrative objects.
+- Three original rooftop hoardings remain. The inferred 37 utility posts
+  and overhead wires from the initial pass were removed after resident
+  feedback. The unverified high masts beside Clock Tower were omitted too.
+  Standalone bridge lights are sparse and kept clear of mapped lanes.
+  No geographic source points have been deleted.
 - [165 additional historical canopy samples](../public/mission1/street-detail-canopy.json)
   from the existing 2019-04-25 Meta/WRI CHMv2 crop outside the 506 m pilot,
   excluding roads, roofs and station yard. They represent modelled canopy,

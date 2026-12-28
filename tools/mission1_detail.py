@@ -130,32 +130,10 @@ for i,v in enumerate(sorted(visible,key=lambda v:(v['metres'],v['building'],v['p
 # Use source roof data and anonymous source/illustrative associations in two
 # data files. Never release copied street imagery.
 save('public/mission1/street-detail-roofs.json',{'buildings':buildings,'sources':meta,'review':review,'stats':dict(stats)})
-# Utility poles and cable spans are generic street-art details; visual
-# references establish their presence but locations are not surveyed.
-# Choose safe edge pockets using only existing road and roof geometry,
-# not Street View, and omit rather than invent a new building.
+# Inferred utility post positions are not a survey. Resident feedback
+# identified these decorative objects as distracting; omit them from the
+# playable route and preserve only the original licensed geographic data.
 poles=[]
-for side in [-1,1]:
- last=None
- for m in range(45,680,29):
-  a=line.interpolate(max(0,m-1));b=line.interpolate(min(line.length,m+1));d=np.array(b.coords[0])-np.array(a.coords[0]);d=d/np.linalg.norm(d)
-  n=np.array([d[1],-d[0]])*side;mid=np.array(line.interpolate(m).coords[0])
-  candidate=None
-  for setback in [9,11,13,15,17,19]:
-   q=Point(mid+n*setback)
-   if artery.distance(q)<4.1 or q.distance(roadclip)<1.3 or q.distance(allroof)<.65 or station.contains(q):continue
-   if q.distance(Point(218.82,-365.08))<13 or q.distance(Point(159,-249))<15:continue
-   # Keep the actual terminal's pedestrian forecourt open all the way
-   # from road to doorway. This uses the existing game entrance alignment.
-   portal=np.array([277.4514,-497.7105]); insideDoor=np.array([258.7,-506.275])
-   axis=(portal-insideDoor)/np.linalg.norm(portal-insideDoor);relative=np.array(q.coords[0])-portal
-   along=float(np.dot(relative,axis));across=abs(float(relative[0]*axis[1]-relative[1]*axis[0]))
-   if -7<along<65 and across<13:continue
-   candidate=[round(i,2) for i in q.coords[0]];break
-  if candidate:
-   item={'p':candidate,'height':7.2+(m%4)*.25,'side':side}
-   if last is not None and math.dist(candidate,poles[last]['p'])<45:item['previous']=last
-   poles.append(item);last=len(poles)-1
 # Billboards on actual roof volumes (illustrative positions and original
 # artwork, no advert identities), supported by the regional reference type.
 billboards=[]

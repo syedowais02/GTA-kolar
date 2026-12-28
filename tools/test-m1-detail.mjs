@@ -22,12 +22,7 @@ assert.ok(detail.fronts.every(f=>buildings.some(([id])=>id===f.building)&&f.widt
 assert.ok(extra.buildings.every(([id,h])=>h>0&&extra.sources[id]?.license==='ODbL-1.0'))
 assert.ok(extra.review.every(b=>!extra.buildings.some(([id])=>id===b.id)))
 assert.ok(canopy.length>100&&canopy.every(([x,z,h,r])=>Math.hypot(x,z)>506&&h>=3&&r>0))
-assert.ok(detail.poles.length>=20&&detail.poles.every(({p})=>nearby(p).every(s=>gap(p,s)>s.w/2+1.2)))
-const portal=[277.4514,-497.7105],axis=[18.7514,8.5645],unit=Math.hypot(...axis)
-assert.ok(detail.poles.every(({p})=>{
- const x=p[0]-portal[0],z=p[1]-portal[1],along=(x*axis[0]+z*axis[1])/unit,across=Math.abs(x*axis[1]-z*axis[0])/unit
- return along<=-7||along>=65||across>=13
-}),'No utility posts in station forecourt')
+assert.equal(detail.poles.length,0,'Unverified decorative utility posts must not be generated')
 const ctx=new Proxy({}, {get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)})
 globalThis.document={createElement:()=>({getContext:()=>ctx})}
 const scene=new T.Scene()

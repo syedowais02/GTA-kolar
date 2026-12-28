@@ -9,6 +9,7 @@ import {approach,gateway} from './circle.js'
 import * as T from 'three'
 import {dist,mix,gap} from './roads.js'
 import {rails} from './bridge.js'
+import {parkRoadView,parkView,schoolRoadView,schoolPoint} from './kuvempu-park.js'
 
 // Each viewpoint starts on a mapped road and looks towards the named site.
 export const sites=[
@@ -50,6 +51,8 @@ export const sites=[
  ["Gandhinagara",[1918.3,-1107.9],[1925.1,-1117.2]],
  ["Tippasandra",[-1209.8,279.9],[-1204.6,258.4]],
  ["Kuvempu Park",[-58.5,-454.8],[-75,-485]],
+ ["Kuvempu Park · Main Road",parkRoadView,parkView],
+ ["Government school area · provisional",schoolRoadView,schoolPoint],
  ["Visvesvaraya Stadium",stadiumRoad,stadiumCenter],
  ["Stadium · Antaragange frontage",[-460,-594.1],stadiumCenter],
  ["Stadium · entrance",[-480,-598.15],stadiumGate],

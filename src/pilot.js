@@ -1,5 +1,6 @@
 import {grade} from './antaragange.js'
 import {campusBlocks} from './alameen.js'
+import {schoolContextIds} from './kuvempu-park.js'
 import {worshipOutline} from './passage.js'
 import * as T from 'three'
 import {dist,mix} from './roads.js'
@@ -46,6 +47,9 @@ export function pilot(scene,buildings,shops=new Set()){
   const h=estimate
   const tint=new T.Color(palette[Array.from(id).reduce((n,c)=>n+c.charCodeAt(0),0)%palette.length])
   if(campusBlocks.has(id))tint.set(0xffe0ae)
+  // Near the directory-reported government school: neutral cream/pink
+  // context treatment. Exact school block identity is not confirmed.
+  if(schoolContextIds.has(id))tint.set(0xefdcca)
   function vertex([x,z],y,u=.1,v=.65,shade=1){
    pos.push(x,y===0?grade(x,z):y,z);uv.push(u,v);rgb.push(tint.r*shade,tint.g*shade,tint.b*shade)
   }

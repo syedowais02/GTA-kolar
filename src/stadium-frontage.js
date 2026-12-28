@@ -28,3 +28,21 @@ export function stadiumFrontageLot(x,z){
  const outside=(px*dz-pz*dx)/len
  return along>=0&&along<=1&&outside>0&&outside<15
 }
+
+// Bounded source-driven replacement district. Every generated lot (including
+// decorative trees) inside this envelope is suppressed, not merely those in
+// the previous thin frontage strips. The small margin prevents synthetic
+// house corners crossing back into the real-data district. Stadium interior,
+// its separate landmark buildings and historical canopy have their own layers.
+export const stadiumContextBounds=[-680,-710,-235,-300]
+export function stadiumContextLot(x,z){
+ const [minX,minZ,maxX,maxZ]=stadiumContextBounds
+ return x>=minX-6&&x<=maxX+6&&z>=minZ-6&&z<=maxZ+6
+}
+export function stadiumContextBuildings(context){
+ // Review-only geometry is retained in the published data, not made into
+ // a physical building. The source-derived roofs use the shared pilot mesh
+ // and collision renderer, so geometry and physical obstacles agree.
+ return context.buildings.filter(b=>b.display_status==='render'&&b.height_m>0)
+   .map(b=>[b.id,b.height_m,b.ring])
+}

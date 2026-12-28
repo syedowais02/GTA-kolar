@@ -7,10 +7,10 @@ import {dist,gap,nearby,mix} from './roads.js'
 // premises 496076059. The exact modern bay count/roof layout is unverified;
 // geometry is an original, reference-informed model on mapped footprints.
 export const busStandCenter=[234,-546]
-const blue=0x247ea4,cream=0xe8dcc5,grey=0x7c7a75,steel=0x394346,red=0xbd3234
-const mappedFirst=[[161,-576.4],[170.3,-558.6],[206.5,-506.6],[207.7,-512.4],[240.8,-484.4],[253.9,-478.5]]
+const blue=0x2986ad,cream=0xe7e4d9,grey=0x696c69,steel=0x35434a,red=0xbd3234
+const mappedFirst=[[161,-576.4],[170.3,-558.6],[206.5,-506.6],[207.7,-512.4],[240.8,-484.4],[253.9,-478.5],[259.8,-463.4],[269.9,-483.9]]
 export function busStandFootprint(ring){
- return ring.length>=4&&ring.every(([x,z])=>x>150&&x<278&&z>-586&&z<-470)&&mappedFirst.some(p=>ring.some(q=>dist(p,q)<.3))
+ return ring.length>=4&&ring.every(([x,z])=>x>150&&x<288&&z>-586&&z<-454)&&mappedFirst.some(p=>ring.some(q=>dist(p,q)<.3))
 }
 function shape(ring){return new T.Shape(ring.map(([x,z])=>new T.Vector2(x,-z)))}
 function frame(ring){
@@ -38,15 +38,24 @@ export function busStandLandmark(scene,layout){
  function pole(x,y,z,radius,h,color,yaw=0){
   const g=new T.CylinderGeometry(radius,radius,h,10);g.rotateY(yaw);g.translate(x,y,z);add(g,color)
  }
- surface(layout.boundary.slice(0,-1),.019,0xb3b0a8)
+ surface(layout.boundary.slice(0,-1),.019,0xb1ada2)
  const placed=[]
- let entrance=null,stallCount=0
+ let entrance=null,stallCount=0,ancillaryCount=0,platformCount=0,latticeCount=0
  for(const b of layout.buildings){
   const platform=['osm:way/496076057','osm:way/496076058','overture:d27f8653-4674-4507-9f1a-ef22d7eae51e'].includes(b.id)
   if(!platform){
    if(b.height_m===null)continue
    const g=new T.ExtrudeGeometry(shape(b.ring.slice(0,-1)),{depth:b.height_m,bevelEnabled:false});g.rotateX(-Math.PI/2);add(g,cream)
    surface(b.ring.slice(0,-1),b.height_m+.08,0xacb0ad)
+   ancillaryCount++
+   // Keep the source outline and model-estimated height. Finish a neutral
+   // single-block volume with material bands, not an invented business.
+   for(let i=1;i<b.ring.length;i++){
+    const a=b.ring[i-1],q=b.ring[i],[x,z]=mix(a,q,.5),length=dist(a,q),r=Math.atan2(q[0]-a[0],q[1]-a[1])
+    wb(x,.23,z,.19,.46,length+.04,0x96948a,r)
+    wb(x,b.height_m-.09,z,.21,.22,length+.06,0xc1bfb4,r)
+    wb(x,b.height_m+.08,z,.25,.13,length+.10,0xa7aaa5,r)
+   }
    // Solid mapped ancillary buildings only.
    for(let i=1;i<b.ring.length;i++){
     const a=b.ring[i-1],q=b.ring[i],[x,z]=mix(a,q,.5)
@@ -55,7 +64,10 @@ export function busStandLandmark(scene,layout){
    continue
   }
   const {yaw,width:w,length:l,front:f,at,center}=frame(b.ring)
-  const roofH=Math.max(4.4,Math.min(7.4,b.height_m-.55))
+  // Model-estimated height is not an eaves survey. Reference photos show
+  // a modest-height lattice frame, not a two-storey open shed.
+  const roofH=b.id==='osm:way/496076058'?5.15:Math.max(4.2,Math.min(5.3,b.height_m-.6))
+  platformCount++
   // The road-facing mapped east shelter is the anchor for the entrance
   // block. Its attachment and basic arrangement follow the user's photos
   // and firsthand correction; all component dimensions are scenic estimates.
@@ -65,13 +77,20 @@ export function busStandLandmark(scene,layout){
   function part(u,y,v,a,h,c,col,solid=false,pitch=0,roll=0){const [x,z]=at(u,v);wb(x,y,z,a,h,c,col,yaw,solid,pitch,roll)}
   // Pale concrete raised platform and dark dado. Long blue metal
   // corrugated roof over the open boarding bays with exposed black truss.
-  part(0,.075,0,w,.15,l,0xd5d3c9)
+  part(0,.105,0,w,.21,l,east?0x848784:0xb5b6ad)
+  // Floor joints and darker curb edge, modeled rather than photographed.
+  for(let v=-l/2+3;v<l/2;v+=3.4)part(0,.212,v,w,.006,.025,0x6e736e)
+  if(east){
+   part(0,.213,0,.028,.008,l,0x69716f)
+   part(f*(w/2-.06),.12,0,.12,.24,l,0x777d77)
+  }
   if(east){
    // Continuous white shop rear wall broken by the entrance concourse.
    for(const k of [-1,1]){
     const span=(l-opening)/2,v=k*(l/2+opening/2)/2
-    part(-f*(w/2-.21),1.63,v,.42,3.26,span,cream,true)
-    part(-f*(w/2-.45),.5,v,.09,.85,span,grey)
+    part(-f*(w/2-.21),2.25,v,.42,4.5,span,cream,true)
+    part(-f*(w/2-.45),.52,v,.09,.68,span,grey)
+    part(-f*(w/2-.48),4.48,v,.10,.18,span,0xd1d2c8)
    }
    for(let v=-l/2+3;v<l/2-2;v+=4.5){
     if(Math.abs(v)<opening/2+2.2)continue
@@ -86,55 +105,108 @@ export function busStandLandmark(scene,layout){
     part(-f*(w/2-.44),.99,v,.08,.11,2.7,white())
    }
   }
-  for(let v=-l/2+.7;v<l/2;v+=5.1){
+  // Continuous blue longitudinal spine with repeated braced steel frames:
+  // the central column row and yellow-green bases are visible in the photos.
+  const trussColor=east?0x765748:steel, slope=.13, eave=roofH+.10
+  const bottom=roofH-.29, chordY=u=>eave+(w/2-Math.abs(u))*Math.tan(slope)
+  const innerV=l/2-.65
+  function link(a,y1,v1,b,y2,v2,col,thickness=.075){
+   const p=at(a,v1),q=at(b,v2),pa=new T.Vector3(p[0],y1,p[1]),pb=new T.Vector3(q[0],y2,q[1])
+   const g=new T.BoxGeometry(thickness,pa.distanceTo(pb),thickness)
+   g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),pb.clone().sub(pa).normalize()))
+   const center=pa.add(pb).multiplyScalar(.5);g.translate(center.x,center.y,center.z);add(g,col)
+  }
+  const rows=Math.round((l-1.3)/5.5)
+  for(let i=0;i<=rows;i++){
+   const v=-innerV+2*innerV*i/rows
    for(const k of east?[-1,0,1]:[-1,1]){
-    if(east&&k===0&&Math.abs(v)<opening/2)continue
-    if(east&&k===-f&&Math.abs(v)<opening/2)continue
-    const u=k*(w/2-.35)
-    part(u,roofH/2,v,.24,roofH,.24,east?0x254457:steel,true)
-    // Square yellow/green/yellow painted footings from the user's photo.
-    for(let j=0;j<3;j++)part(u,.29+j*.28,v,.68,.28,.68,j===1?0x287351:0xe6c24d)
-    for(const side of [-1,1])part(u+side*.19,(roofH+1.5)/2,v,.08,roofH-1.5,.1,steel)
-    const steps=Math.ceil((roofH-1.5)/.6),step=(roofH-1.5)/steps
-    for(let j=0;j<steps;j++)part(u,1.5+(j+.5)*step,v,.06,Math.hypot(step,.38),.08,steel,false,0,(j%2?1:-1)*Math.atan2(.38,step))
-   }
-   // Keep every top chord below and parallel to the sheet roof. A
-   // steeper opposite roll used to leave steel spikes above the canopy.
-   const trussColor=east?0x815b4c:steel
-   part(0,roofH-.15,v,w,.13,.17,trussColor)
-   const chordY=u=>roofH+.235+(w/4-Math.abs(u))*Math.tan(.115)
-   for(const k of [-1,1]){
-    part(k*w/4,roofH+.235,v,(w/2)/Math.cos(.115),.10,.14,trussColor,false,0,-k*.115)
-    if(east){
-     // Open triangular braces beneath the sheet, not above it.
-     const n=Math.ceil((w/2)/1.9)
-     for(let j=0;j<n;j++){
-      const a=k*(w/2)*j/n,b=k*(w/2)*(j+1)/n
-      const h1=j%2?roofH-.14:chordY(a),h2=j%2?chordY(b):roofH-.14
-      part((a+b)/2,(h1+h2)/2,v,Math.hypot(b-a,h2-h1),.065,.085,trussColor,false,0,Math.atan2(h2-h1,b-a))
+    if(east&&k===0&&Math.abs(v)<opening/2+.8)continue
+    if(east&&k===-f&&Math.abs(v)<opening/2+.8)continue
+    const u=k*(w/2-.52)
+    if(east&&k===0){
+     latticeCount++
+     // Four dark-blue angle uprights, diagonal lacing in both directions,
+     // and a full square footing. The outer edge posts remain narrower.
+     const c0=0x203b56,base=.82,top=bottom-.05,half=.23
+     for(let j=0;j<3;j++)part(u,.21+.15+(j+.5)*.22,v,base,.22,base,j===1?0x25704c:0xe3bb39)
+     for(const a of [-1,1])for(const b of [-1,1])part(u+a*half,(.99+top)/2,v+b*half,.075,top-.99,.075,c0)
+     const panels=Math.ceil((top-.99)/.82),dy=(top-.99)/panels
+     for(let j=0;j<=panels;j++){
+      const y=.99+j*dy
+      for(const b of [-1,1]){
+       part(u,y,v+b*half,2*half,.07,.07,c0)
+       part(u+b*half,y,v,.07,.07,2*half,c0)
+       if(j<panels){
+        const a=j%2?1:-1
+        link(u+a*half,y,v+b*half,u-a*half,y+dy,v+b*half,c0,.057)
+        link(u+b*half,y,v+a*half,u+b*half,y+dy,v-a*half,c0,.057)
+       }
+      }
      }
+     // Collision only, preserving the open appearance of the steel lattice.
+     const [x,z]=at(u,v);collisionSpecs.push([x,.53,z,base,1.06,base,yaw],[x,(top+.99)/2,z,.55,top-.99,.55,yaw])
+     part(u,top-.12,v,.94,.19,.94,0xc69c3c)
+    }else{
+     part(u,bottom/2,v,.21,bottom,.21,east?0x294350:steel,true)
+     part(u,.45,v,.43,.48,.43,0x757c75)
     }
    }
+   // Full triangulated cross section, lower chords and tie beams;
+   // upper points never penetrate the corrugated roof.
+   part(0,bottom,v,w-.45,.14,.13,trussColor)
+   const cells=Math.ceil(w/1.85)
+   for(let j=0;j<cells;j++){
+    const a=-w/2+w*j/cells,b=-w/2+w*(j+1)/cells
+    link(a,chordY(a),v,b,chordY(b),v,trussColor,.09)
+    link(a,bottom,v,a,chordY(a),v,trussColor,.065)
+    link(a,j%2?bottom:chordY(a),v,b,j%2?chordY(b):bottom,v,trussColor,.065)
+   }
+   if(east&&i<rows){
+    const next=v+2*innerV/rows
+    for(const k of [-1,1])link(k*(w/2-.52),bottom,v,0,bottom,next,steel,.07)
+   }
   }
+  // Longitudinal painted spine and secondary purlins under the metal.
+  part(0,bottom+.12,0,.25,.47,l,east?0x1f4e76:steel)
+  for(let j=-4;j<=4;j++){
+   const u=j*w/10
+   part(u,chordY(u)+.06,0,.075,.09,l+.65,trussColor)
+  }
+  // Actual roof is light-grey corrugated sheet seen from underneath and
+  // blue/cyan at the perimeter. Model both sides rather than a blue slab.
   for(const k of [-1,1]){
-   part(k*w/4,roofH+.49,0,w/2+.45,.20,l+.8,blue,false,0,-k*.115)
-   if(east)part(k*w/4,roofH+.365,0,w/2+.42,.05,l+.77,0xaaa9a3,false,0,-k*.115)
-   part(k*(w/2+.2),roofH+.26,0,.12,.36,l+.85,0x135773)
-   // Thin ribs suggest corrugated steel without image textures.
-   for(let v=-l/2;v<l/2;v+=1.8)part(k*w/4,roofH+.61,v,w/2+.48,.04,.08,0x398bab,false,0,-k*.115)
+   const u=k*w/4, y=chordY(u)+.19
+   part(u,y,0,(w/2+.42)/Math.cos(slope),.13,l+.9,0x9fa8a8,false,0,-k*slope)
+   // Blue painted outside skin above the light metal underside. The
+   // exact top-surface paint is not visible in the reference photographs.
+   part(u,y+.081,0,(w/2+.42)/Math.cos(slope),.025,l+.9,0x367f9f,false,0,-k*slope)
+   // Folded metal fascia; vertical ribs establish the recognizable blue rim.
+   part(k*(w/2+.26),eave+.06,0,.15,.68,l+.94,blue)
+   part(k*(w/2+.33),eave-.24,0,.14,.08,l+.96,0x175a77)
+   for(let v=-l/2;v<l/2+.2;v+=.44){
+    part(u,y+.115,v,(w/2+.44)/Math.cos(slope),.038,.052,0x5095ad,false,0,-k*slope)
+    part(u,y-.076,v,(w/2+.43)/Math.cos(slope),.027,.047,0x818a89,false,0,-k*slope)
+    part(k*(w/2+.35),eave+.07,v,.035,.61,.055,0x408eb0)
+   }
+   for(const end of [-1,1])part(u,y,end*(l/2+.4),(w/2+.45)/Math.cos(slope),.34,.13,blue,false,0,-k*slope)
   }
-  part(0,roofH+.97,0,.3,.15,l+.85,0x1c6d8f)
-  // Simple boarding strips and benches. Placement and count are scenic.
+  part(0,chordY(0)+.25,0,.34,.19,l+.94,0x31708c)
+  // The platform is an open public hall with a continuous shop wall on
+  // one side, seats on the centre row, and the bus loading edge opposite.
   for(let v=-l/2+3;v<l/2-2;v+=7){
-   part(f*(w/2-.05),.16,v,.14,.035,5.5,0xe8c451)
+   part(f*(w/2-.15),.225,v,.11,.02,5.5,0xe0c152)
    if(east&&Math.abs(v)<opening/2+1)continue
-   const benchU=east?f*.9:-f*w*.22
-   part(benchU,.48,v,.55,.16,2.5,0x6e7472)
-   for(const k of [-1,1])part(benchU,.25,v+k*.95,.12,.5,.12,steel)
-   if(east&&Math.abs(v)<l/3&&Math.abs(v)>opening/2+2){
-    part(0,roofH-1.05,v,.18,1.16,.10,steel)
-    part(0,roofH-1.48,v,.11,.58,2.5,0xe7e5d9)
-    part(f*.07,roofH-1.48,v-.77,.025,.24,.65,0xbd3234)
+   const benchU=east?f*.8:-f*w*.22
+   part(benchU,.56,v,.52,.095,2.55,0x3d4648)
+   part(benchU-f*.23,.84,v,.09,.35,2.55,0x535b5b)
+   for(const k of [-1,1]){
+    part(benchU,.37,v+k*.95,.09,.4,.09,steel)
+    part(benchU,.78,v+k*1.28,.42,.075,.075,steel)
+   }
+   if(east){
+    // Hanging fluorescent-style strips under the roof, seen in videos.
+    part(-f*w*.23,bottom-.15,v,1.33,.09,.12,0xe8eadf)
+    part(-f*w*.23,bottom-.06,v,1.37,.08,.16,0x5e6159)
    }
   }
   // Red/silver bus livery and open apron, from public visual references.
@@ -153,19 +225,41 @@ export function busStandLandmark(scene,layout){
  // illustrative, not identified businesses. Solid backs/counters, visible
  // open fronts. Merchandise never extends into the through concourse.
  function stall(part,u,v,depth,width,face,index){
-  const palette=[0xb94a35,0x36825d,0xd9a33b,0x337991]
-  part(u,2.86,v,depth,.12,width,0xe6dcc8)
-  part(u-face*depth*.44,1.4,v,.18,2.8,width,cream,true)
-  for(const k of [-1,1])part(u,1.38,v+k*(width/2-.07),depth,2.76,.14,cream,true)
-  part(u+face*.3,.62,v,.65,.93,width-.35,0x9b8977,true)
-  part(u+face*.3,1.12,v,.78,.12,width-.25,0xd0c5b2)
-  part(u,2.65,v,depth,.28,width,palette[index%4])
-  for(let j=0;j<5;j++){
-   const vv=v-width*.36+j*width*.18
-   for(let k=0;k<3;k++){
-    part(u-face*.48,1.35+k*.38,vv,.38,.08,.48,grey)
-    part(u-face*.39,1.49+k*.38,vv,.23,.2,.35,palette[(index+j+k)%4])
+  const palette=[0xb75831,0x39785c,0xd9a33b,0x286d88,0x9d453d]
+  const wall=0xd6d4cb,front=u+face*depth*.46
+  part(u,2.96,v,depth,.16,width,wall)
+  part(u-face*depth*.44,1.49,v,.16,2.98,width,wall,true)
+  // The white roller-shutter/shop frames are recessed from the hall.
+  for(const k of [-1,1]){
+   part(u,1.49,v+k*(width/2-.09),depth,2.98,.18,wall,true)
+   part(front,1.50,v+k*(width/2-.16),.14,2.97,.10,0x414f50)
+  }
+  part(front,2.79,v,.17,.45,width-.24,palette[index%5])
+  part(front,2.52,v,.16,.09,width-.3,0x575951)
+  // Keep a mix of open shops and ordinary closed shutters, as in the
+  // public walkthrough. No sign identifies a real merchant.
+  if(index%5===4){
+   part(front,1.24,v,.12,2.45,width-.35,0x969c99,true)
+   for(let j=0;j<17;j++)part(front+face*.071,.15+j*.14,v,.023,.018,width-.41,0x626c6b)
+   return
+  }
+  part(u+face*depth*.13,.59,v,.66,.96,width-.38,0x84796b,true)
+  part(u+face*depth*.13,1.11,v,.8,.12,width-.29,0xd3d3c7)
+  // Shelving and different-size unbranded packets, hung snack strings,
+  // drink bottles; keep all objects behind the outer shop front.
+  for(let k=0;k<3;k++){
+   part(u-face*depth*.26,1.34+k*.39,v,.44,.075,width-.36,0x767b75)
+   for(let j=0;j<9;j++){
+    const vv=v-width*.39+j*width*.097
+    const color=palette[(index+j+k)%5],h=.15+(j%3)*.07
+    part(u-face*depth*.21,1.39+k*.39+h/2,vv,.22,h,.23,color)
+    if(j%3===0)part(u-face*depth*.078,1.42+k*.39,vv,.012,.075,.18,0xe1d9bd)
    }
+  }
+  for(let j=0;j<3;j++){
+   const vv=v-width*.33+j*.26
+   part(front-face*.21,2.23,vv,.032,.62,.035,0x5b5749)
+   for(let k=0;k<4;k++)part(front-face*.18,2.45-k*.16,vv,.15,.12,.21,palette[(index+j+k+1)%5])
   }
  }
  // Main entrance is now a connected building, not a freestanding gate over
@@ -177,62 +271,131 @@ export function busStandLandmark(scene,layout){
   const depth=Math.abs(outer-inner),span=32
   const frontU=outer-f*.4
   function part(u,y,v,a,h,c,col,solid=false){const [x,z]=at(u,v);wb(x,y,z,a,h,c,col,yaw,solid)}
-  part(mid,.075,0,depth,.15,span,0xd5d3c9)
-  part(mid,4.3,0,depth+.7,.32,span+.6,cream)
-  part(mid,4.55,0,depth+.72,.19,span+.64,0xc56a3b)
-  // Cream side wing walls and dark recessed windows on either side of the
-  // central passage; the passage continues directly into the blue canopy.
+  // The entrance does not terminate at a sign: a flat slab-roofed
+  // pedestrian hall runs continuously into the covered boarding platform.
+  // Dimensions and relative position remain approximate, photo-informed.
+  part(mid,.105,0,depth,.21,span,0xb0aca0)
+  part(outer-f*1.5,.065,0,3,.13,span,0xc9c2ae)
+  part(mid,3.95,0,depth+.7,.34,span+.5,cream)
+  part(mid,4.18,0,depth+.71,.14,span+.56,0xca623c)
+  part(mid,4.31,0,depth+.48,.13,span+.34,0xc5c5b9)
+  // Concrete slab forecourt. A threshold and short shallow step, not an
+  // obstruction to the through passage; bollards bound the pedestrian side.
+  part(outer-f*3.4,.037,0,3.8,.074,span+.8,0xb9b0a0)
+  for(let v=-span/2+2;v<span/2;v+=3.6)
+   part(outer-f*3.4,.076,v,3.8,.006,.023,0x9e9a8e)
+  part(outer-f*.19,.106,0,.65,.21,10.3,0x7f8179)
+  // A shallow detailed front with segmented cream facade, dark masonry
+  // plinth, recessed glass and the broad dark open passage.
   for(const k of [-1,1]){
    const wingV=k*10.5
-   part(outer,2.08,wingV,.36,4.16,11,cream,true)
+   part(outer,.55,wingV,.42,.94,11,cream,true)
+   part(outer,3.20,wingV,.42,1.42,11,cream,true)
+   part(outer,4.01,wingV,.62,.19,11,0xe5e2d8)
+   for(let j=0;j<4;j++){
+    const v=k*(5.2+j*3.46)
+    part(outer,1.93,v,.43,1.84,.63,cream,true)
+   }
    for(let j=0;j<3;j++){
-    const v=k*(7.2+j*3.25)
-    part(frontU,1.93,v,.10,1.58,2.2,0x354449)
-    part(frontU-f*.065,1.93,v,.035,1.54,.055,cream)
+    const v=k*(6.95+j*3.46)
+    part(outer+f*.10,1.93,v,.085,1.57,2.7,0x28383a)
+    part(outer-f*.12,1.04,v,.29,.16,2.82,0x8b8f86)
+    for(let t=-2;t<=2;t++)part(outer-f*.14,1.93,v+t*.49,.038,1.54,.045,0x536267)
    }
-   part(mid,2.05,k*15.85,depth,4.1,.3,cream,true)
-   // Two anonymous shop units either side of the pedestrian corridor.
-   for(const off of [7.25,12.05]){
-    stall(part,mid,k*off,Math.min(3.6,depth-1),4.42,-f,stallCount++)
+   part(mid,1.99,k*15.85,depth,3.98,.3,cream,true)
+   part(mid,.51,k*15.67,depth,.65,.07,0x777c77)
+   // A row of actual recessed shop/service fronts facing into the clear
+   // entrance passage, not an exterior shop counter behind a wall.
+   for(let j=0;j<2;j++){
+    const localU=outer+f*(2.75+j*4.65)
+    const alongHall=(u,y,v,a,h,c,col,solid=false)=>part(localU+v,y,u,c,h,a,col,solid)
+    stall(alongHall,k*7.2,0,3.6,4.47,-k,stallCount++)
    }
-   // Cream square gate columns, open grille leaves alongside the passage.
-   part(outer,2.06,k*5.15,.72,4.12,.72,cream,true)
-   part(outer-f*.12,.26,k*5.15,.9,.52,.9,grey)
-   for(let j=0;j<12;j++)part(inner-f*.6,.99,k*(5.1+j*.16),.065,1.78,.065,steel)
-   part(inner-f*.6,1.96,k*5.98,.10,.10,1.98,steel)
+   // Align the shop-side walls at the outer corridor edges; the near
+   // fascia has black stone-clad piers with open metal grilles set inside.
+   part(outer+f*.23,2.02,k*5.28,.78,4.04,.82,0x323738,true)
+   part(outer+f*.21,.29,k*5.28,.92,.58,.94,0x595d58)
+   part(inner-f*.45,1.99,k*5.28,.59,3.98,.66,cream,true)
+   // Recessed panel gates held open alongside the passage, no center rail.
+   const gateU=outer+f*.83
+   for(let j=0;j<11;j++)part(gateU,1.36,k*(5.36+j*.14),.06,2.16,.055,0x30393b)
+   for(const y of [.3,1.18,2.42])part(gateU,y,k*6.04,.1,.085,1.51,0x30393b)
+   // Deep hall ceiling beams on the real walk-through sightline.
+   for(let j=0;j<3;j++){
+    const u=outer+f*(1.9+j*3.45)
+    part(u,3.68,k*2.65,.36,.25,5.3,cream)
+    part(u,3.51,k*2.65,.16,.08,1.26,0xe7e5d8)
+   }
   }
-  // Projecting flat slab portico, orange upper fascia, white lower fascia.
-  part(outer-f*.95,4.15,0,2.6,.55,13.2,cream)
-  part(outer-f*2.12,4.81,0,.44,.76,13.2,0xd7683b)
-  part(outer-f*2.12,4.24,0,.46,.40,13.2,white())
-  // Raised square orange section above left wing and a recessed dark inset.
-  part(outer+f*1.08,5.15,10.8,2.6,1.12,4.5,0xd7683b)
-  part(outer-f*.29,5.18,10.8,.14,.61,2.35,0x33434a)
-  // A side line of individual dark bollards (open central walkway).
-  for(let j=0;j<6;j++)
-   part(outer-f*(3.0+j*.9),.45,6.35,.16,.90,.16,steel,true)
-  // A generic separate ATM recess on the frontage; not a copied logo.
-  part(frontU-f*.08,1.24,-12.6,.10,2.4,1.35,0x283a3b)
-  part(frontU-f*.15,1.68,-12.6,.12,.48,.80,0x575e5b)
+  // Wide projecting flat entrance portico. Left/right below follow the
+  // actual viewer-facing entrance photo (local v negative is screen-left).
+  part(outer-f*.9,3.91,0,2.65,.37,13.35,cream)
+  part(outer-f*2.13,4.46,0,.44,.66,13.35,0xd36336)
+  part(outer-f*2.13,3.98,0,.46,.32,13.35,white())
+  part(outer-f*2.13,3.8,0,.55,.095,13.39,0xb9b9af)
+  for(const k of [-1,1]){
+   part(outer-f*.03,2.02,k*6.18,.63,3.99,.66,cream,true)
+   part(outer-f*.03,.45,k*6.18,.73,.9,.76,0x94948a)
+  }
+  // Raised square orange head and dark inset above the left-hand wing.
+  part(outer+f*1.0,4.81,-10.8,2.65,1.20,4.5,0xd36336)
+  part(outer-f*.34,4.90,-10.8,.14,.65,2.4,0x283b42)
+  // Black bollards follow just one side of the forecourt.
+  for(let j=0;j<6;j++){
+   part(outer-f*(2.86+j*.78),.48,-6.35,.15,.96,.15,0x252d2f,true)
+   part(outer-f*(2.86+j*.78),.98,-6.35,.18,.065,.18,0x444a47)
+  }
+  // Generic ATM recess and cream right-side return; no borrowed signage.
+  part(frontU-f*.08,1.24,12.6,.10,2.4,1.35,0x283a3b)
+  part(frontU-f*.15,1.68,12.6,.12,.48,.80,0x575e5b)
+  part(frontU-f*.16,2.87,12.6,.14,.42,2.6,0x494269)
   // Original typesetting, not source logos, photos or commercial signs.
   if(typeof document!=='undefined'){
    const canvas=document.createElement('canvas');canvas.width=1536;canvas.height=192
    const g=canvas.getContext('2d');g.fillStyle='#ce6337';g.fillRect(0,0,1536,109);g.fillStyle='#e6dfcd';g.fillRect(0,109,1536,83)
    g.textAlign='center';g.textBaseline='middle';g.fillStyle='#234d79';g.font='bold 64px "Noto Sans Kannada", sans-serif';g.fillText('ಕರ್ನಾಟಕ ರಾಜ್ಯ ರಸ್ತೆ ಸಾರಿಗೆ ನಿಗಮ',768,55,1420)
-   g.font='bold 46px "Noto Sans Kannada", sans-serif';g.fillStyle='#6c777a';g.fillText('ಬಸ್ ನಿಲ್ದಾಣ – ಕೋಲಾರ',768,150,1390)
+   g.font='bold 46px "Noto Sans Kannada", sans-serif';g.fillStyle='#903f38';g.fillText('ಬಸ್ ನಿಲ್ದಾಣ – ಕೋಲಾರ',768,150,1390)
    const tex=new T.CanvasTexture(canvas);tex.colorSpace=T.SRGBColorSpace
-   const panel=new T.Mesh(new T.PlaneGeometry(13.05,1.14),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}))
-   const [px,pz]=at(outer-f*2.37,0);panel.position.set(px,4.53,pz);panel.rotation.y=yaw-f*Math.PI/2;group.add(panel)
+   const panel=new T.Mesh(new T.PlaneGeometry(13.05,.97),new T.MeshBasicMaterial({map:tex,side:T.DoubleSide}))
+   const [px,pz]=at(outer-f*2.37,0);panel.position.set(px,4.28,pz);panel.rotation.y=yaw-f*Math.PI/2;group.add(panel)
    // The photo shows Platform 1: provide a single original, directional
    // sign at the approach, with count/other platform assignments unknown.
-   const pc=document.createElement('canvas');pc.width=512;pc.height=128
-   const ctx=pc.getContext('2d');ctx.fillStyle='#f4ece0';ctx.fillRect(0,0,512,128);ctx.fillStyle='#a6332c';ctx.font='bold 58px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('PLATFORM 1',256,64)
+   const pc=document.createElement('canvas');pc.width=640;pc.height=320
+   const ctx=pc.getContext('2d')
+   ctx.fillStyle='#f4ece0';ctx.fillRect(0,0,640,320)
+   ctx.fillStyle='#b5272b';ctx.fillRect(0,0,640,232)
+   ctx.fillStyle='#f4ece0';ctx.font='bold 180px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('1',120,126)
+   ctx.font='bold 46px sans-serif';ctx.fillText('PLATFORM',430,112)
+   ctx.font='bold 38px "Noto Sans Kannada", sans-serif';ctx.fillText('ಪ್ಲಾಟ್‌ಫಾರಂ',430,172)
    const pt=new T.CanvasTexture(pc);pt.colorSpace=T.SRGBColorSpace
-   const pm=new T.Mesh(new T.PlaneGeometry(3.3,.825),new T.MeshBasicMaterial({map:pt,side:T.DoubleSide}))
-   const [sx,sz]=at(f*1.8,7.2);pm.position.set(sx,roofH-1.53,sz);pm.rotation.y=yaw;group.add(pm)
-   part(f*1.8,roofH-.59,7.2,.10,1.17,.10,steel)
+   function hanging(map,u,v,y,width,height){
+    const material=new T.MeshBasicMaterial({map})
+    part(u,y,v,width+.08,height+.08,.10,0x3a464c)
+    for(const k of [-1,1]){
+     const pm=new T.Mesh(new T.PlaneGeometry(width,height),material)
+     const [sx,sz]=at(u,v+k*.056)
+     pm.position.set(sx,y,sz);pm.rotation.y=yaw+(k===1?0:Math.PI);group.add(pm)
+    }
+    part(u,y+height/2+.17,v,.10,.4,.10,steel)
+   }
+   hanging(pt,f*1.65,-8.9,roofH-1.22,2.4,1.2)
+   // The preview walkthrough also shows dark suspended information
+   // displays with red/yellow headers. Keep screen text non-specific.
+   const bc=document.createElement('canvas');bc.width=512;bc.height=192
+   const board=bc.getContext('2d');board.fillStyle='#272b2d';board.fillRect(0,0,512,192)
+   board.fillStyle='#bf3030';board.fillRect(0,0,512,36)
+   board.fillStyle='#e8b93c';board.fillRect(0,36,512,7)
+   board.fillStyle='#fff0b8';board.textAlign='center';board.font='bold 23px sans-serif';board.fillText('DEPARTURES',256,26)
+   for(let row=0;row<3;row++){
+    board.fillStyle='#718078';board.fillRect(18,53+row*43,476,2)
+    board.fillStyle='#e0d6c4'
+    for(const [x,w] of [[24,136],[260,105],[425,56]])board.fillRect(x,65+row*43,w,5)
+   }
+   const bt=new T.CanvasTexture(bc);bt.colorSpace=T.SRGBColorSpace
+   hanging(bt,f*1.65,9.4,roofH-1.18,3,1.12)
   }
-  group.userData.entrancePassage={from:at(outer-f*2.8,0),to:at(0,0),approximate:true}
+  group.userData.entrancePassage={from:at(outer-f*3.0,0),to:at(0,0),approximate:true,width:8.7}
+  group.userData.eastFrame={width:w,roofEaves:roofH,at,front:f}
  }
  // Mission 1 views 7–8. The shelter and signal are visual estimates from
  // the Feb 2025 previews. Keep both service roads and the through lane open.
@@ -333,31 +496,72 @@ export function busStandLandmark(scene,layout){
 
  function white(){return 0xf0eee5}
  function coach(x,z,yaw){
-  const body=placed.length===2?blue:red
+  // Original bus geometry; visual livery, not a certified vehicle model.
+  const body=placed.length===2?0x3280a1:red
   const c=Math.cos(yaw),s=Math.sin(yaw),len=10.6
   const at=(u,v)=>[x+c*u+s*v,z-s*u+c*v]
   function p(u,y,v,w,h,l,col){const [a,b]=at(u,v);wb(a,y,b,w,h,l,col,yaw)}
-  p(0,.64,0,2.52,.65,len,body)
-  p(0,1.37,0,2.52,.82,len,0xb7bcbd)
-  p(0,2.55,0,2.46,1.43,len-.15,0x233941)
-  p(0,3.34,0,2.57,.28,len+.02,body)
+  const pane=0x263c45,rubber=0x262c2e,silver=0xbcc2c0
+  // More recognizable multi-part bus silhouette: body bands, shaped front
+  // and rear glazing, narrow pillars, dark wheel wells and proper bumpers.
+  p(0,.66,0,2.52,.72,len-.16,body)
+  p(0,1.37,0,2.52,.81,len-.09,silver)
+  p(0,2.26,0,2.48,1.04,len-.13,pane)
+  p(0,2.88,0,2.51,.23,len-.04,silver)
+  p(0,3.10,0,2.57,.26,len-.1,body)
+  p(0,3.25,0,2.38,.14,len-.25,body)
   for(const side of [-1,1]){
-   p(side*1.27,1.63,0,.047,.13,len,body)
-   for(let j=-4;j<=4;j++)p(side*1.24,2.54,j*1.08,.045,1.2,.12,0xbcc3c0)
-   for(const v of [-3.35,3.2]){
-    const [a,b]=at(side*1.18,v);const g=new T.CylinderGeometry(.5,.5,.29,16);g.rotateZ(Math.PI/2);g.rotateY(yaw);g.translate(a,.48,b);add(g,0x282d30)
+   p(side*1.265,1.62,0,.05,.14,len-.06,body)
+   p(side*1.265,.45,0,.05,.14,len-.3,0x8e292b)
+   for(let j=-4;j<=4;j++){
+    const v=j*1.07
+    p(side*1.25,2.26,v,.048,1.05,.12,silver)
+    p(side*1.279,2.28,v+.51,.025,.68,.055,0x41535a)
+   }
+   // Wheel wells & steel hub caps. Bodies no longer look like wheels
+   // glued to a box: dark recess, rubber tyre, rim, small centre.
+   for(const v of [-3.35,3.20]){
+    const [a,b]=at(side*1.245,v)
+    for(const [r,d,col,offset] of [[.57,.07,rubber,-.025],[.50,.30,0x23282a,0],[.28,.32,0x949892,.012],[.10,.34,0x5d6769,.019]]){
+     const g=new T.CylinderGeometry(r,r,d,18);g.rotateZ(Math.PI/2);g.rotateY(yaw)
+     g.translate(a+c*side*offset,.51,b-s*side*offset);add(g,col)
+    }
+   }
+   // Folding passenger door and step recess, shown on left side only.
+   if(side===-1){
+    p(-1.271,1.64,4.03,.045,2.21,1.11,0x354449)
+    for(const v of [3.79,4.27]){
+     p(-1.294,2.05,v,.038,.88,.42,0x53676a)
+     p(-1.30,1.27,v,.035,.48,.42,silver)
+    }
+    p(-1.32,.57,4.03,.24,.09,.98,0x333c3e)
+   }
+   p(side*1.31,2.66,4.88,.18,.09,.48,0x4d5350)
+   p(side*1.47,2.52,4.86,.10,.30,.22,0x30393a)
+  }
+  for(const k of [-1,1]){
+   const v=k*len/2
+   p(0,2.33,v,2.3,1.33,.105,0x344950)
+   p(0,2.34,v+k*.067,.045,1.26,.035,0xb1b6b2)
+   p(0,.56,v,2.54,.22,.14,rubber)
+   p(0,1.15,v,1.17,.34,.095,0x444b4b)
+   p(0,2.92,v+k*.04,1.76,.22,.065,0x202c31)
+   for(const side of [-1,1]){
+    p(side*.82,.94,v+k*.07,.38,.25,.075,k===1?0xe5e5c9:0xac3231)
+    p(side*1.05,.88,v+k*.09,.13,.16,.075,0xd2a13e)
+   }
+   if(k===1){
+    p(0,.79,v+.08,.88,.27,.08,0xa6a49a)
+    p(0,1.52,v+.09,.90,.075,.045,body)
    }
   }
-  p(0,2.65,len/2,.12+2.31,1.15,.055,0x37545d)
-  p(0,3.13,len/2+.03,1.55,.2,.07,0x1b292c)
-  for(const side of [-1,1])p(side*.82,.82,len/2+.02,.36,.24,.08,0xffeed3)
  }
  for(const {color,cast,list} of pieces.values()){
   const converted=list.map(g=>g.index?g.toNonIndexed():g)
   const mesh=new T.Mesh(mergeGeometries(converted),new T.MeshLambertMaterial({color,side:T.DoubleSide}));mesh.castShadow=cast;mesh.receiveShadow=true;group.add(mesh)
   for(const g of new Set([...list,...converted]))g.dispose()
  }
-  group.userData.busCount=placed.length;group.userData.stallCount=stallCount;scene.add(group);return group
+  group.userData.busCount=placed.length;group.userData.stallCount=stallCount;group.userData.ancillaryCount=ancillaryCount;group.userData.platformCount=platformCount;group.userData.latticeCount=latticeCount;scene.add(group);return group
 }
 function inCompound(x,z,ring){
  let yes=false

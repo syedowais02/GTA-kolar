@@ -84,7 +84,11 @@ export function daylight(scene,renderer,city,mat,patch,field){
      dust*=mix(1.,smoothstep(.75,3.6,endDistance),smoothstep(4.,8.,road.z));
      float wheel=abs(abs(road.y)-min(.88,road.x*.23));
      float wear=1.-smoothstep(.05,.47,wheel);
-     diffuseColor.rgb*=1.+.57*grainy+.27*grit+.12*clay-.07*wear;
+     // Fine aggregate and broad weathered bands follow world metres,
+     // including through bridge/ramp/tunnel segment joins.
+     float fine=texture2D(grain,uvw*.75).r-.5;
+     float repairs=smoothstep(-.16,.22,texture2D(grain,uvw*.006).r-.5+.37*clods);
+     diffuseColor.rgb*=.91+.12*repairs+.24*grainy+.28*fine+.18*grit+.12*clay-.06*wear;
      diffuseColor.rgb=mix(diffuseColor.rgb,earth,.72*dust+.04*dry);
     }
    }`)

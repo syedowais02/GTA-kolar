@@ -235,7 +235,7 @@ const terminal=busStandLandmark(new T.Scene(),busLayout)
 assert.ok(terminal.userData.busCount>0)
 assert.ok(terminal.children.length>10)
 for(const mesh of terminal.children)assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite))
-assert.equal(buildings.filter(([r])=>busStandFootprint(r)).length,3)
+assert.equal(buildings.filter(([r])=>busStandFootprint(r)).length,4)
 obstacles();scenery.clear();busStandCollisions(busStandCenter,scenery)
 for(const road of nearby(busStandCenter,3))for(let t=0;t<=road.length;t+=1){
  const p=road.a.map((v,j)=>v+(road.b[j]-v)*t/road.length)

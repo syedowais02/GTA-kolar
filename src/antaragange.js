@@ -125,3 +125,45 @@ export function plantedMedian(p,box){
   box(x,h+1.06,z,.29,.23,.29,0x944431)
  }
 }
+
+// Continue the *visual* divider only where two actual mapped carriageways
+// bound a usable central gap. The user-supplied westward view supports an
+// elevated central strip, but its exact later width and ends are unknown.
+// Retain the already documented planted section east of x=162 unchanged.
+const westDividers=new Set(['495847903','495847904','495847905','795920999','795921000'])
+function pairedMedianAt(point){
+ const roads=nearby(point,2).filter(s=>s.id&&westDividers.has(s.id))
+ const x=point[0]
+ const crossing=s=>{
+  if(x<Math.min(s.a[0],s.b[0])||x>Math.max(s.a[0],s.b[0])||Math.abs(s.b[0]-s.a[0])<.01)return null
+  const z=mix(s.a,s.b,(x-s.a[0])/(s.b[0]-s.a[0]))[1]
+  return {z,s}
+ }
+ const hits=roads.map(crossing).filter(Boolean).sort((a,b)=>a.z-b.z)
+ if(hits.length!==2||hits[1].z-hits[0].z<4)return null
+ const a=hits[0].s,b=hits[1].s,q=[x,(hits[0].z+hits[1].z)/2]
+ const available=Math.min(gap(q,a)-a.w/2,gap(q,b)-b.w/2)*2
+ if(available<.6)return null
+ // Use the mean of the mapped slopes (directions of the two ways are
+ // opposite, so averaging their headings would turn the curb 90°).
+ const r=Math.atan2(1,((a.b[1]-a.a[1])/(a.b[0]-a.a[0])+(b.b[1]-b.a[1])/(b.b[0]-b.a[0]))/2)
+ const width=Math.min(1.55,available-.23)
+ if(nearby(q).some(s=>s!==a&&s!==b&&gap(q,s)<s.w/2+width/2+1.05))return null
+ return {q,width,r}
+}
+export function additionalMedian(p,box){
+ if(p[0]<-590||p[0]>380||p[1]<-805||p[1]>-255)return
+ for(let x=-371;x<159;x+=1.55){
+  // Query along the known westward corridor; its central strip follows
+  // OSM geometry rather than this coarse search axis.
+  const result=pairedMedianAt([x,-494+.20*x])
+  if(!result)continue
+  const {q,width,r}=result
+  if(dist(q,p)>195)continue
+  const [u,v]=q,h=grade(...q)
+  // Low profile so road shoulder remains physically traversable in the
+  // current game; no additional guessed collision barriers.
+  box(u,h+.10,v,width,.20,1.60,0xa19481,r,0,false)
+  box(u,h+.215,v,width-.04,.045,1.6,x%5<1.5?0xb3aa91:0xb5ae9c,r,0,false)
+ }
+}

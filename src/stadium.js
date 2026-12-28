@@ -80,10 +80,31 @@ export function onStadiumTerrace(p,padding=0){
  const r=Math.hypot(u,Math.max(0,Math.abs(v)-halfStraight))
  return !(u<0&&v>-27&&v<16)&&r>=terraceSpec.firstRadius-padding&&r<=terraceSpec.firstRadius+terraceSpec.depth*terraceSpec.rows+padding
 }
+// The hardscape includes the track, complete paved concourse, stone tiers and
+// the apron in front of the covered west stand. Do not render historical
+// canopy detections on these later constructed surfaces.
+export function onStadiumHardscape(p,padding=0){
+ const dx=p[0]-stadiumCenter[0],dz=p[1]-stadiumCenter[1],u=dx*c-dz*s,v=dx*s+dz*c
+ const r=Math.hypot(u,Math.max(0,Math.abs(v)-halfStraight))
+ return r<=terraceSpec.firstRadius+padding || onStadiumTerrace(p,padding) ||
+    (u>=-77.6-padding&&u<=-58+padding&&v>=-27-padding&&v<=16+padding)
+}
+// Public stadium short shows high masts on both sides of the oval, with
+// maintenance ladders, platforms and multiple horizontal light banks.
+// Representative four locations in the concourse; count/position/height
+// are deliberately approximate until a surveyed lighting plan exists.
+export const floodlightPositions=Object.freeze([-1,1].flatMap(side=>[-33,33].map(v=>Object.freeze({u:side*53,v,side,height:19.5}))))
 function shape(ring){return new T.Shape(ring.map(([x,z])=>new T.Vector2(x,-z)))}
-const white=0xf2eee5,orange=0xca6c36,red=0xad4a36,green=0x397b46,roof=0x97a3a6
+// The 2023 modeled adjacent canopy/roof record projects directly across
+// the track-facing half of the west gallery. The 2024 completion images
+// show an unobstructed red-seated frontage rather than a separate closed
+// building. Retain its source polygon for review but don't extrude the
+// obsolete/ambiguous detection as a free-standing house or blocker.
+export const stadiumReviewOnlyBuildings=Object.freeze(['overture:c8790b6a-e4ef-43a2-8703-a7e5dd704a18'])
+const white=0xf2eee5,orange=0xc77142,red=0xa84736,green=0x397b46,roof=0x747d80
 export function stadiumLandmark(scene,layout){
  const group=new T.Group(),pieces=new Map()
+ group.name='Sir M. Visvesvaraya District Stadium'
  const add=(g,color,cast=true)=>{
   const key=color+':'+Number(cast)
   if(!pieces.has(key))pieces.set(key,{color,cast,list:[]})
@@ -108,9 +129,23 @@ export function stadiumLandmark(scene,layout){
  }
  // Coarse source fit and official images support the shape/materials. Lane
  // count and standard 400m track dimensions are a visualization (not survey).
- surface(trackRing(outer+4),.055,0xc5beae,[trackRing(outer)])
- surface(trackRing(outer),.065,0xb34e39,[trackRing(inner)])
- surface(trackRing(inner),.075,0x6c9b48)
+ // The public stills show broad grey paved circulation between the track
+ // and open seating, including the gap across the covered stand's frontage.
+ surface(trackRing(terraceSpec.firstRadius),.056,0xb0afa5,[trackRing(outer)])
+ surface(trackRing(outer),.065,0xb9503c,[trackRing(inner)])
+ surface(trackRing(inner),.075,0x7b9053)
+ // A continuous drainage edge is confirmed in the district completion
+ // report. The exact grate dimensions are not documented.
+ path(trackRing(inner-.18),.16,0x8b8b7d,true,.086)
+ path(trackRing(outer+.16),.16,0x777c75,true,.068)
+ // Light slab divisions on the large apron. Thin joints avoid raised curbs
+ // or loose geometry on the circulation surface; no photographed texture.
+ for(const section of terraceSections){
+  const n=Math.ceil(terraceLength(section,(outer+terraceSpec.firstRadius)/2)/2.2)
+  for(let k=0;k<n;k++)line(terracePoint(section,k/n,outer+.3),terracePoint(section,k/n,terraceSpec.firstRadius),.025,0x97998f,.061)
+ }
+ for(const r of [outer+2.4,outer+4.8,outer+7.2])path(trackRing(r),.026,0x97998f,true,.061)
+ surface([stadiumPoint(-64,-27),stadiumPoint(-58,-27),stadiumPoint(-58,16),stadiumPoint(-64,16)],.057,0xb0afa5)
  // Unlike a thin ellipse, the oval has two exactly straight sections and
  // semicircular bends; preserve the characteristic track layout.
  for(let i=0;i<=lanes;i++)path(trackRing(inner+i*lane),.115,white,true,.13)
@@ -118,7 +153,7 @@ export function stadiumLandmark(scene,layout){
  // standard-style dimensions, not measured field dimensions.
  const pitch=([u,v])=>stadiumPoint(u,v)
  const rect=(u1,v1,u2,v2)=>[[u1,v1],[u2,v1],[u2,v2],[u1,v2]].map(pitch)
- for(let i=0;i<10;i++)surface(rect(-32,-50+i*10,32,-40+i*10),.14,i%2?0x75a04d:0x6d9846)
+ for(let i=0;i<10;i++)surface(rect(-32,-50+i*10,32,-40+i*10),.14,i%2?0x7e9455:0x7b9053)
  path(rect(-32,-50,32,50),.12,white,true,.205)
  line(pitch([-32,0]),pitch([32,0]),.12,white,.205)
  const circle=Array.from({length:64},(_,i)=>pitch([9.15*Math.cos(i*Math.PI/32),9.15*Math.sin(i*Math.PI/32)]));path(circle,.12,white,true,.205)
@@ -127,29 +162,75 @@ export function stadiumLandmark(scene,layout){
   path(rect(-9.16,sign*50,9.16,sign*44.5),.12,white,true,.205)
   for(const u of [-3.66,3.66])part(u,1.22,sign*50,.12,2.44,.12,white)
   part(0,2.44,sign*50,7.44,.12,.12,white)
-  part(0,.065,sign*41,.24,.008,.24,white)
+  // Simple open goal frames with fine netting, rather than solid backs.
+  // Football pitch documented; these are generic regulation-style goals.
+  const net=[]
+  const netPoint=(u,y,v)=>{const [x,z]=stadiumPoint(u,v);return [x,y,z]}
+  const edge=(a,b)=>net.push(...netPoint(...a),...netPoint(...b))
+  for(const u of [-3.66,3.66]){
+   part(u,1.22,sign*51.7,.07,2.44,.07,white)
+   part(u,2.44,sign*50.85,.07,.07,1.7,white)
+   for(let y=.15;y<2.44;y+=.22)edge([u,y,sign*50],[u,y,sign*51.7])
+   for(let depth=.22;depth<1.7;depth+=.22)edge([u,.06,sign*(50+depth)],[u,2.44,sign*(50+depth)])
+  }
+  for(let u=-3.66;u<=3.66;u+=.25){
+   edge([u,.075,sign*51.7],[u,2.44,sign*51.7])
+   edge([u,2.44,sign*50],[u,2.44,sign*51.7])
+  }
+  for(let y=.075;y<=2.44;y+=.22)edge([-3.66,y,sign*51.7],[3.66,y,sign*51.7])
+  for(let depth=.22;depth<1.7;depth+=.22)edge([-3.66,2.44,sign*(50+depth)],[3.66,2.44,sign*(50+depth)])
+  group.add(new T.LineSegments(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(net,3)),new T.LineBasicMaterial({color:0xd8d8cc,transparent:true,opacity:.55})))
+  part(0,.16,sign*41,.24,.008,.24,white)
  }
- // Chain-link track fence documented in the official district booklet;
- // posts and a narrow mesh line preserve a low poly budget.
+ // The green fence seen in the video has closely spaced mesh diamonds
+ // and regular vertical posts, not tall diagonal bars. Line geometry is
+ // batched and adds no textured assets.
  const fence=trackRing(outer+1.5,88),fenceT=[]
  for(let i=0;i<fence.length;i++){
   const a=fence[i],b=fence[(i+1)%fence.length],l=dist(a,b);if(l<.01)continue
-  // Two gaps near the west gallery are illustrative access openings.
-  const mid=[(a[0]+b[0])/2,(a[1]+b[1])/2]
-  const u=(mid[0]-stadiumCenter[0])*c-(mid[1]-stadiumCenter[1])*s
+  const mid=mixPoint(a,b,.5),u=(mid[0]-stadiumCenter[0])*c-(mid[1]-stadiumCenter[1])*s
   const v=(mid[0]-stadiumCenter[0])*s+(mid[1]-stadiumCenter[1])*c
   if(u<0&&Math.abs(v-4)<3)continue
-  const post=new T.BoxGeometry(.13,1.25,.13);post.translate(a[0],.625,a[1]);add(post,0x345b40)
-  for(const y of [.18,1.2]){fenceT.push(a[0],y,a[1],b[0],y,b[1])}
-  for(let t=0;t<l;t+=.39){const f=t/l,ff=Math.min(1,(t+.53)/l)
-   fenceT.push(a[0]+(b[0]-a[0])*f,.18,a[1]+(b[1]-a[1])*f,a[0]+(b[0]-a[0])*ff,1.2,a[1]+(b[1]-a[1])*ff)
-   fenceT.push(a[0]+(b[0]-a[0])*f,1.2,a[1]+(b[1]-a[1])*f,a[0]+(b[0]-a[0])*ff,.18,a[1]+(b[1]-a[1])*ff)
+  const post=new T.BoxGeometry(.075,1.3,.075);post.translate(a[0],.705,a[1]);add(post,0x34895c)
+  const point=(x,y)=>{const p=mixPoint(a,b,x/l);return [p[0],y,p[1]]}
+  for(const y of [.15,1.32])fenceT.push(...point(0,y),...point(l,y))
+  // Two clipped families of 45-degree diagonal wires create diamond cells.
+  const h=1.17,spacing=.22
+  for(const dir of [-1,1])for(let k=-h;k<=l+h;k+=spacing){
+   const lo=Math.max(0,dir===1?-k:k-l),hi=Math.min(h,dir===1?l-k:k)
+   if(hi>lo)fenceT.push(...point(k+dir*lo,.15+lo),...point(k+dir*hi,.15+hi))
   }
  }
  const fg=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(fenceT,3))
- group.add(new T.LineSegments(fg,new T.LineBasicMaterial({color:0x305e3b,transparent:true,opacity:.7})))
+ group.add(new T.LineSegments(fg,new T.LineBasicMaterial({color:0x328556,transparent:true,opacity:.6})))
+ // Tall stadium lights: galvanised tapered mast, ladder rungs, grated
+ // maintenance basket, and two banks of fixtures angled toward the pitch.
+ const steel=0x96988d,darkSteel=0x616865
+ for(const {u,v,side,height:h} of floodlightPositions){
+  part(u,.14,v,1.05,.28,1.05,0xa9a89d)
+  const [x,z]=stadiumPoint(u,v),g=new T.CylinderGeometry(.11,.24,h,10)
+  g.translate(x,h/2+.28,z);add(g,steel)
+  const ladderU=u+side*.32
+  for(const d of [-.20,.20])part(ladderU,h/2+.28,v+d,.042,h,.042,darkSteel)
+  for(let y=.65;y<h-.3;y+=.39)part(ladderU,y,v,.055,.042,.41,darkSteel)
+  const deckU=u-side*.62,deckY=h-1.1
+  for(let d=-1.6;d<=1.6;d+=.22)part(deckU,deckY,v+d,1.34,.055,.04,darkSteel)
+  for(const d of [-.65,.65])part(deckU+d,deckY,v,.09,.09,3.45,darkSteel)
+  for(const d of [-1.68,1.68]){
+   part(deckU,deckY+.06,v+d,1.34,.075,.07,darkSteel)
+   for(const t of [-.65,.65])part(deckU+t,deckY+.5,v+d,.045,1,.045,darkSteel)
+  }
+  for(const d of [-.65,.65])part(deckU+d,deckY+.98,v,.045,.045,3.45,darkSteel)
+  for(const row of [h-.20,h+.67]){
+   part(u,row,v,.12,.12,3.4,darkSteel)
+   for(let f=-1.26;f<=1.27;f+=.84){
+    part(u-side*.12,row,v+f,.22,.45,.63,0xb3b2a0,.12*side)
+    part(u-side*.245,row,v+f,.035,.34,.52,0xdfdfcd,.12*side)
+   }
+  }
+ }
  // Exact mapped perimeter, unverified stylistic wall and north gate.
- const masonry=0xc5baa5,cap=0xe0d7c2
+ const masonry=0x979b94,cap=0xb2b2a7
  function worldBox(x,y,z,w,h,l,color,r=0,cast=true){
   const g=new T.BoxGeometry(w,h,l);g.rotateY(r);g.translate(x,y,z);add(g,color,cast)
  }
@@ -157,10 +238,20 @@ export function stadiumLandmark(scene,layout){
  for(const {a,b} of border){
   const [x,z]=mixPoint(a,b,.5),l=dist(a,b),r=edgeAngle(a,b)
   worldBox(x,.87,z,.40,1.74,l,masonry,r)
-  worldBox(x,1.77,z,.53,.13,l+.03,cap,r)
-  for(let t=0;t<=l;t+=8){
-   const [u,v]=mixPoint(a,b,t/l);worldBox(u,1.03,v,.62,2.06,.62,cap,r)
+  worldBox(x,.11,z,.45,.22,l,0x777d75,r)
+  worldBox(x,1.77,z,.48,.13,l+.03,cap,r)
+  // Original generic block masonry, drawn as a low-cost batch of mortar
+  // seams; this illustrates an enclosed plot without copying a map image.
+  const mortarLines=[],norm=[Math.cos(r),-Math.sin(r)]
+  const wallPoint=(t,y,side)=>{const p=mixPoint(a,b,t/l);return [p[0]+side*.203*norm[0],y,p[1]+side*.203*norm[1]]}
+  for(const side of [-1,1]){
+   for(let row=0;row<5;row++){
+    const bottom=.23+row*.29,top=bottom+.29
+    mortarLines.push(...wallPoint(0,bottom,side),...wallPoint(l,bottom,side))
+    for(let t=.60+(row%2)*.60;t<l;t+=1.20)mortarLines.push(...wallPoint(t,bottom,side),...wallPoint(t,top,side))
+   }
   }
+  group.add(new T.LineSegments(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(mortarLines,3)),new T.LineBasicMaterial({color:0x626862,transparent:true,opacity:.45})))
  }
  // The actual entrance architecture is unverified; no invented arch,
  // lettering, crest or gatehouse. Keep the approximate mapped-wall break
@@ -203,8 +294,8 @@ export function stadiumLandmark(scene,layout){
  // Softly varied slab tones and recessed joints give the rough masonry
  // character of the reference without copying any photographic texture.
  const {firstRadius,depth,rise,rows}=terraceSpec
- const stoneTop=[0x9e9e96,0xa3a29a,0x989b96,0xa8a79e,0x969993],
-       stoneFace=[0x777c78,0x81837e,0x737a76,0x858781], mortar=0x6f746f
+ const stoneTop=[0xa3a5a3,0x9da29f,0x959d9c,0xa7aaaa,0x969e9e],
+       stoneFace=[0x777e7c,0x818783,0x737d7c,0x878b87], mortar=0x6f7775
  function face(corners,color,cast=true){
   const coords=[],uv=[]
   for(const k of [0,1,2,0,2,3]){coords.push(...corners[k]);uv.push(k===1||k===2?1:0,k>=2?1:0)}
@@ -228,14 +319,6 @@ export function stadiumLandmark(scene,layout){
  }
  for(let k=0;k<terraceSections.length;k++){
   const section=terraceSections[k],n=Math.ceil(terraceLength(section,firstRadius+rows*depth/2)/1.65)
-  // Broad paved walking strip between the green fence and front of seats.
-  // Segmented grey surfaces, not a sloped spectator floor.
-  for(let i=0;i<n;i++){
-   const a=i/n,b=(i+1)/n
-   surface([terracePoint(section,a,outer+4),terracePoint(section,b,outer+4),
-      terracePoint(section,b,firstRadius),terracePoint(section,a,firstRadius)],.059,
-      [0xb1afa6,0xb3b1a9,0xaeaca4][(i*7+k)%3])
-  }
   for(let j=0;j<rows;j++){
    const r0=firstRadius+j*depth,r1=r0+depth,y0=j*rise,y1=(j+1)*rise
    for(let i=0;i<n;i++){
@@ -259,52 +342,109 @@ export function stadiumLandmark(scene,layout){
    slab(section,a,b,r-.025,r,0,rows*rise-.045,stoneFace[(i+k)%stoneFace.length],true)
   }
  }
- // Gallery aligned to accepted Overture footprint c82367ab…: local
- // u=-77.5..-63.3 and v=-26..14. 2023 estimated height 10.09m.
- // Official district photos show two-tier red seating, stairs and single
- // slope grey roof, orange Y braces, green bases and tricolour fascia.
- const mid=-6
- part(-70.4,1.35,mid,14.0,2.7,39.8,white)
- part(-77.1,4.1,mid,.62,5.6,39.8,white)
+ // Gallery aligned to accepted west stand footprint. Photo page 62 of
+ // the 2024 district booklet shows an upper deck, ground-level stepped
+ // seating divided by central stairs and two raised VIP balconies, with
+ // the orange/white/green band at BALCONY level, not at the roof edge.
+ // All heights/widths and individual door locations below are estimates.
+ const mid=-6,front=-63.4,rear=-77.1,z0=-25.9,z1=13.9,length=z1-z0
+ const grey=0xa6aca7,rail=0x3f4746,glass=0x6b797b,roofEdge=0x596d80
+ // Low plinth and continuous rear wall; keep the seating frontage open.
+ part((front+rear)/2,.17,mid,front-rear,.34,length,grey)
+ part(rear,3.1,mid,.46,5.88,length,white)
+ // Upper floor slab and thin tricolour fascia. Actual photo shows stairs
+ // at both ends and a mostly white wall just below the fascia.
+ const deckY=4.35
+ part(-70.30,deckY,mid,14.30,.33,length+.35,white)
+ for(const [height,color] of [[4.5,green],[4.73,white],[4.97,orange]])
+  part(front+.32,height,mid,.17,.23,length+.55,color)
+ // Lower red-painted stepped seating flanks the centre opening. Red
+ // terraces are integrated masonry rather than loose seats. Preserve
+ // the photographer's long white wall, balcony panels and black rails.
+ const lowerTiers=5,lowerWidth=.97,lowerRise=.31
  for(const side of [-1,1]){
-  const v=mid+side*11
-  for(let j=0;j<6;j++){
-   const u=-63.95-j*.99,y=2.7+j*.43
-   part(u,y+.21,v,1.02,.43,17.1,0xc5bdab)
-   part(u-.17,y+.49,v,.68,.13,17.1,red)
+  const vc=mid+side*11.2,span=16.7
+  for(let j=0;j<lowerTiers;j++){
+   const u=front-.52-j*lowerWidth,y=.34+(j+1)*lowerRise
+   part(u,y/2,vc,lowerWidth+.02,y,span,red)
+   part(u+.42,y+.015,vc,.12,.04,span,0xb76148)
   }
-  for(let j=0;j<4;j++){
-   const u=-70.7-j*1.34,y=6.0+j*.48
-   part(u,y+.23,v,1.35,.46,17.1,0xbab8ab)
-   part(u-.2,y+.5,v,.88,.14,17.1,red)
+  // Lower tier white back wall under this balcony; discrete dark
+  // doorway recesses are illustrative and remain inside the envelope.
+  part(-70.62,2.74,vc,.22,2.90,span,white)
+  const vipV=mid+side*6.7
+  part(-67.4,2.38,vipV,5.7,.27,7.8,white)
+  part(-64.63,2.72,vipV,.19,.55,7.8,white)
+  for(let d=-3.7;d<=3.7;d+=.32)part(-64.63,3.20,vipV+d,.045,.52,.04,rail)
+  part(-64.63,3.48,vipV,.06,.055,7.9,rail)
+  part(-67.4,3.68,vipV,5.7,.11,8.0,0x464b4a)
+  for(const d of [-3.74,3.74])part(-64.65,3.5,vipV+d,.07,1.45,.07,rail)
+ }
+ // Central entrance to gallery (photo evidence, not stadium road gate).
+ part(-72.5,1.4,mid,.12,2.58,3.1,0x525b59)
+ part(-72.42,1.4,mid,.14,2.64,.12,white)
+ // Pair of stairs rise alongside the centre passage to the two balconies.
+ function stair(baseU,v,w,steps,tread,rise,color,orientation=-1,baseY=.34){
+  for(let j=0;j<steps;j++){
+   const u=baseU+orientation*(j+.5)*tread,y=baseY+(j+1)*rise
+   part(u,(baseY+y)/2,v,tread+.015,y-baseY,w,color)
+   part(u-orientation*tread*.42,y+.016,v,.08,.032,w,0xd4d3c8)
+  }
+  for(const dv of [-w*.46,w*.46]){
+   for(let j=0;j<=steps;j+=2){
+    const y=baseY+Math.min(j+1,steps)*rise+.48,u=baseU+orientation*j*tread
+    part(u,y,v+dv,.06,.96,.06,rail)
+   }
+   part(baseU+orientation*steps*tread/2,baseY+steps*rise/2+.94,v+dv,Math.hypot(steps*tread,steps*rise),.055,.055,rail,Math.atan2(steps*rise,orientation*steps*tread))
   }
  }
- for(let j=0;j<13;j++)part(-63.6-j*.5,2.7+j*.22,mid,.53,.24,3.0,0xd6d1c3)
- for(const v of [mid-11,mid+11]){
-  part(-63.75,5.1,v,.55,.6,5.3,white)
-  for(let i=0;i<8;i++)part(-63.43,5.67,v-2.3+i*.65,.045,.83,.05,0x344849)
-  part(-63.43,6.1,v,.06,.06,5.3,0x344849)
+ for(const v of [mid-2.45,mid+2.45])stair(-63.4,v,1.45,11,.58,.183,white)
+ // Outer stair flights give the raised upper deck a plausible structure
+ // without projecting beyond the mapped stand footprint.
+ for(const v of [z0+1.05,z1-1.05])stair(-63.45,v,1.65,20,.55,.20,white)
+ // Upper tier: red seats running from the walkway toward the rear white
+ // wall. The upper photo shows clerestory strip and rectangular openings.
+ const upperBase=deckY+.165
+ for(let j=0;j<6;j++){
+  const y=upperBase+(j+1)*.38,u=-68.2-j*1.05
+  // continuous tier except side stairs and central circulation opening
+  for(const v of [mid-9.3,mid+9.3])part(u,(upperBase+y)/2,v,1.07,y-upperBase,15.35,red)
  }
- // Broad grey single-slope roof, roof high side at rear, white/green
- // column shafts and orange branches that read clearly from the road.
- part(-70.5,9.35,mid,15.1,.28,40.5,roof,-.105)
- for(const v of [-25,-15,-5,5,13]){
-  part(-63.7,1.1,v,.71,2.2,.71,green)
-  part(-63.7,5.47,v,.46,6.54,.46,white)
-  part(-64.2,8.55,v,.22,2.2,.27,orange,-.52)
-  part(-65.1,8.55,v,.22,2.45,.27,orange,.65)
+ part(-77.0,7.04,mid,.42,5.31,length,white)
+ // Thin dark openings in upper rear wall, visible under the roof.
+ for(let v=z0+2.4;v<z1-1;v+=4.35){
+  part(-76.76,8.40,v,.10,.63,3.8,glass)
+  for(const d of [-1.2,0,1.2])part(-76.70,8.40,v+d,.055,.67,.055,white)
  }
- part(-62.96,9.19,mid,.23,.24,40.4,green)
- part(-62.96,9.43,mid,.23,.24,40.4,white)
- part(-62.96,9.67,mid,.23,.24,40.4,orange)
- // Preserve other accepted mapped footprints, using only available estimated
+ for(const v of [mid-3.3,mid+6.2])part(-76.75,5.85,v,.10,2.35,1.10,0x5b6463)
+ // Front upper-deck balustrade and exposed orange Y-shaped column heads.
+ const colPositions=[z0+1.2,z0+7.6,z0+14,z0+20.4,z0+26.8,z0+33.2,z1-1.2]
+ for(let v=z0+.12;v<z1;v+=.42)part(front+.37,5.25,v,.045,.88,.045,rail)
+ part(front+.37,5.68,mid,.06,.07,length,rail)
+ // Roof slopes up toward the field side, over the complete gallery.
+ // Long thin ribs and steel purlins reproduce the visible underside.
+ const roofY=u=>9.27+(u+70.2)*.088,roll=Math.atan(.088),roofW=14.75
+ part(-70.2,roofY(-70.2),mid,roofW,.18,length+.5,roof,roll)
+ for(let u=-77.2;u<=-63.1;u+=.33)part(u,roofY(u)+.105,mid,.09,.07,length+.5,roofEdge,roll)
+ for(const u of [-77.52,-62.88])part(u,roofY(u),mid,.16,.21,length+.55,roofEdge)
+ for(const v of colPositions){
+  const top=roofY(-64.2)-.25
+  part(-64.0,upperBase+.43,v,.62,.86,.62,green)
+  part(-64.0,(upperBase+.86+top-1.15)/2,v,.43,top-1.15-upperBase-.86,.43,white)
+  // Accent braces with upper ends meeting underside near the column.
+  part(-64.57,top-.57,v,.19,1.57,.24,orange,.67)
+  part(-63.46,top-.57,v,.19,1.57,.24,orange,-.67)
+  part(-70.2,roofY(-70.2)-.23,v,roofW,.20,.17,0x444e50,roll)
+ }
+ for(let u=-76.8;u<=-63.3;u+=2.3)part(u,roofY(u)-.33,mid,.16,.17,length,0x414949)
+  // Preserve other accepted mapped footprints, using only available estimated
  // heights. Two candidate footprints with unknown heights remain unrendered.
  for(const b of layout.buildings){
-  if(b.id==='overture:c82367ab-3701-404a-bab9-bbad686a4501'||b.height.height_m==null)continue
+  if(b.id==='overture:c82367ab-3701-404a-bab9-bbad686a4501'||stadiumReviewOnlyBuildings.includes(b.id)||b.height.height_m==null)continue
   const h=b.height.height_m
   const g=new T.ExtrudeGeometry(shape(b.ring.slice(0,-1)),{depth:h,bevelEnabled:false})
-  g.rotateX(-Math.PI/2);add(g,b.id==='overture:c8790b6a-e4ef-43a2-8703-a7e5dd704a18'?0xd0c7b7:0xe3dacf)
-  surface(b.ring.slice(0,-1),h+.08,b.id==='overture:c8790b6a-e4ef-43a2-8703-a7e5dd704a18'?roof:0xbeb9ad)
+  g.rotateX(-Math.PI/2);add(g,0xe3dacf)
+  surface(b.ring.slice(0,-1),h+.08,0xbeb9ad)
  }
  for(const {color,cast,list} of pieces.values()){
   const converted=list.map(g=>g.index?g.toNonIndexed():g)
@@ -317,7 +457,7 @@ export function stadiumLandmark(scene,layout){
 }
 export function stadiumCollisions(p,layout,collision){
  if(dist(p,stadiumCenter)>350)return
- for(const b of layout.buildings)if(b.height.height_m!=null)collision.outline(b.ring)
+ for(const b of layout.buildings)if(b.height.height_m!=null&&!stadiumReviewOnlyBuildings.includes(b.id))collision.outline(b.ring)
  for(const {a,b} of stadiumBoundarySegments(layout)){
   const [x,z]=mixPoint(a,b,.5);collision.box(x,.87,z,.4,1.74,dist(a,b),edgeAngle(a,b))
  }
@@ -326,6 +466,9 @@ export function stadiumCollisions(p,layout,collision){
  for(const {hinge,end} of entrance.leaves){
   const [x,z]=mixPoint(hinge,end,.5)
   collision.box(x,1.04,z,.085,1.9,dist(hinge,end),edgeAngle(hinge,end))
+ }
+ for(const {u,v,height} of floodlightPositions){
+  const [x,z]=stadiumPoint(u,v);collision.box(x,height/2,z,1.05,height,1.05,stadiumYaw)
  }
  const {depth,rise,rows}=terraceSpec
  for(const {a,b} of terraceFootprints()){

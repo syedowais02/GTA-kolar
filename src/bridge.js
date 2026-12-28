@@ -36,6 +36,12 @@ export function deck(s,box){
    box(x+u*Math.cos(r),h+y,z-u*Math.sin(r),width,height,l+.13,color,r,pitch,y>0,roadWidth)
   }
   slab(0,-.34,w+.85,.62,0x9a8f7c)
+  // Original mapped bridge lane width is unchanged. A shallow paved
+  // shoulder hides the bare sliver at the lane edge, especially where
+  // the two approaches join the Clock Tower's existing paved loop.
+  // The structural deck and load-bearing barriers retain their geometry.
+  const extra=h<.20&&x> -40?1.15:.70
+  slab(0,-.065,w+extra,.13,0x696861,w+extra)
   slab(0,-.04,w,.14,0x585556,w)
   if(x> -204&&h>.25)slab(0,-h*.5-.35,w+.25,h,0xc3a889)
   if(x> -29)continue

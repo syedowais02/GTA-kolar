@@ -1,6 +1,6 @@
 import {bankSign,bankStreet,underBank} from './bank.js'
 import {tankYard,yardCollisions,showroom} from './tankyard.js'
-import {grade,slopeGround,slopeRoad,terminalEdge,plantedMedian} from './antaragange.js'
+import {grade,slopeGround,terminalEdge,plantedMedian,additionalMedian} from './antaragange.js'
 import {missionStreet,routeDetails} from './mission1.js'
 import {fieldCenter,fieldView,schoolGround,campusSign,fieldSurface} from './alameen.js'
 import {prayerSites} from './shrine.js'
@@ -8,9 +8,11 @@ import {mountains} from './mountains.js'
 import {busStandLandmark,busStandCollisions,busStandFootprint,busStandInteriorRoad} from './busstand.js'
 import {tunnelGround,buildGround,buildUnderpass,isUnderpassSegment} from './underpass.js'
 import {stadiumLandmark,stadiumCollisions,stadiumCenter} from './stadium.js'
+import {parkLandmark,parkCollisions} from './kuvempu-park.js'
 import {eidgahLandmark,eidgahWalls,eidgahPoint} from './eidgah.js'
 import {divider} from './median.js'
 import {districts} from './city.js'
+import {roadSurface} from './road-surface.js'
 import {width,height as bodyHeight,length as bodyLength,wheelRadius} from './vehicle.js'
 import {prayerLane,clearFrontages} from './passage.js'
 import {obstacles,scenery} from './clearance.js'
@@ -47,6 +49,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  const drawMountains=mountains(scene,mountainData)
  eidgahLandmark(scene)
  stadiumLandmark(scene,stadiumLayout)
+ parkLandmark(scene)
  busStandLandmark(scene,busLayout)
  circle(scene)
  tankYard(scene)
@@ -128,6 +131,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  shadow.scale.set(1.13*sx,1.64,1);shadow.rotation.x=-Math.PI/2;shadow.position.set(.06,.066,.04);scene.add(shadow)
  const populate=street(scene,lots,box,lines,canopy.filter(clearFrontages),districts(scene,areas),missionStreet(scene,mission))
  const light=daylight(scene,renderer,city,mat,groundPatch.material,fieldSurface(scene))
+ const drawRoads=roadSurface(scene)
  const animate=activity(scene)
  let last=''
  document.getElementById('lots').onchange=()=>{last=''}
@@ -159,6 +163,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  schoolGround(p,box)
  eidgahWalls(p,box,scenery.box)
  stadiumCollisions(p,stadiumLayout,scenery)
+ parkCollisions(p,scenery)
  busStandCollisions(p,scenery)
  buildUnderpass(p,box)
  divider(p,box)
@@ -166,28 +171,21 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  bankStreet(p,box)
  terminalEdge(p,busLayout.boundary,box)
  plantedMedian(p,box)
+ additionalMedian(p,box)
  if(dist(p,[-220,96])<420)lights(box)
+ const surfaces=[]
  for(const s of roads){
  if(isUnderpassSegment(s)||busStandInteriorRoad(s,busLayout))continue
  if(crossing.has(s.id)){deck(s,box);continue}
- if(slopeRoad(s,box))continue
- const {a,b,w,angle:r,length:l}=s,[x,z]=mix(a,b,.5)
- // Packed dirt lane between the trucks, with a flared entrance off MB Road.
+ const {a,b,angle:r,length:l}=s,[x,z]=mix(a,b,.5)
+ // Preserve the gently rolling packed dirt access between the trucks.
  if(s.id==='133641655'&&a[0]>=143&&b[0]>=151){
   box(x,.004,z,7.4,.033,l+.6,0xc6a273,r,0,false,-1)
   continue
  }
- box(x,.001,z,w+.78,.016,l+1.9,0xa36e49,r,0,false,-1)
- box(x,.014,z,w,.032,l+1.7,0x585556,r,0,false,w)
- if(w>=4.5&&l>11)for(const side of [-1,1]){
-  const edge=side*(w/2-.16)
-  box(x+Math.cos(r)*edge,.037,z-Math.sin(r)*edge,.07,.01,l-4,0xdac7a3,r)
+ surfaces.push(s)
  }
- if(w>=6&&!s.oneway)for(let t=4;t<l;t+=7){
- const [u,v]=mix(a,b,t/l)
- box(u,.041,v,.12,.012,2.8,0xffefcb,r)
- }
- }
+ drawRoads(surfaces,roads)
  trim(p,box)
  populate(p)
  if(Math.hypot(...p)<165)tower(box)

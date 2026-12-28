@@ -1,7 +1,7 @@
 import {grade,dividerTrees} from './antaragange.js'
 import {tunnelReserved} from './underpass.js'
 import {stadiumCenter} from './stadium.js'
-import {stadiumFrontageLot} from './stadium-frontage.js'
+import {stadiumFrontageLot,stadiumContextLot} from './stadium-frontage.js'
 import {eidgahPoint} from './eidgah.js'
 import {localPoint,yaw} from './passage.js'
 import {island} from './circle.js'
@@ -191,7 +191,7 @@ export function street(scene,lots,box,lines,canopy,areaAt,missionLot){
   if(document.getElementById('lots').checked)for(let i=a-3;i<=a+3;i++)for(let j=b-3;j<=b+3;j++){
    for(const t of blocks.get(key(i,j))||[]){
     const x=lots[t]/5,z=lots[t+1]/5,r=lots[t+2]/10000
-    if(Math.hypot(x,z)<506||areaAt(x,z)||missionLot(x,z))continue
+    if(Math.hypot(x,z)<506||stadiumContextLot(x,z)||areaAt(x,z)||missionLot(x,z))continue
     const distance=dist(p,[x,z])
     if(Math.hypot(x-98,z-18)<19||Math.hypot(x+61,z+3)<19||Math.hypot(x-1338,z+680)<14||Math.hypot(x-1445,z+987)<31)continue
     if(tunnelReserved(x,z)||reserved(x,z)||distance>185||clearTrack(x,z)||local.some(s=>gap([x,z],s)<7))continue

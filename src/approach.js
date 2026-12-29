@@ -1,3 +1,5 @@
+import {traffic} from './traffic.js'
+import {grade} from './antaragange.js'
 import * as T from 'three'
 import {dist,mix,gap,nearby} from './roads.js'
 import {rise} from './bridge.js'
@@ -26,49 +28,58 @@ export function lights(box){
   box(u+2*c,h+7.14,v-2*s,.66,.15,.35,0xffefba,r,0,false)
  }
 }
-export function activity(scene){
- const mesh=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshLambertMaterial(),256)
+// A few short walks along the shops, shelter and station forecourt.
+// All walkers share a single draw. Motion is purely ambient.
+export function activity(scene,roads=[]){
+ const drive=traffic(scene,roads)
+ const mesh=new T.InstancedMesh(new T.IcosahedronGeometry(.5,0),new T.MeshLambertMaterial({flatShading:true}),128)
  mesh.frustumCulled=false;scene.add(mesh)
- const obj=new T.Object3D(),tint=new T.Color()
+ const obj=new T.Object3D(),tint=new T.Color(),walks=[]
+ function path(x,z,yaw,start,end,offset,base,shirt,pace){
+  walks.push({x,z,yaw,start,end,offset,base,shirt,pace})
+ }
+ const r=Math.atan2(49.9,43.1)
+ path(-21,15.8,.49,-3.7,3.4,-.56,.19,0x367ca1,1.08)
+ path(-32,.46,.49,-3.1,4.1,.46,.1,0xd98c28,.95)
+ path(-19,-6.35,.456,-4.4,3.5,1.65,.06,0xb5483c,.83)
+ path(310,-493,r,11,24,-.08,.18,0x41806a,1.07)
+ path(310,-493,r,24,32,.16,.18,0xefab44,.91)
+ const front=Math.atan2(31.07,17.6)
+ path(258.7,-506.27,front,2,16,1.2,.08,0xefdfc1,1.16)
+ path(258.7,-506.27,front,9,31,-1.6,.08,0xab3961,.98)
  let time=0
  return (p,dt)=>{
-  time+=dt;mesh.count=0
-  function actor(x,z,r,h){
-   const c=Math.cos(r),s=Math.sin(r)
-   return (u,y,v,w,b,l,color,pitch=0)=>{
-    obj.position.set(x+u*c+v*s,h+y,z-u*s+v*c)
-    obj.scale.set(w,b,l);obj.rotation.set(pitch,r,0,'YXZ');obj.updateMatrix()
-    mesh.setMatrixAt(mesh.count,obj.matrix);mesh.setColorAt(mesh.count++,tint.set(color))
+  time+=dt;drive(p,dt);mesh.count=0
+  for(const [i,w] of walks.entries()){
+   if(Math.abs(w.x-p[0])>95||Math.abs(w.z-p[1])>95)continue
+   const span=w.end-w.start,t=(time*w.pace+i*4.5)%(span*2)
+   const u=w.start+Math.min(t,2*span-t),c=Math.cos(w.yaw),s=Math.sin(w.yaw)
+   const x=w.x+c*u+s*w.offset,z=w.z-s*u+c*w.offset
+   if((p[0]-x)**2+(p[1]-z)**2>58**2)continue
+   const a=w.yaw+(t<span?Math.PI/2:-Math.PI/2),cs=Math.cos(a),sn=Math.sin(a)
+   const gait=Math.sin(time*w.pace*5+i),h=grade(x,z)+w.base+.025*Math.abs(gait)
+   function part(dx,y,dz,width,height,depth,col,pitch=0){
+    obj.position.set(x+cs*dx+sn*dz,h+y,z-sn*dx+cs*dz)
+    obj.scale.set(width,height,depth);obj.rotation.set(pitch,a,0,'YXZ');obj.updateMatrix()
+    mesh.setMatrixAt(mesh.count,obj.matrix);mesh.setColorAt(mesh.count++,tint.set(col))
    }
-  }
-  for(let i=0;i<7;i++){
-   const [x,z,r,h]=sample((time*8+i*67)%469)
-   if(dist(p,[x,z])>110)continue
-   const part=actor(x,z,r,h)
-   const bus=i%4===1,w=bus?2.04:1.56,l=bus?6.2:3.4
-   part(0,.65,0,w,.85,l,bus?0xb23224:0xe1dfc8)
-   part(0,bus?1.7:1.27,0,w-.12,bus?1.3:.55,l-(bus?.2:1.2),0x213c49)
-   part(0,bus?2.42:1.58,0,w,.13,l-(bus?0:1.32),0xf9ebca)
-   for(const side of [-1,1]){
-    part(side*w*.36,.72,l/2,.27,.15,.07,0xffedb7)
-    for(const axle of [-1,1])part(side*w*.46,.33,axle*l*.32,.23,.62,.62,0x222226)
-    if(bus)for(let j=-2;j<=2;j++)part(side*w*.48,1.73,j,.1,1.26,.08,0xe6d8a8)
-   }
-  }
-  for(let i=0;i<8;i++){
-   const phase=time*.23+i*3.7,t=i*8+6*Math.sin(phase)
-   const x=-18-t,z=14.8+t*.44
-   if(dist(p,[x,z])>75)continue
-   const part=actor(x,z,-1.15,0),swing=.46*Math.cos(phase)*Math.sin(phase*25)
-   part(0,1.48,0,.27,.31,.27,0x92583b)
-   part(0,1.65,0,.29,.12,.29,0x2a2224)
-   part(0,1.04,0,.43,.61,.28,[0xe19624,0xa24252,0x1b8989,0xeae5dd][i%4])
+   const skin=0x9c6243,dark=0x23232a
+   part(0,1.115,0,.54,.774,.365,w.shirt)
+   part(0,1.54,.025,.286,.365,.291,skin)
+   part(0,1.656,-.005,.296,.192,.31,dark)
+   part(.26,.855,.023,.177,.39,.324,0x623824)
    for(const k of [-1,1]){
-    part(k*.12,.39,k*swing*.38,.17,.77,.21,0x27354a,k*swing)
-    part(k*.26,1,-k*swing*.3,.12,.55,.15,0x91543b,-k*swing)
+    const step=k*gait
+    part(k*.106,.64,step*.106,.202,.566,.235,0x293248,step*.42)
+    part(k*.106,.252,step*.187,.16,.501,.172,0x293248,-step*.1)
+    part(k*.106,.055,step*.187+.04,.155,.142,.27,dark)
+    part(k*.211,1.21,-step*.061,.157,.394,.169,w.shirt,-step*.32)
+    part(k*.246,.925,-step*.118,.117,.345,.135,skin,-step*.1)
    }
   }
-  mesh.instanceMatrix.needsUpdate=true
-  if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true
+  mesh.visible=mesh.count>0
+  if(mesh.visible)for(const attr of [mesh.instanceMatrix,mesh.instanceColor]){
+   attr.clearUpdateRanges();attr.addUpdateRange(0,mesh.count*attr.itemSize);attr.needsUpdate=true
+  }
  }
 }

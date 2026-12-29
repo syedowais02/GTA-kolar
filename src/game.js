@@ -9,10 +9,45 @@ import {rise,elevation} from './bridge.js'
 import {crossing,destination} from './bridge.js'
 import {Driver,home,station} from './drive.js'
 import {setupMap} from './map.js'
-import {init,nearby,gap} from './roads.js'
+import {init,nearby,gap,cell} from './roads.js'
 import {world} from './world.js'
 import {loadCityArt} from './city-art.js'
 const el=id=>document.getElementById(id)
+function drivingControls(){
+ const keys={},held=new Map()
+ const bindings={w:'go',s:'back',a:'left',d:'right',ArrowUp:'go',ArrowDown:'back',ArrowLeft:'left',ArrowRight:'right'}
+ const buttons=document.querySelectorAll('[data-key]')
+ function sync(){
+  for(const b of buttons){
+   const key=b.dataset.key
+   keys[key]=[...held.values()].includes(key)
+   b.classList.toggle('held',keys[key])
+  }
+ }
+ function release(id){if(held.delete(id))sync()}
+ function clear(){held.clear();sync()}
+ window.addEventListener('keydown',e=>{
+  const key=bindings[e.key]
+  if(!key||e.repeat)return
+  held.set(e.code||e.key,key);sync()
+ })
+ window.addEventListener('keyup',e=>release(e.code||e.key))
+ for(const b of buttons){
+  b.oncontextmenu=e=>e.preventDefault()
+  b.onpointerdown=e=>{
+   if(e.button!==0)return
+   e.preventDefault()
+   held.set(e.pointerId,b.dataset.key);sync()
+   if(b.hasPointerCapture(e.pointerId)===false&&e.buttons)b.setPointerCapture(e.pointerId)
+  }
+ }
+ // Capture can move while a finger is still down. Track the actual
+ // release globally, independently for each finger and keyboard key.
+ for(const type of ['pointerup','pointercancel'])window.addEventListener(type,e=>release(e.pointerId),true)
+ window.addEventListener('blur',clear)
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clear()})
+ return keys
+}
 const bootStart=performance.now(),stages={}
 const phase=(text,percent)=>{el('boot-note').textContent=text;el('boot-bar').style.width=percent+'%'}
 let mode='auto'
@@ -64,7 +99,7 @@ async function start(){
  const conflicts=new Set(hidden),canopy=samples.filter((sample,i)=>!conflicts.has(i)&&yardCanopy(sample)).concat(eidgahCanopy,stadiumCanopy.filter(p=>!onStadiumHardscape(p)),stadiumContextCanopy.filter(p=>!onStadiumHardscape(p,.5)),parkCanopy,detailCanopy,antarDetail.canopy,amarapeteDetail.canopy,bilalLayout.canopy)
  phase('Preparing your starting neighbourhood…',70);await yieldFrame()
  const begin=performance.now()
- const draw=world(places,features,outerBuildings,new Int16Array(buffer),data,streetBuildings,canopy,city,stadiumLayout,busLayout,mountainData,mission,{mode,context:gl,art,onPhase:message=>phase(message,75)}),ctx=el('map').getContext('2d')
+ const draw=world(places,features,outerBuildings,new Int16Array(buffer),data,streetBuildings,canopy,city,stadiumLayout,busLayout,mountainData,mission,{roads,mode,context:gl,art,onPhase:message=>phase(message,75)}),ctx=el('map').getContext('2d')
  stages.worldMs=Math.round(performance.now()-begin)
  el('quality').onchange=e=>{saveMode(e.target.value);draw.setQuality(mode)}
  el('boot-quality').onchange=e=>{saveMode(e.target.value);draw.setQuality(mode)}
@@ -77,7 +112,7 @@ async function start(){
  // Local diagnostics only; not sent to a server.
  window.kolarPerformance=()=>({...stages,...draw.metrics()})
 
- const keys={}
+ const keys=drivingControls()
  const skipIntro=()=>draw.skipIntro()
  // Any gameplay input skips the camera reveal. No forced waits.
  document.addEventListener('pointerdown',skipIntro,{once:true})
@@ -138,7 +173,6 @@ async function start(){
  }
  function arrive(){
  if(d.goal===destination||d.goal===prayerLane||d.goal===lowerRoad){
-  keys.go=false;keys.back=false
   if(d.goal===prayerLane)d.site={name:'Dargah Mohalla',p:d.p}
   d.speed=0;d.goal=null;d.assist=false;d.path=[];el('mode').hidden=true
   return
@@ -148,14 +182,6 @@ async function start(){
  el('task').textContent=outbound?'KSRTC Bus Station':'Clock Tower'
  outbound=!outbound
  panel('RIDE COMPLETE   + ₹60','Next passenger is waiting',outbound?'Ride to bus stand':'Ride to Clock Tower')
- }
- const bindings={w:'go',s:'back',a:'left',d:'right',ArrowUp:'go',ArrowDown:'back',ArrowLeft:'left',ArrowRight:'right'}
- window.onkeydown=e=>{if(!e.repeat&&bindings[e.key])keys[bindings[e.key]]=true}
- window.onkeyup=e=>{keys[bindings[e.key]]=false}
- window.onblur=()=>{for(const k in keys)keys[k]=false}
- for(const b of document.querySelectorAll('[data-key]')){
- b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys[b.dataset.key]=true;b.classList.add('held')}
- b.onlostpointercapture=()=>{keys[b.dataset.key]=false;b.classList.remove('held')}
  }
  function move(dt){
  if(waiting||document.querySelector('dialog').open)return
@@ -174,6 +200,8 @@ async function start(){
  dt-=step
  }
  }
+ // Reuse the local street geometry across HUD updates while the auto moves.
+ let mapCell,streetPaths
  function map(){
  const {p,r,path}=d
  el('mode').textContent=d.assist?'Assisted':'Manual'
@@ -191,7 +219,23 @@ async function start(){
  ctx.beginPath();for(const [x,z] of points)ctx.lineTo((x-p[0])*1.6,(z-p[1])*1.6)
  ctx.strokeStyle=color;ctx.lineWidth=w;ctx.stroke()
  }
- for(const {a,b,w,id} of nearby(p,2))line([a,b],crossing.has(id)?'#e4ac77':'#547479',w*1.4)
+ const key=cell(p).join(',')
+ if(mapCell!==key){
+  mapCell=key
+  streetPaths=new Map()
+  for(const {a,b,w,id} of nearby(p,2)){
+   const bridge=crossing.has(id),style=bridge?-w:w
+   if(!streetPaths.has(style))streetPaths.set(style,new Path2D())
+   const segment=streetPaths.get(style)
+   segment.moveTo(a[0],a[1]);segment.lineTo(b[0],b[1])
+  }
+ }
+ ctx.save();ctx.scale(1.6,1.6);ctx.translate(-p[0],-p[1])
+ for(const [style,segments] of streetPaths){
+  ctx.strokeStyle=style<0?'#e4ac77':'#547479'
+  ctx.lineWidth=Math.abs(style)*1.4/1.6;ctx.stroke(segments)
+ }
+ ctx.restore()
  line([p,...path],'#ffca41',7);ctx.restore()
  ctx.fillStyle='white';ctx.beginPath();ctx.moveTo(128,110);ctx.lineTo(141,141);ctx.lineTo(128,136);ctx.lineTo(115,141);ctx.fill()
  }

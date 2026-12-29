@@ -92,13 +92,29 @@ for(let i=0;i<vertices.count;i++){
 
 import {obstacles,scenery,blocked} from '../src/clearance.js'
 import {mouth,gateway,yaw,localPoint,prayerLane} from '../src/passage.js'
-const shoulder=new Driver()
-shoulder.p=[100000,100000]
-shoulder.assist=false
-for(let i=0;i<180;i++)shoulder.step(1/60,{go:true})
-assert.ok(shoulder.km>10&&shoulder.speed<=5)
-shoulder.step(1e-17,{go:true})
-assert.equal(shoulder.speed,5)
+// The same throttle produces identical acceleration on and off pavement.
+for(const hz of [30,60]){
+ const auto=new Driver()
+ auto.p=[100000,100000];auto.height=0;auto.assist=false;auto.r=0
+ const lane={a:[100000,101000],b:[100000,99000],length:2000,w:5}
+ auto.roads=()=>[lane]
+ const run=(seconds,keys={go:true})=>{
+  for(let i=0;i<seconds*hz;i++)auto.step(1/hz,keys)
+  return auto.speed
+ }
+ const launch=run(2),cruise=run(18)
+ assert.ok(launch>3&&launch<6&&cruise>14&&cruise<18)
+ const paved=run(12)
+ auto.p[0]+=5
+ auto.speed=cruise
+ assert.equal(run(12),paved)
+ auto.p[0]-=5
+ const before=auto.speed,coast=run(1,{})
+ assert.ok(coast>0&&coast<before)
+ assert.ok(run(1,{back:true})<coast-(before-coast))
+ assert.ok(run(5,{back:true})<0)
+ assert.equal(Math.abs(run(10,{})),0)
+}
 scenery.box(100000,1,100000,1,2,1)
 assert.ok(blocked([100000,100000],0,false))
 scenery.clear()
@@ -355,7 +371,7 @@ for(const start of [fork,signalTurn]){
  assert.equal(auto.height,terrainBase(...start))
  if(start===fork)assert.ok(auto.path.some(p=>p[0]===204.4))
  let arrived=false
- for(let frame=0;frame<1800&&!arrived;frame++){
+ for(let frame=0;frame<60*45&&!arrived;frame++){
   const old=auto.height
   arrived=auto.step(1/60,{go:true})
   assert.ok(Math.abs(old-auto.height)<.055,'abrupt descent')

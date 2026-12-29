@@ -32,6 +32,8 @@ export function bankStreet(p,box){
   box(x,y+terrainBase(...bankFace),z,w,h,l,col,bankYaw,pitch,solid)
  }
  part(0,5.65,.13,14.8,12.8,.39,white,true)
+ // Extend the plinth to the lowered lane without widening the supports.
+ part(0,-1.86,.1,14.8,3.35,.39,0xa4937c)
  part(0,1,.43,14.73,3.5,.28,glass)
  for(const side of [-1,1]){
   part(side*5.75,7.12,.49,3.26,9.97,.63,red)
@@ -73,7 +75,7 @@ export function bankStreet(p,box){
   const a=path[i-1],b=path[i],n=Math.ceil(dist(a,b)/2),r=Math.atan2(b[0]-a[0],b[1]-a[1])
   for(let j=0;j<n;j++){
    const [x,z]=mix(a,b,(j+.5)/n),u=x+4.9*Math.cos(r),v=z-4.9*Math.sin(r)
-   if(z< -427||dist([u,v],at(0,12))<5)continue
+   if(z< -389||dist([u,v],at(0,12))<5)continue
    const h=grade(u,v),top=terrainBase(u,v),l=dist(a,b)/n
    box(u,(h+top)*.5+.04,v,.37,.48+top-h,l+.03,0x97674e,r)
    box(u,top+.29,v,.43,.08,l+.02,0xbc937a,r,0,false)

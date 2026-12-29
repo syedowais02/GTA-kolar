@@ -31,7 +31,11 @@ export function splitLevelOffset(x,z){
  // Level at SH99, easing down over the first turn. Hold the lower
  // carriageways together, then taper back to the surrounding street grid.
  const drop=(.76*ease((-z-254)/57)+.49*ease((-z-311)/129))
- return -drop*ease((west-4)/14)*ease((x-64)/95)*(1-ease((north-10.7)/3.2))||0
+ // Local correction only along the service road. Blend out before the
+ // Antaragange junction so its existing cross slope stays unchanged.
+ const trench=1.85*ease((-z-255)/55)*(1-ease((-z-390)/54))
+ const lower=drop*ease((west-4)/14)+trench*ease((west-6)/4)*(1-ease((west-25)/24))
+ return -lower*ease((x-64)/95)*(1-ease((north-10.7)/3.2))||0
 }
 export function grade(x,z){return terrainBase(x,z)+splitLevelOffset(x,z)+campusOffset(x,z)+eastTerrainOffset(x,z)}
 export function slopeGround(scene,material,{streamed=false}={}){
@@ -56,7 +60,15 @@ export function slopeGround(scene,material,{streamed=false}={}){
   const nx=Math.ceil((b-a)/2.5),nz=Math.ceil((d-c)/2.5),sx=(b-a)/nx,sz=(d-c)/nz
   for(let u=0;u<nx;u+=48)for(let v=0;v<nz;v+=48){
    const w=Math.min(48,nx-u),h=Math.min(48,nz-v),l=a+u*sx,r=a+(u+w)*sx,t=c+v*sz,k=c+(v+h)*sz
-   entries.push({key:[i,u,v].join(),bounds:[l,r,t,k],build:()=>mesh(l,r,t,k,w,h)})
+   // Finer triangles along the steep embankment prevent soil crossing
+   // the service road. Limit extra geometry to the affected tiles.
+   const bank=i===0&&r>175&&l<260&&k> -430&&t< -260
+   const parts=bank?2:1
+   for(let j=0;j<parts;j++)for(let q=0;q<parts;q++){
+    const x0=l+j*(r-l)/parts,x1=l+(j+1)*(r-l)/parts
+    const z0=t+q*(k-t)/parts,z1=t+(q+1)*(k-t)/parts
+    entries.push({key:[i,u,v,j,q].join(),bounds:[x0,x1,z0,z1],build:()=>mesh(x0,x1,z0,z1,w,h)})
+   }
   }
  }
  return createStreamer(scene,entries,{loadRadius:330,keepRadius:475,disposeMaterials:false})
@@ -132,9 +144,11 @@ export function terminalBoundarySegments(ring){
  }
  return pieces
 }
+const boundaries=new WeakMap()
 export function terminalEdge(p,ring,box){
  if(dist(p,[234,-546])>285)return
- const pieces=terminalBoundarySegments(ring)
+ if(!boundaries.has(ring))boundaries.set(ring,terminalBoundarySegments(ring))
+ const pieces=boundaries.get(ring)
  for(const {p:q,r,l,edge,index:j,fence} of pieces){
   const [x,z]=q
   if(dist(q,p)>205)continue
@@ -232,12 +246,15 @@ function pairedMedianAt(point){
  if(nearby(q).some(s=>s!==a&&s!==b&&gap(q,s)<s.w/2+width/2+1.05))return null
  return {q,width,r}
 }
+const medianSamples=new Map()
 export function additionalMedian(p,box){
  if(p[0]<-590||p[0]>380||p[1]<-805||p[1]>-255)return
  for(let x=-371;x<159;x+=1.55){
   // Query along the known westward corridor; its central strip follows
   // OSM geometry rather than this coarse search axis.
-  const result=pairedMedianAt([x,-494+.20*x])
+  if(Math.abs(x-p[0])>220)continue
+  if(!medianSamples.has(x))medianSamples.set(x,pairedMedianAt([x,-494+.20*x]))
+  const result=medianSamples.get(x)
   if(!result)continue
   const {q,width,r}=result
   if(dist(q,p)>195)continue

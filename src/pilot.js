@@ -103,7 +103,8 @@ export function pilot(scene,buildings,shops=new Set(),styles={},art=null){
 }
 
 // Projecting ledges and entrance details along the actual polygon edges.
-export function trim(p,box){
+export function* trim(p,box){
+ let visible=0
  if(Math.hypot(...p)>930&&!(p[0]>280&&p[0]<950&&p[1]<-400&&p[1]>-1370))return
  for(const {center:[x,z],h,style} of roofDetails){
   if(dist([x,z],p)>138||style.style%3!==0)continue
@@ -112,6 +113,7 @@ export function trim(p,box){
  }
  for(const [x,z,h,w,r,isShop,campus,base,style,school,mother,mainSchool] of walls){
   if((x-p[0])**2+(z-p[1])**2>(campus||mother||school?245:135)**2)continue
+  if(++visible%90===0)yield
   const c=Math.cos(r),s=Math.sin(r)
   function beam(u,y,v,width,height,depth,color,solid=true){
    box(x+c*u+s*v,y+base,z-s*u+c*v,width,height,depth,color,r,0,solid)

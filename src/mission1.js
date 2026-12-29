@@ -1,3 +1,5 @@
+import {rightDetails} from './right-frontage.js'
+import {facadeDepth} from './left-frontage.js'
 import {grade} from './antaragange.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -16,6 +18,54 @@ function tile(g,f,i,art){
  const rect=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)}
  // Rich, original photographic-style generic texture samples rather than
  // a whole flat cartoon shop. Names remain the game's fictional labels.
+ if(f.panel){
+  const {bg,ink,kn,en}=f.panel
+  rect(0,0,512,256,bg)
+  rect(6,6,500,6,ink);rect(6,244,500,6,ink)
+  g.fillStyle=ink;g.textAlign='center';g.textBaseline='middle'
+  const scale=1/Math.min(2.65,f.width/f.height/2)
+  g.save();g.scale(1,1/scale)
+  g.font='bold 29px sans-serif';g.fillText(kn,256,65*scale,490)
+  g.font='bold 41px sans-serif';g.fillText(en,256,173*scale,486)
+  g.restore()
+  return
+ }
+ if(f.localSign&&drawAtlasTile(g,art?.shops,f.localSign.tile)){
+  const garage=f.localSign.garage,fashion=f.label==='LADIES FASHION'
+  const h=fashion?103:56
+  rect(0,h,512,256-h,garage?'#141825aa':'#2d1e142b')
+  rect(0,0,512,h,fashion?'#a11c28':sign)
+  rect(0,h-4,512,4,'#f1d8b1')
+  g.fillStyle=style===7?'#282e30':'#fff6dd';g.textAlign='center';g.textBaseline='middle'
+  g.font='bold '+(fashion?38:23)+'px sans-serif';g.fillText(f.name,256,h*.26,413)
+  g.font='bold '+(fashion?44:26)+'px sans-serif';g.fillText(f.label,256,h*.7,418)
+  if(f.rightTrade==='bakery'){
+   rect(0,0,512,56,'#eee1c6')
+   g.fillStyle='#633128';g.font='bold 23px sans-serif';g.fillText(f.name,315,13,337)
+   g.font='bold 31px sans-serif';g.fillText(f.label,315,38,337)
+   for(let j=0;j<18;j++)rect(136+20*j,56,20,12,j%2?'#9f3a2b':'#f0d39c')
+   rect(0,56,130,200,'#867967')
+  }
+  if(garage){
+   // A recessed workshop, roller shutter, lift columns and a tool rack.
+   rect(29,h,454,200,'#272529')
+   rect(83,102,346,116,'#403b3b')
+   rect(83,105,346,6,'#bea476')
+   for(let j=0;j<6;j++)rect(29,h+j*6,454,5,j%2?'#706e69':'#85837e')
+   for(const x of [138,350]){
+    rect(x,102,23,128,'#274c72');rect(x,136,23,13,'#e6ad42')
+    rect(x-6,226,35,6,'#18191c')
+   }
+   rect(198,168,104,49,'#7b3330')
+   for(let j=0;j<4;j++)rect(205,174+j*11,90,3,'#332b2a')
+   rect(38,240,435,16,'#726963')
+  }
+  if(f.label==='MEDICAL'){
+   rect(188,97,136,35,'#18613d');rect(236,73,40,85,'#18613d')
+  }
+  if(fashion)for(const x of [0,480])rect(x,h,32,256-h,'#b42132')
+  return
+ }
  if(f.mode==='house'&&drawAtlasTile(g,art?.houses,style%4))return
  const label=String(f.label||'').toLowerCase()
  const shopTile=f.mode==='wood'||/timber|wood|furniture/.test(label)?3:f.mode==='shutter'?1:f.mode==='glass'||/electric|electronic|mobile|medical|pharmacy|office|bank|salon|repair|service/.test(label)?2:0
@@ -110,13 +160,13 @@ export function missionStreet(scene,{fronts,buildings,route,scope=[],corridorWid
    const atlas=document.createElement('canvas');atlas.width=Math.min(cols,subset.length)*512*tileScale;atlas.height=rows*256*tileScale
    const columns=Math.min(cols,subset.length),g=atlas.getContext('2d'),planes=[]
    for(const [j,{f,i}] of subset.entries()){
-    const [x,z]=f.p,base=grade(x,z),height=f.height??3
+    const [x,z]=f.p,base=f.baseY??grade(x,z),height=f.height??3
     g.save();g.scale(tileScale,tileScale);g.translate(j%cols*512,Math.floor(j/cols)*256);tile(g,f,i,art);g.restore()
     const plane=new T.PlaneGeometry(f.width-.06,height)
     const uv=plane.attributes.uv
     for(let k=0;k<uv.count;k++)uv.setXY(k,(j%cols+(.001+.998*uv.getX(k)))/columns,
         1-(Math.floor(j/cols)+1-(.001+.998*uv.getY(k)))/rows)
-    planes.push(plane.rotateY(f.yaw).translate(x+.072*Math.sin(f.yaw),height*.5+.025+base,z+.072*Math.cos(f.yaw)))
+    planes.push(plane.rotateY(f.yaw).translate(x+.072*Math.sin(f.yaw),(f.panel?.y??height*.5+.025)+base,z+.072*Math.cos(f.yaw)))
    }
    const map=new T.CanvasTexture(atlas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
    if(planes.length){const mesh=new T.Mesh(mergeGeometries(planes),new T.MeshLambertMaterial({map}));mesh.receiveShadow=true;parent.add(mesh);planes.forEach(g=>g.dispose())}
@@ -142,7 +192,7 @@ export function missionStreet(scene,{fronts,buildings,route,scope=[],corridorWid
    const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace
    const bh=b.boardHeight??b.width*.48,lift=b.lift??.85
    const board=new T.Mesh(new T.PlaneGeometry(b.width,bh),new T.MeshLambertMaterial({map:tex,side:T.DoubleSide}))
-   board.rotation.y=b.yaw;board.position.set(b.p[0],grade(...b.p)+b.height+lift+bh/2,b.p[1]);parent.add(board)
+   board.rotation.y=b.yaw;board.position.set(b.p[0]+.095*Math.sin(b.yaw),grade(...b.p)+b.height+lift+bh/2,b.p[1]+.095*Math.cos(b.yaw));parent.add(board)
   }
  }
  const frontItems=fronts.map((f,i)=>({f,i})),boardItems=billboards.map((f,i)=>({f,i,board:true}))
@@ -168,12 +218,20 @@ export function missionStreet(scene,{fronts,buildings,route,scope=[],corridorWid
  return mask
 }
 
-export function routeDetails(p,box,{fronts,median,billboards=[],pavedAprons=false,realArt=false}){
+export function routeDetails(p,box,data){
+ for(const _ of detailBatches(p,box,data)){}
+}
+export function* detailBatches(p,box,{fronts,median,billboards=[],pavedAprons=false,realArt=false}){
  for(const [i,f] of fronts.entries()){
   const {p:point,yaw:r,width:w,label}=f
+  if(i%12===0)yield
   if(dist(point,p)>165)continue
-  const [x,z]=point,c=Math.cos(r),s=Math.sin(r),height=f.height??3
-  function part(u,y,v,width,h,d,col,pitch=0,solid=false){const xx=x+c*u+s*v,zz=z-s*u+c*v;box(xx,y+grade(x,z),zz,width,h,d,col,r,pitch,solid)}
+  const [x,z]=point,c=Math.cos(r),s=Math.sin(r),height=f.height??3,baseGrade=grade(x,z)
+  function part(u,y,v,width,h,d,col,pitch=0,solid=false){const xx=x+c*u+s*v,zz=z-s*u+c*v;box(xx,y+baseGrade,zz,width,h,d,col,r,pitch,solid)}
+  if(f.gatewayBay||f.panel||f.corner)continue
+  if(f.localSign)facadeDepth(f,part)
+  if(f.rightTrade)rightDetails(f,part)
+  if(f.rightTrade==='bakery')continue
   const commercial=f.mode!=='house',color=new T.Color(parseInt(signs[(f.style??i)%9].slice(1),16)).lerp(new T.Color(0x736a5c),.32).getHex()
   if(pavedAprons&&commercial&&f.projection_clear){
    // Material-only thresholds/footway slabs along existing source
@@ -230,7 +288,7 @@ export function routeDetails(p,box,{fronts,median,billboards=[],pavedAprons=fals
      part(u,height*.61-h*.5,.39,w*.11,h,.045,cloth[(k+i)%cloth.length])
     }
    }
-   if(!realArt&&f.mode==='market'&&i%3===0){
+   if(!realArt&&!f.localSign&&f.mode==='market'&&i%3===0){
     for(let j=0;j<3;j++){
      const u=-w*.32+j*w*.26
      part(u,.40,.48,.50,.72,.42,0x87613c)
@@ -240,7 +298,7 @@ export function routeDetails(p,box,{fronts,median,billboards=[],pavedAprons=fals
    // Parked two-wheelers are illustrative roadside props, only in clear
    // physical pockets and not on the mapped road. They do not create new
    // building/parking data or interfere with driver navigation.
-   if(!realArt&&!['glass','wood','textile'].includes(f.mode)&&i%4===0){
+   if(!realArt&&!f.localSign&&!['glass','wood','textile'].includes(f.mode)&&i%4===0){
     const px=x+s*1.8,pz=z+c*1.8
     if(nearby([px,pz]).every(t=>gap([px,pz],t)>t.w/2+1.7)){
      part(-.34,.26,1.72,.42,.45,.19,0x242629)
@@ -266,6 +324,7 @@ export function routeDetails(p,box,{fronts,median,billboards=[],pavedAprons=fals
   for(const yy of [lift,lift+bh])box(x,y+yy,z,b.width,.11,.13,0x6e695f,b.yaw,0,false)
  }
  for(const [i,[a,b]] of median.entries()){
+  if(i%50===0)yield
   if(dist(a,p)>195)continue
   const [x,z]=mix(a,b,.5),base=grade(x,z),r=Math.atan2(b[0]-a[0],b[1]-a[1]),l=dist(a,b)
   box(x,base+.2,z,.52,.39,l+.02,i%2?0xd69f39:0x3e3c39,r)

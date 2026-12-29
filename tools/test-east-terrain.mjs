@@ -65,3 +65,15 @@ for(const p of [[234,-546],[450,-520],[660,-570],[755,-1144],[1060,-1400],[-579,
 }
 assert.equal(underpassDepth(tunnelCenter),-3.25)
 console.log('Eastern road grade: '+points+' actual corridor samples, model max '+(maxSlope*100).toFixed(1)+'% road slope, '+grade(...templeBranch[0]).toFixed(2)+'m → '+grade(...templeBranch.at(-1)).toFixed(2)+'m relative Clock Tower; old station and tunnel unchanged; disjoint clipped terrain checked.')
+
+// The camera may cull whole tiles but must never lose a strip of terrain.
+const tiled=new T.Scene()
+const stream=slopeGround(tiled,new T.MeshLambertMaterial(),{streamed:true})
+stream.update([0,0])
+const indexCount=group=>group.children.reduce((sum,m)=>sum+m.geometry.index.count,0)
+assert.ok(indexCount(tiled)>0&&indexCount(tiled)<indexCount(scene))
+for(const {geometry:g} of tiled.children){
+ g.computeBoundingSphere()
+ assert.ok(g.boundingSphere.radius<90)
+ assert.ok(g.index.count<=48*48*6)
+}

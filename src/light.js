@@ -22,17 +22,17 @@ export function daylight(scene,renderer,city,mat,patch,field,textures={}){
  const sun=new T.DirectionalLight(0xffedda,2.15)
  const fill=new T.HemisphereLight(0xe0ebf4,0xb0a18d,1.5)
  scene.add(sun,sun.target,fill)
- renderer.shadowMap.enabled=true
+ renderer.shadowMap.enabled=false
  renderer.shadowMap.type=T.PCFShadowMap
  renderer.shadowMap.autoUpdate=false
- sun.castShadow=true
- sun.shadow.mapSize.set(1024,1024);sun.shadow.radius=1.8
+ sun.castShadow=false
+ sun.shadow.mapSize.set(768,768)
  Object.assign(sun.shadow.camera,{left:-44,right:44,top:44,bottom:-44,near:1,far:160})
  sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.normalBias=.075;sun.shadow.bias=-.00035
  city.castShadow=true;city.receiveShadow=true
  for(const m of scene.children)if(m.isMesh&&m!==sky&&m!==city&&m.material?.isMeshLambertMaterial){
-  m.castShadow=true;m.receiveShadow=true
+  m.castShadow=!m.userData.terrain;m.receiveShadow=true
  }
  const data=new Uint8Array(256*256)
  let seed=173
@@ -117,13 +117,16 @@ export function daylight(scene,renderer,city,mat,patch,field,textures={}){
    }`)
  }
  let cx=Infinity,cz=Infinity
- return (p,cam,rebuild)=>{
+ return (p,cam,rebuild,shadows)=>{
   sky.position.copy(cam.position)
-  if(rebuild||Math.hypot(cx-p[0],cz-p[1])>16){
+  // Avoid periodic extra scene renders during the default drive.
+  const changed=shadows!==sun.castShadow
+  if(changed)renderer.shadowMap.enabled=sun.castShadow=shadows
+  if(changed||!Number.isFinite(cx)||(sun.castShadow&&(rebuild||Math.hypot(cx-p[0],cz-p[1])>16))){
    ;[cx,cz]=p
-   sun.position.set(cx+58,52,cz-9)
+   sun.position.set(cx-36,43,cz-53)
    sun.target.position.set(cx,0,cz)
-   renderer.shadowMap.needsUpdate=true
+   renderer.shadowMap.needsUpdate=sun.castShadow
   }
  }
 }

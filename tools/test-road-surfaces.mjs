@@ -74,3 +74,28 @@ additionalMedian([-100,-530],(x,y,z,w,h,l,col,r,pitch,solid)=>{
 })
 assert.ok(total>20,'no mapped paired corridor detail built')
 console.log('Road surface test: continuous mapped ribbons, grade, asphalt to tower plinth, stadium kerb, and '+total+' divided-road details; no lane-width or driver changes.')
+
+// Worker responses must never replace roads at a newer position, even
+// when a map jump interrupts a pending neighbourhood build.
+import * as THREE from 'three'
+import {roadSurface} from '../src/road-surface.js'
+const jobs=[],worker={postMessage:job=>jobs.push(job),terminate(){}}
+const scene=new THREE.Scene()
+const draw=roadSurface(scene,{},()=>worker)
+draw(roundabout,roundabout,true)
+const original=scene.children[0].geometry
+draw(roundabout,roundabout)
+draw(roundabout,roundabout)
+draw(roundabout,roundabout)
+assert.equal(jobs.length,1)
+worker.onmessage({data:{id:jobs[0].id,result:null}})
+assert.equal(jobs.length,2)
+assert.equal(jobs[1].id,jobs[0].id+2)
+assert.equal(scene.children[0].geometry,original)
+draw(roundabout,roundabout,true)
+const jumped=scene.children[0].geometry
+worker.onmessage({data:{id:jobs[1].id,result:null}})
+assert.equal(scene.children[0].geometry,jumped)
+draw(roundabout,roundabout)
+worker.onerror()
+assert.deepEqual(scene.children[0].geometry.attributes.position.array,original.attributes.position.array)

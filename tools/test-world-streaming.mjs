@@ -16,7 +16,8 @@ import {gangammaRoad} from '../src/gangamma-temple.js'
 import {bilalRoad} from '../src/bilal.js'
 import {amarapeteTempleRoad} from '../src/amarapete-temple.js'
 const load=p=>JSON.parse(fs.readFileSync('public/'+p))
-const ctx=new Proxy({}, {get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)})
+const gradient={addColorStop(){}}
+const ctx=new Proxy({createLinearGradient:()=>gradient,createRadialGradient:()=>gradient}, {get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)})
 const dom={addEventListener(){},setAttribute(){},checked:true,setPointerCapture(){},getContext:()=>ctx}
 globalThis.document={createElement:()=>({getContext:()=>ctx}),querySelector:()=>dom,getElementById:()=>dom,body:{classList:{toggle(){}}},dispatchEvent(){}}
 globalThis.window={addEventListener(){}}
@@ -45,7 +46,7 @@ const rendererFactory=options=>({domElement:options.canvas,shadowMap:{},info:{re
 }})
 init(roads)
 const fakeImage={width:1024,height:1024},art={materials:fakeImage,shops:fakeImage,houses:fakeImage}
-const t=performance.now(),draw=world(places,features,outer,new Int16Array(lots.buffer,lots.byteOffset,lots.byteLength/2),data,roofs,trees,city,stadium,bus,mountain,mission,{rendererFactory,art})
+const t=performance.now(),draw=world(places,features,outer,new Int16Array(lots.buffer,lots.byteOffset,lots.byteLength/2),data,roofs,trees,city,stadium,bus,mountain,mission,{rendererFactory,art,roads})
 const d=new Driver();draw(d,0);const first=performance.now()-t
 assert.equal(renders,1);assert.ok(verifiedShader);assert.ok(draw.metrics().landmarks.resident<6)
 draw.skipIntro();draw.setQuality('phone');assert.ok(size[0]<1000&&!draw.metrics().shadows)

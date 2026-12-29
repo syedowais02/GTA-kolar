@@ -117,7 +117,7 @@ export function buildRoadSurface(segments,allSegments=segments,{photo=false}={})
     : [colours.edge,colours.inner,colours.core,colours.inner,colours.core,colours.inner,colours.edge]
    const top=offsets.map((offset,i)=>{
     const pt=shift(mid,normal,offset)
-    const capColour=((j===0&&from>0)||(j===n&&to<s.length))?colours.inner:palette[i]
+    const capColour=dist(pt,[0,0])<41?colours.inner:((j===0&&from>0)||(j===n&&to<s.length))?colours.inner:palette[i]
     return vertex(pt,roadLevel+crown*(1-Math.abs(offset)/half),capColour)
    })
    const edges=[]
@@ -127,7 +127,7 @@ export function buildRoadSurface(segments,allSegments=segments,{photo=false}={})
     const paved=clamp((38-dist(mid,[0,0]))/6,0,1)
     const color=colours.dirt.clone().lerp(colours.inner,paved)
     const outer=shift(mid,normal,off+k*(curb?style.verge:0))
-    edges.push({inner:vertex(shift(mid,normal,k*half),roadLevel-.012,colours.edge),
+    edges.push({inner:vertex(shift(mid,normal,k*half),roadLevel-.012,paved===1?colours.inner:colours.edge),
      edge:vertex(edge,-.012+.035*paved,color),
      outer:vertex(outer,-.02,curb?colours.verge:colours.dirt),curb,off})
    }
@@ -186,6 +186,9 @@ export function buildRoadSurface(segments,allSegments=segments,{photo=false}={})
  const loop=segments.filter(s=>s.id==='172959137')
  if(loop.length>=10){
   fillCap(asphalt,loop.flatMap(s=>[s.a,s.b]),roadLevel-.005,colours.inner)
+  // The three approach centrelines share a paved apron by the bus stop.
+  // Cover the gaps between ribbons without changing routing or collisions.
+  fillCap(asphalt,[[-41,6],[-40,22],[-7,5],[-8,-7]],roadLevel+.021,colours.inner)
   const base=Array.from({length:64},(_,i)=>[4.94*Math.cos(i*Math.PI/32),4.94*Math.sin(i*Math.PI/32)])
   fillCap(kerbs,base,.075,colours.kerb)
  }
@@ -219,15 +222,16 @@ function aggregateTexture(){
  texture.generateMipmaps=true;texture.needsUpdate=true
  return texture
 }
-export function roadSurface(scene,textures={}){
+export function roadSurface(scene,textures={},createWorker,shade){
  const photo=!!textures.asphalt,map=textures.asphalt||aggregateTexture()
  const asphaltMat=new T.MeshLambertMaterial({vertexColors:true,map,side:T.DoubleSide})
  asphaltMat.name='Asphalt · road material'
  // Low-frequency irregular repairs and tonal changes are independent of
  // road segment IDs; they never paint rectangle-shaped end-caps.
  asphaltMat.onBeforeCompile=s=>{
+  s.uniforms.streetShade={value:shade}
   s.vertexShader='varying vec2 roadWorld;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nroadWorld=position.xz;')
-  s.fragmentShader='varying vec2 roadWorld;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  s.fragmentShader='uniform sampler2D streetShade; varying vec2 roadWorld;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    vec2 p=roadWorld;
    float base=sin(p.x*.19+p.y*.14)+.34*sin(p.x*.7-p.y*.83)+.23*sin(p.x*1.42+p.y*.63);
    float weatherPatch=smoothstep(-.24,.39,base);
@@ -235,6 +239,10 @@ export function roadSurface(scene,textures={}){
    float fade=smoothstep(.56,1.1,sin(p.x*.43-p.y*.31)+sin(p.x*.14+p.y*.19)*.42);
    diffuseColor.rgb*=.93+.14*weatherPatch;
    diffuseColor.rgb*=1.-narrow*fade*.07;
+   vec2 uvShade=(p+vec2(180.,650.))/768.;
+   vec2 edge=min(uvShade,1.-uvShade);
+   float mask=texture2D(streetShade,uvShade).r*smoothstep(0.,.026,min(edge.x,edge.y));
+   diffuseColor.rgb*=mix(vec3(1.22,1.16,1.09),vec3(.39,.51,.69),mask);
   `)
  }
  const mats={asphalt:asphaltMat,
@@ -260,18 +268,51 @@ export function roadSurface(scene,textures={}){
   const m=new T.Mesh(new T.BufferGeometry(),mat)
   m.receiveShadow=true;m.castShadow=k==='kerbs';scene.add(m);meshes[k]=m
  }
- // Recent cells are immutable road geometry. Revisit without retriangulating;
- // release the least recently used buffers to keep GPU/CPU memory bounded.
- const cache=new Map(),capacity=6
- let current=null
- return (segments,allSegments,key)=>{
-  let buffers=key!=null?cache.get(key):null
-  if(!buffers)buffers=buildRoadSurface(segments,allSegments,{photo})
-  if(!current)for(const m of Object.values(meshes))m.geometry.dispose()
-  else if(![...cache.values()].includes(current)&&current!==buffers)for(const g of Object.values(current))g.dispose()
-  for(const [k,g] of Object.entries(buffers))meshes[k].geometry=g
-  current=buffers
-  if(key!=null){cache.delete(key);cache.set(key,buffers)}
-  while(cache.size>capacity){const first=cache.keys().next().value,old=cache.get(first);cache.delete(first);if(old!==current)for(const g of Object.values(old))g.dispose()}
+ function install(buffers){
+  for(const [k,g] of Object.entries(buffers)){
+   meshes[k].geometry.dispose();meshes[k].geometry=g
+  }
+ }
+ let worker,busy=false,pending=null,version=0,latest
+ function send(job){
+  busy=true
+  worker.postMessage(job)
+ }
+ function fallback(){
+  worker?.terminate()
+  worker=null
+  pending=null
+  if(latest)install(buildRoadSurface(latest.segments,latest.roads))
+ }
+ if(createWorker)try{
+  worker=createWorker()
+  worker.onerror=fallback
+  worker.onmessageerror=fallback
+  worker.onmessage=({data:{id,result}})=>{
+   busy=false
+   if(id===version){
+    const buffers={}
+    for(const [key,{attributes,sphere}] of Object.entries(result)){
+     const g=new T.BufferGeometry()
+     for(const [name,{array,itemSize}] of Object.entries(attributes)){
+      g.setAttribute(name,new T.BufferAttribute(array,itemSize))
+     }
+     g.boundingSphere=new T.Sphere(new T.Vector3().copy(sphere.center),sphere.radius)
+     buffers[key]=g
+    }
+    install(buffers)
+   }
+   if(pending){send(pending);pending=null}
+  }
+ }catch{fallback()}
+ return (segments,roads,immediate=false)=>{
+  latest={segments,roads,id:++version}
+  // A teleport cannot borrow the previous neighbourhood. Normal driving
+  // has over 100 m of overlap, so keep the old surfaces until the swap.
+  if(immediate||!worker){
+   pending=null
+   install(buildRoadSurface(segments,roads))
+  }else if(busy)pending=latest
+  else send(latest)
  }
 }

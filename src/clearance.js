@@ -7,7 +7,7 @@ import {cell,gap,dist} from './roads.js'
 import {localPoint,worshipOutline,dargah,masjid,frontagePoint} from './passage.js'
 
 // Contact shapes are derived from visible building, prop and shoreline geometry.
-function index(){
+export function createCollisionIndex(){
  const cells=new Map()
  function add(x1,z1,x2,z2,hit){
   const [a,b]=cell([x1-1,z1-1]),[c,d]=cell([x2+1,z2+1])
@@ -40,7 +40,7 @@ function index(){
  }
  return {box,outline,blocked,clear:()=>cells.clear()}
 }
-const fixed=index(),local=index()
+const fixed=createCollisionIndex()
 export function obstacles(pilot=[],buildings=[],features=[]){
  fixed.clear()
  fixed.box(treeIsland[0],1.2,treeIsland[1],.62,2.4,.62)
@@ -56,5 +56,10 @@ export function obstacles(pilot=[],buildings=[],features=[]){
   fixed.box(u,2,v,.91,4,.91)
  }
 }
-export const scenery=local
-export const blocked=(p,h,onRoad)=>fixed.blocked(p,h,onRoad)||local.blocked(p,h,onRoad)
+export let scenery=createCollisionIndex()
+export function publishScenery(next){
+ const old=scenery
+ scenery=next
+ return old
+}
+export const blocked=(p,h,onRoad)=>fixed.blocked(p,h,onRoad)||scenery.blocked(p,h,onRoad)

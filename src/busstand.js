@@ -1,3 +1,6 @@
+import {sharadaFork,forkCollisions} from './sharada-fork.js'
+import {clinicCorner,clinicCollisions,signalBase} from './antaragange-corner.js'
+import {fleetSigns} from './fleet.js'
 import {grade} from './antaragange.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -63,6 +66,7 @@ export function busStandLandmark(scene,layout){
   const g=new T.CylinderGeometry(radius,radius,h,10);g.rotateY(yaw);g.translate(x,y,z);add(g,color)
  }
  surface(layout.boundary.slice(0,-1),.019,0xb1ada2,true)
+ const boards=fleetSigns()
  const placed=[]
  let entrance=null,stallCount=0,ancillaryCount=0,platformCount=0,latticeCount=0
  for(const b of layout.buildings){
@@ -522,7 +526,8 @@ export function busStandLandmark(scene,layout){
  }
  // Five hooded lenses. No verified operating phases or gameplay stop rule.
  const signalYaw=-Math.atan2(35.9,70.6)
- const signal=streetFrame(268,-434,signalYaw)
+ const [sx,sz]=signalBase
+ const signal=streetFrame(sx,sz,signalYaw)
  signal(0,3.26,0,.22,6.52,.22,grey,true)
  signal(3.2,6.32,0,6.6,.19,.19,grey)
  signal(4.5,5.89,0,3.27,.72,.26,0x282d30)
@@ -531,7 +536,7 @@ export function busStandLandmark(scene,layout){
   signal(u,6.13,.29,.5,.07,.38,steel)
   const lens=new T.CylinderGeometry(.205,.205,.09,12)
   lens.rotateX(Math.PI/2).rotateY(signalYaw)
-  lens.translate(268+Math.cos(signalYaw)*u+.17*Math.sin(signalYaw),5.88,-434-Math.sin(signalYaw)*u+.17*Math.cos(signalYaw))
+  lens.translate(sx+Math.cos(signalYaw)*u+.17*Math.sin(signalYaw),5.88,sz-Math.sin(signalYaw)*u+.17*Math.cos(signalYaw))
   add(lens,[0x80293c,0x80293c,0x906942,0x205448,0x205448][i+2],false)
  }
 
@@ -542,6 +547,16 @@ export function busStandLandmark(scene,layout){
   const c=Math.cos(yaw),s=Math.sin(yaw),len=10.6
   const at=(u,v)=>[x+c*u+s*v,z-s*u+c*v]
   function p(u,y,v,w,h,l,col){const [a,b]=at(u,v);wb(a,y,b,w,h,l,col,yaw)}
+  boards.shadow(x,z,yaw,2.52,len)
+  const route=['ಕೋಲಾರ   KOLAR','ಬೆಂಗಳೂರು   BENGALURU','ಕೆಜಿಎಫ್   KGF','ಮುಳಬಾಗಿಲು   MULBAGAL'][placed.length%4]
+  const registration='KA 07 F  '+(1800+placed.length*13)
+  for(const k of [-1,1]){
+   const a=yaw+(k<0?Math.PI:0)
+   boards.sign(x,z,a,0,2.92,5.386,1.776,.274,route,'#141c1e','#ffbc36')
+   boards.sign(x,z,a,0,.768,5.446,.641,.164,registration,'#ffbf21','#211f20')
+   boards.sign(x,z,a,0,1.519,5.435,1.05,.182,'K S R T C','#b52f2e','#fffbde')
+   boards.sign(x,z,yaw+k*Math.PI/2,0,1.307,1.306,2.76,.29,'ಕರ್ನಾಟಕ ಸಾರಿಗೆ    KSRTC','#e4e1d2','#9c2429')
+  }
   const pane=0x263c45,rubber=0x262c2e,silver=0xbcc2c0
   // More recognizable multi-part bus silhouette: body bands, shaped front
   // and rear glazing, narrow pillars, dark wheel wells and proper bumpers.
@@ -551,6 +566,29 @@ export function busStandLandmark(scene,layout){
   p(0,2.88,0,2.51,.23,len-.04,silver)
   p(0,3.10,0,2.57,.26,len-.1,body)
   p(0,3.25,0,2.38,.14,len-.25,body)
+  for(const v of [-2.18,1.51]){
+   p(0,3.35,v,1.087,.095,1.04,rubber)
+   p(0,3.414,v,.98,.053,.93,silver)
+  }
+  for(const i of [-1,1]){
+   p(i*1.283,2.519,0,.026,.035,len-.28,silver)
+   p(i*1.284,1.797,0,.034,.038,len-.23,rubber)
+   p(i*1.274,1.036,0,.042,.067,len-.12,body)
+   for(const v of [-2,-.66,.66,2]){
+    p(i*1.266,.71,v,.02,.478,.026,rubber)
+    p(i*1.281,.897,v,.023,.045,.163,silver)
+   }
+   for(const v of [-4.54,0,4.63])p(i*1.301,.551,v,.023,.066,.191,0xd2a13e)
+   // Twin windshield wipers, bumper guards and rear ventilation.
+   const [wx,wz]=at(i*.51,5.392)
+   wb(wx,2.123,wz,.036,.767,.026,rubber,yaw,false,0,-.59)
+   const [bx,bz]=at(i*.51+.208,5.403)
+   wb(bx,2.427,bz,.721,.037,.028,rubber,yaw,false,0,.09)
+   p(i*.96,1.218,-5.386,.128,.671,.039,rubber)
+   for(const [j,t] of [red,0xd2a13e,silver].entries())p(i*.96,1.04+j*.175,-5.413,.094,.122,.029,t)
+   p(i*.925,3.111,5.27,.161,.061,.05,0xd2a13e)
+  }
+  for(let j=0;j<4;j++)for(const k of [-1,1])p(0,1.025+j*.078,k*5.361,1.061,.021,.023,silver)
   for(const side of [-1,1]){
    p(side*1.265,1.62,0,.05,.14,len-.06,body)
    p(side*1.265,.45,0,.05,.14,len-.3,0x8e292b)
@@ -602,6 +640,8 @@ export function busStandLandmark(scene,layout){
   const mesh=new T.Mesh(mergeGeometries(converted),new T.MeshLambertMaterial({color,side:T.DoubleSide}));mesh.castShadow=cast;mesh.receiveShadow=true;group.add(mesh)
   for(const g of new Set([...list,...converted]))g.dispose()
  }
+ group.add(clinicCorner(),sharadaFork())
+ boards.finish(group)
   group.userData.busCount=placed.length;group.userData.stallCount=stallCount;group.userData.ancillaryCount=ancillaryCount;group.userData.platformCount=platformCount;group.userData.latticeCount=latticeCount;scene.add(group);return group
 }
 function inCompound(x,z,ring){
@@ -614,5 +654,7 @@ export function busStandInteriorRoad(s,layout){
 }
 export function busStandCollisions(p,collision){
  if(dist(p,busStandCenter)>260)return
+ clinicCollisions(collision)
+ forkCollisions(collision)
  for(const [x,y,z,...args] of collisionSpecs)collision.box(x,y+grade(x,z),z,...args)
 }

@@ -11,7 +11,7 @@ const [roads]=read('kolar.json'),[areas]=read('city.json')
 init(roads)
 // Run the actual street renderer with a minimal canvas stand-in: its generated
 // box callback is the same path that registers dynamic collision shapes.
-const context=new Proxy({}, {get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)})
+const context=new Proxy({createLinearGradient:()=>({addColorStop(){}})}, {get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)})
 globalThis.document={
  createElement:()=>({getContext:()=>context}),
  getElementById:()=>({checked:true})

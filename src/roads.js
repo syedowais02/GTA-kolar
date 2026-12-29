@@ -1,13 +1,29 @@
 export const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1])
 const graph=new Map(),grid=new Map()
 export const cell=p=>p.map(v=>Math.floor(v/64))
+const neighbourhoods=new Map()
 export function nearby(p,r=1){
- const [x,z]=cell(p),out=new Set()
+ const [x,z]=cell(p),key=x+","+z+","+r
+ // Some callers sort their results. Keep the cached order immutable.
+ if(neighbourhoods.has(key))return neighbourhoods.get(key).slice()
+ const out=new Set()
  for(let i=x-r;i<=x+r;i++)for(let j=z-r;j<=z+r;j++)
  for(const s of grid.get([i,j]+'')||[])out.add(s)
- return [...out]
+ const result=[...out]
+ if(neighbourhoods.size>=256)neighbourhoods.delete(neighbourhoods.keys().next().value)
+ neighbourhoods.set(key,result)
+ return result.slice()
 }
 export function init(roads){
+ // Estimated bends from the tank yard references. Preserve every junction
+ // and the narrow passage under the bank. The minimap uses this array too.
+ const service=roads.find(r=>r[4]==='792925957')
+ if(service&&service[1].length===6){
+  const [join,,yard,cross,turn,fork]=service[1]
+  service[1]=[join,[247.6,-422],[237.6,-402],[228.8,-380],[222.9,-364],
+   [212.1,-344],[204.4,-329.3],[192,-306],[184.2,-292],yard,cross,turn,fork]
+ }
+ neighbourhoods.clear()
  graph.clear();grid.clear()
  function link(a,b){
  if(!graph.has(a+''))graph.set(a+'',{p:a,links:[]})
@@ -28,7 +44,8 @@ export function init(roads){
 export const mix=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t)
 export function gap(p,{a,b,length}){
  const t=((p[0]-a[0])*(b[0]-a[0])+(p[1]-a[1])*(b[1]-a[1]))/(length*length)
- return dist(p,mix(a,b,Math.max(0,Math.min(1,t))))
+ const u=Math.max(0,Math.min(1,t))
+ return Math.hypot(p[0]-(a[0]+(b[0]-a[0])*u),p[1]-(a[1]+(b[1]-a[1])*u))
 }
 // Dijkstra frontier: a binary min-heap instead of a linear Set scan. Tie
 // order follows insertion order, so equal-cost routes stay deterministic.

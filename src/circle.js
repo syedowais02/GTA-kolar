@@ -87,11 +87,11 @@ export function circle(scene){
  }
  finial(0,12.18,0,1.45)
  // Vendor's umbrella and cart beside the arch.
- block(5,1,4.8,2.3,.19,1.28,0x9a7653)
- post(5,1.89,4.8,.044,2.5,ivory)
- for(let j=0;j<10;j++)put(new T.ConeGeometry(1.65,.62,4,1,true,j*Math.PI/5,Math.PI/5),j%2?ivory:0x269968,5,2.91,4.8)
- for(const k of [-1,1])put(new T.TorusGeometry(.44,.052,5,18),0x222328,5+.52*k,.47,5.42)
- for(let i=0;i<32;i++)put(new T.IcosahedronGeometry(.132),i%3?0xb45165:0x9f3146,4.18+i%8*.23,1.16+.1*Math.sin(i),4.42+Math.floor(i/8)*.23)
+ block(5,1,8.1,2.3,.19,1.28,0x9a7653)
+ post(5,1.89,8.1,.044,2.5,ivory)
+ for(let j=0;j<10;j++)put(new T.ConeGeometry(1.65,.62,4,1,true,j*Math.PI/5,Math.PI/5),j%2?ivory:0x269968,5,2.91,8.1)
+ for(const k of [-1,1])put(new T.TorusGeometry(.44,.052,5,18),0x222328,5+.52*k,.47,8.72)
+ for(let i=0;i<32;i++)put(new T.IcosahedronGeometry(.132),i%3?0xb45165:0x9f3146,4.18+i%8*.23,1.16+.1*Math.sin(i),7.72+Math.floor(i/8)*.23)
  // Open-sided stalls leave the passage through the gateway clear.
  for(const side of [-1,1]){
   const x=side*6.18

@@ -1,11 +1,15 @@
+import {rightFrontages,roofSigns} from './right-frontage.js'
+import {leftFrontages,leftRoadside} from './left-frontage.js'
 import {gangammaCollisions,gangammaReserved} from './gangamma-temple.js'
 import {mbRoadsideSurface,mbRoadsideDetails} from './mb-roadside.js'
+import {clockStreet,shadeTrees} from './clock-street.js'
+import {streetShade} from './street-shade.js'
 import {bilalCollisions,bilalMask} from './bilal.js'
 import {amarapeteTempleCollisions,amarapeteTempleReserved} from './amarapete-temple.js'
 import {bankSign,bankStreet,underBank} from './bank.js'
 import {tankYard,yardCollisions,showroom} from './tankyard.js'
 import {grade,slopeGround,terminalEdge,plantedMedian,additionalMedian} from './antaragange.js'
-import {missionStreet,routeDetails} from './mission1.js'
+import {missionStreet,detailBatches} from './mission1.js'
 import {fieldCenter,fieldView,schoolGround,campusSign,fieldSurface} from './alameen.js'
 import {prayerSites} from './shrine.js'
 import {mountains} from './mountains.js'
@@ -17,9 +21,9 @@ import {eidgahWalls,eidgahPoint} from './eidgah.js'
 import {divider} from './median.js'
 import {districts} from './city.js'
 import {roadSurface} from './road-surface.js'
-import {width,height as bodyHeight,length as bodyLength,wheelRadius} from './vehicle.js'
+import {height as bodyHeight,wheelRadius} from './vehicle.js'
 import {prayerLane,clearFrontages} from './passage.js'
-import {obstacles,scenery} from './clearance.js'
+import {obstacles,createCollisionIndex,publishScenery} from './clearance.js'
 import {circle} from './circle.js'
 import {pilot,trim} from './pilot.js'
 import {junction} from './junction.js'
@@ -29,7 +33,7 @@ import {district,skyline,tower,prepare} from './places.js'
 import {activity,lights} from "./approach.js"
 import {crossing,deck,elevation} from './bridge.js'
 import {street,footprints} from './street.js'
-import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {rickshaw} from './rickshaw.js'
 import {water} from './water.js'
 import {delta} from './drive.js'
 import * as T from 'three'
@@ -37,9 +41,9 @@ import {landmarkStreaming} from './landmark-streaming.js'
 import {makeGraphicsPolicy} from './graphics.js'
 import {surfaceTextures} from './city-art.js'
 import {facadeStreaming} from './facade-kit.js'
-import {cell,nearby,gap,dist,mix} from './roads.js'
-export function world(places,features,buildings,lots,data,pilotBuildings,canopy,[areas,,paths],stadiumLayout,busLayout,mountainData,mission,{mode='auto',onPhase=()=>{},context=null,art=null,rendererFactory=options=>new T.WebGLRenderer(options)}={}){
- const device={memory:navigator.deviceMemory??8,cores:navigator.hardwareConcurrency??8,mobile:matchMedia('(pointer: coarse)').matches}
+import {nearby,gap,dist,mix} from './roads.js'
+export function world(places,features,buildings,lots,data,pilotBuildings,canopy,[areas,,paths],stadiumLayout,busLayout,mountainData,mission,{roads:trafficRoads=[],mode='auto',onPhase=()=>{},context=null,art=null,rendererFactory=options=>new T.WebGLRenderer(options)}={}){
+ const device={memory:globalThis.navigator?.deviceMemory??8,cores:globalThis.navigator?.hardwareConcurrency??8,mobile:matchMedia('(pointer: coarse)').matches||!!globalThis.navigator?.maxTouchPoints}
  const quality=makeGraphicsPolicy(mode,device)
  const textures=surfaceTextures(art||{})
  const renderer=rendererFactory({canvas:document.querySelector('#view'),...(context?{context}:{}),antialias:!device.mobile,powerPreference:'high-performance'})
@@ -64,6 +68,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  const drawMountains=mountains(scene,mountainData)
  const landmarks=landmarkStreaming(scene,stadiumLayout,busLayout,mission,textures)
  circle(scene)
+ clockStreet(scene)
  tankYard(scene)
  bankSign(scene)
  prayerSites(scene)
@@ -80,8 +85,6 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  function resize(){
  cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<.85?78:62;cam.updateProjectionMatrix()
  renderer.setSize(...quality.size(innerWidth,innerHeight),false)
- renderer.shadowMap.enabled=quality.shadows
- renderer.shadowMap.needsUpdate=true
  }
  resize();window.addEventListener('resize',resize)
  const cube=new T.BoxGeometry(),mat=new T.MeshLambertMaterial()
@@ -91,80 +94,45 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  cube.setAttribute('surfaceWidth',surface)
  city.frustumCulled=false;scene.add(city,auto)
  const obj=new T.Object3D(),color=new T.Color()
+ // Stage the next neighbourhood off-screen. Its geometry and contacts
+ // become active together, so an unfinished build never blocks the auto.
+ let scenery=createCollisionIndex(),count=0
+ const matrices=new Float32Array(city.instanceMatrix.array.length)
+ const colors=new Float32Array(city.count*3),widths=new Float32Array(city.count)
+ city.setColorAt(0,color)
  function box(x,y,z,w,h,l,c,a=0,pitch=0,solid=true,roadWidth=0,roll=0){
- if(city.count>=16000)return
+ if(count>=widths.length)return
  if(solid)scenery.box(x,y,z,w,h,l,a)
  obj.position.set(x,y,z);obj.rotation.set(pitch,a,roll,"YXZ");obj.scale.set(w,h,l);obj.updateMatrix()
- surface.setX(city.count,roadWidth)
- city.setMatrixAt(city.count,obj.matrix);city.setColorAt(city.count++,color.set(c))
+ widths[count]=roadWidth
+ obj.matrix.toArray(matrices,count*16);color.set(c).toArray(colors,count*3);count++
  }
- const dark=0x20252b,yellow=0xffb514,green=0x008251
- const sx=width/1.70,sy=bodyHeight/2.06
- function part(x,y,z,w,h,l,c){
- w*=sx;h*=sy;x*=sx;y*=sy
- const m=new T.Mesh(new RoundedBoxGeometry(w,h,l,2,Math.min(.21,w/3,h/3,l/3)),new T.MeshLambertMaterial({color:c}))
- m.position.set(x,y,z);auto.add(m);return m
- }
- part(0,.67,0,1.46,.7,2.36,green)
- part(0,1.54,0,1.5,.99,2.26,yellow)
- part(0,1.49,1.11,1.24,.64,.16,0x17212b)
- part(0,1.49,1.16,1.16,.54,.09,0x46616d)
- part(0,1.54,1.19,.98,.035,.04,0x90b9b9)
- for(const i of [-1,1]){
-  part(i*.47,1.39,1.201,.065,.29,.025,0x223544)
-  part(i*.42,1.27,1.205,.29,.085,.025,0x293a42)
-  part(i*.79,.44,.89,.12,.25,.63,0x142125)
- }
- part(0,1.11,1.132,1.36,.04,.04,0x1b2728)
- part(0,1.94,0,1.6,.24,2.46,0xf6a609)
- part(0,1.865,0,1.63,.056,2.49,0x30271d)
- part(0,.36,1.24,1.56,.12,.16,dark)
- part(0,.6,1.2,.63,.19,.06,yellow)
- const plate=document.createElement('canvas');plate.width=256;plate.height=64
- const pen=plate.getContext('2d');pen.fillStyle='#ffbe18';pen.fillRect(0,0,256,64)
- pen.fillStyle='#161b21';pen.font='bold 46px sans-serif';pen.fillText('KA 07  007',9,50,236)
- const tex=new T.CanvasTexture(plate);tex.colorSpace=T.SRGBColorSpace
- const number=new T.Mesh(new T.PlaneGeometry(.58*sx,.15*sy),new T.MeshBasicMaterial({map:tex}))
- number.position.set(0,.6*sy,1.235);auto.add(number)
- const lamps=[]
- const wheels=[]
- function wheel(x,z){
- const mesh=new T.Mesh(new T.CylinderGeometry(wheelRadius,wheelRadius,.15,16),new T.MeshLambertMaterial({color:dark}))
- mesh.geometry.rotateZ(Math.PI/2)
- mesh.position.set(x*sx,wheelRadius+.014,z);auto.add(mesh);wheels.push(mesh)
- }
- wheel(0,1.32+wheelRadius-bodyLength)
- for(let y=.8;y<1;y+=.06)part(0,y,1.19,.65,.025,.03,dark)
- part(0,1.02,1.2,1.42,.05,.03,0xffc747)
- for(const i of [-1,1]){
- wheel(i*.69,.79)
- lamps.push(part(i*.59,.72,1.17,.16,.3,.16,0xd82314))
- part(i*.59,.91,1.165,.15,.09,.16,0xffaa22)
- part(i*.76,1.39,-.16,.04,.68,1.59,dark)
- part(i*.86,1.42,-1,.16,.24,.1,dark)
- }
- const shadow=new T.Mesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({color:0x151019,transparent:true,opacity:.47,depthWrite:false}))
- shadow.scale.set(1.13*sx,1.64,1);shadow.rotation.x=-Math.PI/2;shadow.position.set(.06,.066,.04);scene.add(shadow)
+ const sy=bodyHeight/2.06
+ const {shadow,wheels,lamps,mudguard}=rickshaw(auto,scene)
+ const fronts=rightFrontages(leftFrontages(mission.fronts,mission.route),trafficRoads)
+ mission={...mission,fronts,billboards:[...(mission.billboards??[]),...roofSigns(fronts)]}
+ const roadside=leftRoadside(scene,mission.route,fronts)
+ canopy=canopy.concat(roadside.trees)
  const baseStreetMask=missionStreet(scene,{...mission,tileScale:quality.shadows?1:.5},{streamed:true,art})
  const antarMask=mission.antar?missionStreet(scene,mission.antar,{streamed:true,art}):()=>false
  const amaraMask=mission.amara?missionStreet(scene,mission.amara,{streamed:true,art}):()=>false
  const populate=street(scene,lots,box,lines,canopy.filter(clearFrontages),districts(scene,areas),(x,z)=>baseStreetMask(x,z)||antarMask(x,z)||amaraMask(x,z)||bilalMask(x,z)||amarapeteTempleReserved(x,z)||gangammaReserved(x,z),{high:quality.shadows})
  const light=daylight(scene,renderer,city,mat,groundPatch.material,fieldSurface(scene),textures)
- renderer.shadowMap.enabled=quality.shadows
  mbRoadsideSurface(scene,mission.mbRoadside,textures)
- const drawRoads=roadSurface(scene,textures)
- const animate=activity(scene)
- let last=''
- document.getElementById('lots').onchange=()=>{last=''}
- function build(p){
- last=cell(p)+''
- p=cell(p).map(v=>v*64+32)
- // Generate only the working set before collision/render. A teleport uses
- // the same path, so it never shows an empty landmark or misses its walls.
- for(const stream of [landmarks,outerStream,terrainStream,facadeStream,baseStreetMask.stream,antarMask.stream,amaraMask.stream])stream?.update(p)
- city.count=0
+ const drawRoads=roadSurface(scene,textures,()=>new Worker(new URL('./road-worker.js',import.meta.url),{type:'module'}),streetShade(pilotBuildings,canopy.concat(shadeTrees)))
+ const animate=activity(scene,trafficRoads)
+ let centre=null,pending=null
+ document.getElementById('lots').onchange=()=>{centre=null;pending=null}
+ function* build(p,immediate){
+ // A fixed travel radius avoids consecutive rebuilds across grid corners.
+ centre=p=p.slice()
+ for(const stream of [landmarks,outerStream,terrainStream,facadeStream,baseStreetMask.stream,antarMask.stream,amaraMask.stream]){
+  if(stream)yield* stream.batches(p)
+ }
+ count=0
  scenery.clear()
- buildGround(p,box,groundPatch)
+ const patch={}
+ buildGround(p,box,patch)
  const roads=nearby(p,3).filter(s=>gap(p,s)<198)
 
  // Source power points mix poles and towers without height or structure
@@ -177,11 +145,14 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
   const [x,z]=mix(a,b,.5)
   box(x,grade(x,z)-.004,z,kind==='track'?2.4:1.15,.005,length+.25,kind==='steps'?0x9a8978:0xb78057,Math.atan2(b[0]-a[0],b[1]-a[1]),0,false,kind==='steps'?0:-1)
  }
+ yield
  district(p,box,lines)
+ yield
  junction(p,box)
  yardCollisions(p,scenery)
  schoolGround(p,box)
  eidgahWalls(p,box,scenery.box)
+ yield
  stadiumCollisions(p,stadiumLayout,scenery)
  parkCollisions(p,scenery)
  if(mission.bilal)bilalCollisions(p,mission.bilal,scenery)
@@ -189,18 +160,23 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  if(mission.gangamma)gangammaCollisions(p,scenery,mission.gangamma)
  busStandCollisions(p,scenery)
  buildUnderpass(p,box)
+ yield
  divider(p,box)
- routeDetails(p,box,{...mission,pavedAprons:true,realArt:!!art?.shops})
+ yield* detailBatches(p,box,{...mission,pavedAprons:true,realArt:!!art?.shops})
  mbRoadsideDetails(p,box,mission.mbRoadside,quality.shadows)
- if(mission.antar)routeDetails(p,box,{...mission.antar,realArt:!!art?.shops})
- if(mission.amara)routeDetails(p,box,{...mission.amara,realArt:!!art?.shops})
+ if(mission.antar)yield* detailBatches(p,box,{...mission.antar,realArt:!!art?.shops})
+ if(mission.amara)yield* detailBatches(p,box,{...mission.amara,realArt:!!art?.shops})
  bankStreet(p,box)
+ yield
  terminalEdge(p,busLayout.boundary,box)
  plantedMedian(p,box)
+ yield
  additionalMedian(p,box)
  if(dist(p,[-220,96])<420)lights(box)
  const surfaces=[]
+ let processed=0
  for(const s of roads){
+ if(++processed%64===0)yield
  if(isUnderpassSegment(s)||busStandInteriorRoad(s,busLayout))continue
  if(crossing.has(s.id)){deck(s,box);continue}
  const {a,b,angle:r,length:l}=s,[x,z]=mix(a,b,.5)
@@ -214,42 +190,62 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  }
  surfaces.push(s)
  }
- drawRoads(surfaces,roads,last)
- trim(p,box)
- populate(p)
+ yield
+ drawRoads(surfaces,roads,immediate)
+ yield* trim(p,box)
+ yield* populate.prepare(p)
+ yield
+ populate.publish()
  if(Math.hypot(...p)<165)tower(box)
- surface.needsUpdate=true;city.instanceMatrix.needsUpdate=true;city.instanceColor.needsUpdate=true
+ scenery=publishScenery(scenery)
+ groundPatch.visible=patch.visible
+ city.count=count
+ surface.array.set(widths.subarray(0,count))
+ city.instanceMatrix.array.set(matrices.subarray(0,count*16))
+ city.instanceColor.array.set(colors.subarray(0,count*3))
+ for(const attr of [surface,city.instanceMatrix,city.instanceColor]){
+  attr.clearUpdateRanges()
+  attr.addUpdateRange(0,count*attr.itemSize)
+  attr.needsUpdate=true
  }
- let cameraYaw,previous,previousSpeed=0,sway=0
+ }
+ let cameraYaw,previous,sway=0
  let introTime=matchMedia('(prefers-reduced-motion: reduce)').matches?0:2.4
  const revealFrom=new T.Vector3(),revealLook=new T.Quaternion(),normalPosition=new T.Vector3(),normalLook=new T.Quaternion()
 
  const draw=(driver,dt)=>{
  const {p,r,speed,steer,km,height}=driver
- const rebuilt=last!==cell(p)+''
  if(quality.sample(dt*1000))resize()
- if(rebuilt)build(p)
+ const immediate=previous!==driver
+ if(immediate||(!pending&&(!centre||dist(centre,p)>=48)))pending=build(p,immediate)
+ let rebuilt=false
+ if(pending){
+  const deadline=performance.now()+1.5
+  do{
+   if(pending.next().done){pending=null;rebuilt=true;break}
+  }while(immediate||performance.now()<deadline)
+ }
  if(previous!==driver)cameraYaw=r
  previous=driver
  cameraYaw+=delta(r,cameraYaw)*(1-Math.exp(-dt*6))
- shadow.position.set(p[0]+.08,height+.066,p[1]+.04);shadow.rotation.order='YXZ';shadow.rotation.y=r
- for(const light of lamps)light.material.emissive.set(speed<previousSpeed||speed===0?0xe22408:0x220000)
- previousSpeed=speed
+ shadow.position.set(p[0]+.15,height+.076,p[1]+.22);shadow.rotation.order='YXZ';shadow.rotation.y=r
+ for(const light of lamps)light.material.emissive.set(driver.braking||speed===0?0xe22408:0x220000)
  const moving=Math.min(1,Math.abs(speed)/5)
  auto.position.set(p[0],height+.012*moving*Math.sin(km*2),p[1])
  const pitch=Math.atan((elevation([p[0]-Math.sin(r),p[1]-Math.cos(r)],height)-elevation([p[0]+Math.sin(r),p[1]+Math.cos(r)],height))/2)
  auto.rotation.set(pitch,r,-steer*moving*.055,'YXZ')
  wheels.forEach(w=>w.rotation.x=-km/wheelRadius)
+ wheels[1].rotation.y=mudguard.rotation.y=steer*.53
  const entering=driver.goal===prayerLane?Math.max(0,1-driver.km/9):0
  const underWeight=p[0]>0?Math.max(0,Math.min(1,(15-dist(p,underBank))/6)):Math.max(0,Math.min(1,-height/2.2))
- const arm=((cam.aspect<.85?6.4:5.9+moving*.7)+entering*1.5)*(1-underWeight)+4.3*underWeight
+ const arm=((cam.aspect<.85?6.4:5.15+moving*.52)+entering*1.5)*(1-underWeight)+4.3*underWeight
  const looking=driver.site?.heading!=null
  const viewing=looking&&['Dargah Mohalla · dargah','Dargah Mohalla · masjid'].includes(driver.site.name)
  const tankLook=looking&&driver.site.name==='MB Road · double tanks'
  const fieldLook=looking&&driver.site.name===fieldView
- const cameraHeight=fieldLook?16:3.03-.68*underWeight
+ const cameraHeight=fieldLook?16:2.48-.36*underWeight
  cam.position.set(p[0]+Math.sin(cameraYaw)*arm,height+cameraHeight,p[1]+Math.cos(cameraYaw)*arm)
- cam.lookAt(p[0]-Math.sin(r)*3,height+(cam.aspect<.85?.6:1.66)+entering*1.72+(viewing?3.38:0),p[1]-Math.cos(r)*3)
+ cam.lookAt(p[0]-Math.sin(r)*3,height+(cam.aspect<.85?.6:1.52)+entering*1.72+(viewing?3.38:0),p[1]-Math.cos(r)*3)
  if(tankLook)cam.lookAt(159,6+grade(159,-249),-249)
  if(looking&&driver.site.name==='MB Road · bank')cam.lookAt(219,4.25+grade(219,-365),-365)
  if(fieldLook)cam.lookAt(fieldCenter[0],-14,fieldCenter[1])
@@ -283,13 +279,14 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  // The large landmark needs a clear view across the entire oval/field.
  const visibility=fieldLook?1:Math.max(0,1-Math.min(dist(p,stadiumCenter),dist(p,eidgahPoint),Math.max(0,dist(p,fieldCenter)-90))/240)
  scene.fog.density=.0075-.0038*visibility
- light(p,cam,rebuilt)
+ light(p,cam,rebuilt,quality.shadows)
+ roadside.update(p)
  animate(p,dt)
  drawMountains(cam)
  renderer.render(scene,cam)
  }
  draw.skipIntro=()=>{introTime=0}
- draw.setQuality=mode=>{quality.change(mode);if(baseStreetMask.setTileScale(quality.shadows?1:.5))last="";resize()}
+ draw.setQuality=mode=>{quality.change(mode);if(baseStreetMask.setTileScale(quality.shadows?1:.5)){centre=null;pending=null};resize()}
  draw.metrics=()=>({quality:quality.mode,resolution:quality.scale,shadows:quality.shadows,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,landmarks:landmarks.stats(),facades:facadeStream.stats(),outer:outerStream.stats(),terrain:terrainStream.stats(),streets:[baseStreetMask.stream,antarMask.stream,amaraMask.stream].filter(Boolean).map(s=>s.stats())})
  return draw
 }

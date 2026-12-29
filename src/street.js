@@ -62,7 +62,13 @@ function facade(name,i){
  }
  rect(0,0,512,68,['#a02818','#97482b','#086d52','#237043','#284772','#b94329','#143545','#125a71','#127353','#794730'][i])
  rect(6,5,500,2,'#ffc86e');rect(6,60,500,2,'#ffc86e')
- g.fillStyle='#fff6dc';g.font='900 44px sans-serif';g.textAlign='center';g.fillText(name,256,50,480)
+ const kannada=['ಚಹಾ ಅಂಗಡಿ','ಬೇಕರಿ','ಔಷಧಾಲಯ','ಹಣ್ಣಿನ ಅಂಗಡಿ','ಟೈಲರ್ಸ್','ಜನರಲ್ ಸ್ಟೋರ್','ಆಟೋ ಗ್ಯಾರೇಜ್','ಹೋಟೆಲ್','ಮೊಬೈಲ್ ಅಂಗಡಿ','ದಿನಸಿ ಅಂಗಡಿ']
+ g.fillStyle='#fff6dc';g.textAlign='center'
+ g.font='bold 39px "Noto Sans Kannada",sans-serif';g.fillText(kannada[i],186,44,316)
+ g.font='bold 24px sans-serif';g.fillText(name,417,41,158)
+ const shade=g.createLinearGradient(0,68,0,256)
+ shade.addColorStop(0,'#140f15ef');shade.addColorStop(.42,'#20101255');shade.addColorStop(1,'#37272624')
+ rect(0,68,512,188,shade)
  if(i===2){
   rect(176,68,155,188,'#c7c2af')
   for(let j=76;j<250;j+=8)rect(176,j,155,2,'#ada997')
@@ -73,6 +79,7 @@ function facade(name,i){
  return new T.MeshBasicMaterial({map:texture})
 }
 export function street(scene,lots,box,lines,canopy,areaAt,missionLot,{high=false}={}){
+ const excluded=new Int8Array(lots.length/3)
  const blocks=new Map(),key=(i,j)=>i*1000+j
  for(let i=0;i<lots.length;i+=3){
   const k=key(Math.floor(lots[i]/320),Math.floor(lots[i+1]/320))
@@ -80,14 +87,27 @@ export function street(scene,lots,box,lines,canopy,areaAt,missionLot,{high=false
   blocks.get(k).push(i)
  }
  const plane=new T.PlaneGeometry(8.65,3.5),obj=new T.Object3D()
+ // Only the live meshes enter the scene. Keep partial neighbourhoods
+ // invisible until the city and its collision index are ready to swap.
+ const batches=[]
+ function stage(live){
+  live.frustumCulled=false
+  scene.add(live)
+  const next=new T.InstancedMesh(live.geometry,live.material,live.count)
+  batches.push({live,next})
+  return next
+ }
  const shops=types.map((name,i)=>{
   const m=new T.InstancedMesh(plane,facade(name,i),256)
-  m.frustumCulled=false;scene.add(m);return m
+  return stage(m)
  })
- const foliage=foliageAssets(high?2:1),leaves=new T.InstancedMesh(foliage.geometry,foliage.material,1024)
- leaves.frustumCulled=false;scene.add(leaves)
- const bark=barkAssets(),trunks=new T.InstancedMesh(bark.geometry,bark.material,1800),branchObj=new T.Object3D(),axis=new T.Vector3(0,1,0),direction=new T.Vector3()
- trunks.frustumCulled=false;scene.add(trunks)
+ const foliage=foliageAssets(high?2:1)
+ const farCrown=new T.IcosahedronGeometry(1,0)
+ farCrown.setAttribute('color',new T.Float32BufferAttribute(new Float32Array(3*farCrown.attributes.position.count).fill(1),3))
+ const crowns=[farCrown,foliage.geometry].map(g=>stage(new T.InstancedMesh(g,foliage.material,1024)))
+ const bark=barkAssets(),trunks=stage(new T.InstancedMesh(bark.geometry,bark.material,1800))
+ const branchObj=new T.Object3D(),axis=new T.Vector3(0,1,0),direction=new T.Vector3()
+ let origin,total
  const tint=new T.Color()
  function branch(a,b,r,c){
   if(trunks.count>=1800)return
@@ -98,7 +118,10 @@ export function street(scene,lots,box,lines,canopy,areaAt,missionLot,{high=false
   trunks.setMatrixAt(trunks.count,branchObj.matrix);trunks.setColorAt(trunks.count++,tint.set(c))
  }
  function crown(x,y,z,r,c,vertical=r*.83){
-  if(leaves.count>=1024)return
+  if(total>=1024)return
+  total++
+  const close=(x-origin[0])**2+(z-origin[1])**2<72**2
+  const leaves=crowns[close&&vertical>.05?1:0]
   obj.position.set(x,y,z);obj.scale.set(r,vertical,r);obj.rotation.y=x
   obj.updateMatrix();leaves.setMatrixAt(leaves.count,obj.matrix)
   leaves.setColorAt(leaves.count++,tint.set(c));obj.scale.setScalar(1)
@@ -123,9 +146,29 @@ export function street(scene,lots,box,lines,canopy,areaAt,missionLot,{high=false
  }
  const canopyBuckets=spatialBuckets(canopy,p=>p,128)
  const paint=[0xe5a886,0x97c2b4,0xffda99,0xe5b7aa,0xdac4a0,0x99bbcd,0xefdfc0]
- return p=>{
-  leaves.count=0;trunks.count=0;for(const shop of shops)shop.count=0
+ // Resolve static exclusions for new lots in small batches before
+ // changing any visible instance counts.
+ function* prepareLots(p){
+  if(!document.getElementById('lots').checked)return
+  const [a,b]=p.map(v=>Math.floor(v/64))
+  let checked=0
+  for(let i=a-3;i<=a+3;i++)for(let j=b-3;j<=b+3;j++){
+   for(const t of blocks.get(key(i,j))||[]){
+    if(excluded[t/3])continue
+    const x=lots[t]/5,z=lots[t+1]/5
+    if(dist(p,[x,z])>185)continue
+    const skip=Math.hypot(x,z)<506||stadiumContextLot(x,z)||areaAt(x,z)||missionLot(x,z)
+    excluded[t/3]=skip?1:-1
+    if(++checked%20===0)yield
+   }
+  }
+ }
+ function* prepare(p){
+  yield* prepareLots(p)
+  origin=p;total=0
+  for(const mesh of [trunks,...crowns,...shops])mesh.count=0
   for(const [i,[x,z]] of dividerTrees.entries()){
+   if(i%10===0)yield
    if(dist(p,[x,z])>205)continue
    const h=grade(x,z),height=8.4+1.45*Math.sin(i*2.13)
    const radius=.98+.12*Math.cos(i*3.7)
@@ -141,10 +184,14 @@ export function street(scene,lots,box,lines,canopy,areaAt,missionLot,{high=false
   {
    const range=Math.min(dist(p,stadiumCenter),dist(p,eidgahPoint))<190?235:150
    const visible=canopyBuckets.filter(({bounds:[l,r,t,b]})=>p[0]+range>=l&&p[0]-range<=r&&p[1]+range>=t&&p[1]-range<=b).flatMap(b=>b.items).filter(([x,z])=>(x-p[0])**2+(z-p[1])**2<range**2)
-   visible.sort((a,b)=>dist(a,p)-dist(b,p))
+   const squared=q=>(q[0]-p[0])**2+(q[1]-p[1])**2
+   visible.sort((a,b)=>squared(a)-squared(b))
+   yield
+   let samples=0
    for(const sample of visible){
+    if(++samples%32===0)yield
     const [x,z,h,r]=sample,baseGrade=grade(x,z)
-    if(leaves.count>=915)break
+    if(total>=915)break
     const shade=Math.abs(Math.floor(x*31+z*19))%4
     const size=Math.min(r,h*.52)
     crown(x,baseGrade+h-size*.83,z,size,[0x668754,0x789357,0x8ea263,0x587a50][shade])
@@ -165,6 +212,7 @@ export function street(scene,lots,box,lines,canopy,areaAt,missionLot,{high=false
     }
    }
   }
+  yield
   // Locally reported low shop rows flanking the gateway. Keep the arch open.
   if(dist(p,[28,-39])<165){
    for(const side of [-1,1])for(let i=0;i<4;i++){
@@ -178,10 +226,6 @@ export function street(scene,lots,box,lines,canopy,areaAt,missionLot,{high=false
     part(0,h/2,-1.95,w,h,3.85,[0xcab698,0xe8d8b3,0xb3baac][index%3])
     part(0,h,-1.91,w+.04,.14,4.12,0x9a8b77)
     part(0,.1,.42,w,.18,.99,0xb39c84)
-    const shop=shops[index]
-    obj.position.set(x,1.78+grade(x,z),z);obj.rotation.y=yaw
-    obj.scale.set((w-.14)/8.65,.92,1);obj.updateMatrix()
-    shop.setMatrixAt(shop.count++,obj.matrix);obj.scale.setScalar(1)
     part(0,2.59,.61,w,.08,1.43,[0x9e6b47,0xe2caa0,0xb88a67][index%3],.21)
     for(let k=0;k<14;k++)part((k-6.5)*w/14,2.43,1.29,w/14,.18,.065,index%2===0?0xb79877:k%2?0xe5cfaa:0x965943)
     for(const k of [-1,1])part(k*(w/2-.1),1.34,1,.055,2.46,.055,0x65503c)
@@ -214,12 +258,14 @@ export function street(scene,lots,box,lines,canopy,areaAt,missionLot,{high=false
   }
   const [a,b]=p.map(v=>Math.floor(v/64))
   if(document.getElementById('lots').checked)for(let i=a-3;i<=a+3;i++)for(let j=b-3;j<=b+3;j++){
+   yield
    for(const t of blocks.get(key(i,j))||[]){
     const x=lots[t]/5,z=lots[t+1]/5,r=lots[t+2]/10000
-    if(Math.hypot(x,z)<506||stadiumContextLot(x,z)||areaAt(x,z)||missionLot(x,z))continue
     const distance=dist(p,[x,z])
+    if(distance>185||excluded[t/3]===1)continue
+
     if(Math.hypot(x-98,z-18)<19||Math.hypot(x+61,z+3)<19||Math.hypot(x-1338,z+680)<14||Math.hypot(x-1445,z+987)<31)continue
-    if(tunnelReserved(x,z)||reserved(x,z)||distance>185||clearTrack(x,z)||local.some(s=>gap([x,z],s)<7))continue
+    if(tunnelReserved(x,z)||reserved(x,z)||clearTrack(x,z)||local.some(s=>gap([x,z],s)<7))continue
     if(['496076059','496076075','868202181','510645556'].some(id=>inside(x,z,zones[id])))continue
     if(Math.hypot(x-698,z-913)<19||Math.hypot(x+2351,z+1047)<23)continue
     const dx=Math.sin(r),dz=Math.cos(r),n=Math.abs(17*lots[t]+31*lots[t+1])
@@ -256,9 +302,28 @@ export function street(scene,lots,box,lines,canopy,areaAt,missionLot,{high=false
     }
    }
   }
-  trunks.instanceMatrix.needsUpdate=true;if(trunks.instanceColor)trunks.instanceColor.needsUpdate=true
-  leaves.instanceMatrix.needsUpdate=true
-  if(leaves.instanceColor)leaves.instanceColor.needsUpdate=true
-  for(const shop of shops)shop.instanceMatrix.needsUpdate=true
  }
+ function publish(){
+  for(const {next,live} of batches){
+   live.count=next.count
+   if(!live.count)continue
+   if(next.instanceColor&&!live.instanceColor)live.setColorAt(0,tint)
+   for(const key of ['instanceMatrix','instanceColor']){
+    const attr=live[key]
+    if(!attr)continue
+    const size=live.count*attr.itemSize
+    attr.array.set(next[key].array.subarray(0,size))
+    attr.clearUpdateRanges()
+    attr.addUpdateRange(0,size)
+    attr.needsUpdate=true
+   }
+  }
+ }
+ function populate(p){
+  for(const _ of prepare(p)){}
+  publish()
+ }
+ populate.prepare=prepare
+ populate.publish=publish
+ return populate
 }

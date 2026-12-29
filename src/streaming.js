@@ -28,14 +28,17 @@ export function disposeGroup(group,{disposeMaterials=true}={}){
 export function createStreamer(scene,entries,{loadRadius=310,keepRadius=480,disposeMaterials=true}={}){
  const loaded=new Map()
  let builds=0,evictions=0
- function update(p){
+ // Driving drains these batches within the frame budget. A teleport or
+ // standalone update still completes the entire working set synchronously.
+ function update(p){for(const _ of batches(p)){}}
+ function* batches(p){
   for(const entry of entries){
    const d=distanceToBounds(p,entry.bounds),radius=entry.loadRadius??loadRadius,keep=entry.keepRadius??keepRadius
    let group=loaded.get(entry.key)
-   if(!group&&d<=radius){group=entry.build();if(group.parent!==scene)scene.add(group);loaded.set(entry.key,group);builds++}
-   if(group&&d>keep){disposeGroup(group,{disposeMaterials});loaded.delete(entry.key);evictions++;continue}
+   if(!group&&d<=radius){group=entry.build();if(group.parent!==scene)scene.add(group);loaded.set(entry.key,group);builds++;yield}
+   if(group&&d>keep){disposeGroup(group,{disposeMaterials});loaded.delete(entry.key);evictions++;yield;continue}
    if(group)group.visible=d<=radius
   }
  }
- return {update,stats:()=>({total:entries.length,resident:loaded.size,visible:[...loaded.values()].filter(g=>g.visible).length,builds,evictions}),dispose:()=>{for(const g of loaded.values())disposeGroup(g,{disposeMaterials});loaded.clear()}}
+ return {update,batches,stats:()=>({total:entries.length,resident:loaded.size,visible:[...loaded.values()].filter(g=>g.visible).length,builds,evictions}),dispose:()=>{for(const g of loaded.values())disposeGroup(g,{disposeMaterials});loaded.clear()}}
 }

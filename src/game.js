@@ -12,12 +12,39 @@ import {setupMap} from './map.js'
 import {init,nearby,gap} from './roads.js'
 import {world} from './world.js'
 const el=id=>document.getElementById(id)
+const bootStart=performance.now(),stages={}
+const phase=(text,percent)=>{el('boot-note').textContent=text;el('boot-bar').style.width=percent+'%'}
+let mode='auto'
+try{const saved=localStorage.getItem('kolar-graphics');if(['auto','pc','phone','low'].includes(saved))mode=saved}catch{}
+el('boot-quality').value=el('quality').value=mode
+function saveMode(value){mode=value;el('boot-quality').value=el('quality').value=value;try{localStorage.setItem('kolar-graphics',value)}catch{}}
+el('boot-quality').onchange=e=>saveMode(e.target.value)
+el('boot-retry').onclick=()=>location.reload()
+const yieldFrame=()=>new Promise(resolve=>setTimeout(resolve,0))
+function failure(message){el('boot').hidden=false;phase(message,0);el('boot-retry').hidden=false;el('task').textContent='Unable to start Kolar'}
 async function start(){
+ const gl=el('view').getContext('webgl2',{alpha:true,depth:true,stencil:false,antialias:!matchMedia('(pointer: coarse)').matches,powerPreference:'high-performance',preserveDrawingBuffer:false})
+ if(!gl){failure('WebGL 2 is unavailable. Enable hardware acceleration in your browser, then reload.');return}
+ let loaded=0,failed=false
+ const count=24
+ phase('Loading the map and terrain…',5)
+ async function asset(path,kind='json'){
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),60000)
+  try{
+   const r=await fetch(path,{signal:controller.signal})
+   if(!r.ok)throw Error('HTTP '+r.status)
+   return await r[kind]()
+  }catch(e){if(path!=='./mountains.json')failed=true;throw Error('Could not load '+path+': '+(e.name==='AbortError'?'timed out':e.message))}
+  finally{clearTimeout(timer);loaded++;if(!failed)phase('Loading map data '+loaded+' / '+count,5+loaded/count*45)}
+ }
+
  const [[roads,places,features,buildings],buffer,data,pilotBuildings,pins,samples,hidden,city,eidgahCanopy,stadiumCanopy,stadiumLayout,busLayout,mountainData,mission,stadiumContext,stadiumContextCanopy,parkCanopy,detailRoofs,detailFronts,detailCanopy,antarDetail,amarapeteDetail,bilalLayout,templeLayout]=await Promise.all([
- fetch('./kolar.json').then(r=>r.json()), fetch('./lots.bin').then(r=>r.arrayBuffer()),fetch("./places.json").then(r=>r.json()),
- fetch('./pilot/buildings.json').then(r=>r.json()),fetch('./pilot/pins.json').then(r=>r.json()),
- fetch('./pilot/canopy.json').then(r=>r.json()),fetch('./pilot/conflicts.json').then(r=>r.json()),fetch('./city.json').then(r=>r.json()),fetch('./landmarks/eidgah-canopy.json').then(r=>r.json()),fetch('./landmarks/stadium-canopy.json').then(r=>r.json()),fetch('./landmarks/stadium-layout.json').then(r=>r.json()),fetch('./landmarks/ksrtc-layout.json').then(r=>r.json()),fetch('./mountains.json').then(r=>r.ok?r.json():null).catch(()=>null),fetch("./mission1/street.json").then(r=>r.json()),fetch("./landmarks/stadium-context.json").then(r=>r.json()),fetch("./landmarks/stadium-context-canopy.json").then(r=>r.json()),fetch("./landmarks/kuvempu-canopy.json").then(r=>r.json()),fetch("./mission1/street-detail-roofs.json").then(r=>r.json()),fetch("./mission1/street-detail-fronts.json").then(r=>r.json()),fetch("./mission1/street-detail-canopy.json").then(r=>r.json()),fetch("./landmarks/antaragange-context.json").then(r=>r.json()),fetch("./landmarks/amarapete-context.json").then(r=>r.json()),fetch("./landmarks/bilal-layout.json").then(r=>r.json()),fetch("./landmarks/amarapete-temple.json").then(r=>r.json())
+ asset('./kolar.json'), asset('./lots.bin','arrayBuffer'),asset('./places.json'),
+ asset('./pilot/buildings.json'),asset('./pilot/pins.json'),
+ asset('./pilot/canopy.json'),asset('./pilot/conflicts.json'),asset('./city.json'),asset('./landmarks/eidgah-canopy.json'),asset('./landmarks/stadium-canopy.json'),asset('./landmarks/stadium-layout.json'),asset('./landmarks/ksrtc-layout.json'),asset('./mountains.json').catch(()=>null),asset('./mission1/street.json'),asset('./landmarks/stadium-context.json'),asset('./landmarks/stadium-context-canopy.json'),asset('./landmarks/kuvempu-canopy.json'),asset('./mission1/street-detail-roofs.json'),asset('./mission1/street-detail-fronts.json'),asset('./mission1/street-detail-canopy.json'),asset('./landmarks/antaragange-context.json'),asset('./landmarks/amarapete-context.json'),asset('./landmarks/bilal-layout.json'),asset('./landmarks/amarapete-temple.json')
  ])
+ stages.assetsMs=Math.round(performance.now()-bootStart)
+ phase('Indexing map data and street geometry…',57);await yieldFrame()
  // SHOP-024 has a dedicated model at the split-level entrance.
  mission.fronts=detailFronts.fronts.filter(f=>f.ref!=='SHOP-024')
  mission.styles=detailFronts.styles;mission.billboards=detailFronts.billboards
@@ -32,8 +59,27 @@ async function start(){
  const streetBuildings=yardBuildings(pilotBuildings.concat(mission.buildings,stadiumContextBuildings(stadiumContext),antarDetail.buildings,amarapeteDetail.buildings,bilalBuildings))
  init(roads)
  const conflicts=new Set(hidden),canopy=samples.filter((sample,i)=>!conflicts.has(i)&&yardCanopy(sample)).concat(eidgahCanopy,stadiumCanopy.filter(p=>!onStadiumHardscape(p)),stadiumContextCanopy.filter(p=>!onStadiumHardscape(p,.5)),parkCanopy,detailCanopy,antarDetail.canopy,amarapeteDetail.canopy,bilalLayout.canopy)
- const draw=world(places,features,outerBuildings,new Int16Array(buffer),data,streetBuildings,canopy,city,stadiumLayout,busLayout,mountainData,mission),ctx=el('map').getContext('2d')
+ phase('Preparing your starting neighbourhood…',70);await yieldFrame()
+ const begin=performance.now()
+ const draw=world(places,features,outerBuildings,new Int16Array(buffer),data,streetBuildings,canopy,city,stadiumLayout,busLayout,mountainData,mission,{mode,context:gl,onPhase:message=>phase(message,75)}),ctx=el('map').getContext('2d')
+ stages.worldMs=Math.round(performance.now()-begin)
+ el('quality').onchange=e=>{saveMode(e.target.value);draw.setQuality(mode)}
+ el('boot-quality').onchange=e=>{saveMode(e.target.value);draw.setQuality(mode)}
+ let contextLost=false
+ document.addEventListener('kolar-context-lost',()=>{contextLost=true;failure('Graphics context lost. Try Low or Phone mode, then reload.')})
+ document.addEventListener('kolar-context-restored',()=>{contextLost=false;el('boot').hidden=true;el('boot-retry').hidden=true;last=performance.now();requestAnimationFrame(frame)})
+ phase('Finishing the first street…',92);await yieldFrame()
+ const perf=new URLSearchParams(location.search).has('perf')
+ if(perf)el('perf').hidden=false
+ // Local diagnostics only; not sent to a server.
+ window.kolarPerformance=()=>({...stages,...draw.metrics()})
+
  const keys={}
+ const skipIntro=()=>draw.skipIntro()
+ // Any gameplay input skips the camera reveal. No forced waits.
+ document.addEventListener('pointerdown',skipIntro,{once:true})
+ document.addEventListener('keydown',skipIntro,{once:true})
+
  let d,outbound,waiting,money=0
  try{money=Number(localStorage.chacha)||0}catch{}
  function panel(title,line,button){
@@ -146,19 +192,24 @@ async function start(){
  line([p,...path],'#ffca41',7);ctx.restore()
  ctx.fillStyle='white';ctx.beginPath();ctx.moveTo(128,110);ctx.lineTo(141,141);ctx.lineTo(128,136);ctx.lineTo(115,141);ctx.fill()
  }
- let last=performance.now(),updated=-500
+ let last=performance.now(),updated=-500,first=true
  function frame(now){
- const dt=Math.min(.1,(now-last)/1000);move(dt);last=now
+ if(contextLost)return
+ if(!first&&(document.hidden||document.querySelector('dialog').open)){last=now;requestAnimationFrame(frame);return}
+ const dt=Math.min(.1,Math.max(0,(now-last)/1000));move(dt);last=now
  if(now-updated>100){
  map();updated=now
  el('speed').textContent=Math.round(Math.abs(d.speed)*3.6)+' km/h'
  el('label').textContent=waiting?'KA-07 · AUTO CHACHA':!d.goal?'FREE DRIVE · ROAD WIDTH':d.assist?'HOLD GO · AUTO STEER':'MANUAL · STEER'
  }
- draw(d,dt);requestAnimationFrame(frame)
+ draw(d,dt)
+ if(first){first=false;stages.firstFrameMs=Math.round(performance.now()-bootStart);phase('Ready',100);el('boot').hidden=true;console.info('Kolar startup',stages)}
+ if(perf&&now-updated<18){const m=draw.metrics();el('perf').textContent=`Frame ${Math.round(dt*1000)} ms | ${m.drawCalls} draws | ${m.triangles} tris\n${m.textures} textures | ${m.geometries} geos | ${Math.round(m.resolution*100)}% scale\nStartup ${stages.firstFrameMs} ms | landmarks ${m.landmarks.resident}/${m.landmarks.total}`}
+ requestAnimationFrame(frame)
  }
  frame(last)
 }
 const study=new URLSearchParams(location.search).get('study')
 if(study==='dargah')preview()
 else if(['bilal','kalikamba'].includes(study))landmarkStudy(study).catch(e=>{console.error(e);document.querySelector('#study').textContent='Unable to load the landmark model.'})
-else start().catch(e=>{console.error(e);el('task').textContent='Check connection and WebGL 2 support'})
+else start().catch(e=>{console.error(e);failure(e.message||'Check connection and WebGL 2 support')})

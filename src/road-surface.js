@@ -237,10 +237,18 @@ export function roadSurface(scene){
   const m=new T.Mesh(new T.BufferGeometry(),mat)
   m.receiveShadow=true;m.castShadow=k==='kerbs';scene.add(m);meshes[k]=m
  }
- return (segments,allSegments)=>{
-  const buffers=buildRoadSurface(segments,allSegments)
-  for(const [k,g] of Object.entries(buffers)){
-   meshes[k].geometry.dispose();meshes[k].geometry=g
-  }
+ // Recent cells are immutable road geometry. Revisit without retriangulating;
+ // release the least recently used buffers to keep GPU/CPU memory bounded.
+ const cache=new Map(),capacity=6
+ let current=null
+ return (segments,allSegments,key)=>{
+  let buffers=key!=null?cache.get(key):null
+  if(!buffers)buffers=buildRoadSurface(segments,allSegments)
+  if(!current)for(const m of Object.values(meshes))m.geometry.dispose()
+  else if(![...cache.values()].includes(current)&&current!==buffers)for(const g of Object.values(current))g.dispose()
+  for(const [k,g] of Object.entries(buffers))meshes[k].geometry=g
+  current=buffers
+  if(key!=null){cache.delete(key);cache.set(key,buffers)}
+  while(cache.size>capacity){const first=cache.keys().next().value,old=cache.get(first);cache.delete(first);if(old!==current)for(const g of Object.values(old))g.dispose()}
  }
 }

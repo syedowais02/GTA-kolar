@@ -49,12 +49,35 @@ dialog button[aria-pressed=true]{color:#ffcf62;border-color:#ffd668}
 #study a,dialog a{position:static;pointer-events:auto;display:inline-block;color:#ffda81;background:#133738;padding:8px 12px;border-radius:14px;font-size:12px}
 #study a{float:right}
 #study span{position:absolute;bottom:0;left:0;background:#133738;color:white;padding:8px 12px;border-radius:12px;font-size:12px}
+/* Minimal, original title/boot presentation; no video download or remote fonts. */
+#boot{position:fixed;inset:0;z-index:5;background:radial-gradient(ellipse at 75% 25%,#35524c 0,#17282b 45%,#0d171b 100%);display:grid;align-items:center;justify-items:center;overflow:hidden;touch-action:auto}
+#boot[hidden]{display:none}
+#boot-art{position:absolute;inset:auto -4vw 0 auto;width:min(80vw,920px);height:min(85vh,800px);opacity:.43;pointer-events:none}
+#boot-card{position:relative;width:min(86vw,560px);padding:24px 0}
+#boot-kicker{font-size:11px;letter-spacing:.32em;text-transform:uppercase;color:#e4b568}
+#boot h1{font:900 clamp(58px,14vw,116px)/.82 system-ui;margin:18px 0;letter-spacing:-.07em;color:#fff0cf;text-shadow:0 7px 36px #0006}
+#boot h1 span{display:block;font-size:.42em;letter-spacing:.02em;color:#e8b759;margin-bottom:14px}
+#boot p{color:#c8d4cd;font-size:14px;line-height:1.7;max-width:320px}
+#boot-quality,#quality{background:#172b2e;color:#ffe8b3;border:1px solid #fff4;border-radius:9px;padding:8px;font:inherit;touch-action:auto;pointer-events:auto}
+#boot-card label{color:#efdaa8;font-size:12px;display:block;margin:22px 0 8px}
+#boot-track{height:4px;max-width:320px;background:#ffffff20;overflow:hidden;border-radius:8px;margin-top:28px}
+#boot-bar{height:100%;width:0;background:#e9bb62;border-radius:8px;transition:width .24s ease}
+#boot-note{margin-top:12px;font-size:12px;color:#b7c7c2;min-height:18px}
+#boot-retry{margin-top:18px;background:#e6b758;color:#17282b}
+#perf{display:none;position:fixed;bottom:100px;left:10px;z-index:3;padding:8px;color:#f7d78b;background:#102226e8;font:11px monospace;pointer-events:none;white-space:pre}
+#perf:not([hidden]){display:block}
+@media(max-width:600px){#boot-art{width:100vw;opacity:.29;right:-25vw}#boot-card{padding:15px 0}}
+@media(prefers-reduced-motion:reduce){#boot-bar{transition:none}}
 </style>
-<dialog><button id="local">Nearby</button> <button id="radius">500 m</button> <button id="city">All Kolar</button> <select id="visit" aria-label="Explore Kolar"><option value="">Explore…</option></select> <button id="close">Close</button><canvas id="overview"></canvas><label style="font-size:12px"><input id="lots" type="checkbox" checked> Show generated roadside lots</label> <a href="?study=dargah" target="_blank" rel="noopener">Gumbaz 3D</a> <a href="?study=bilal" target="_blank" rel="noopener">Bilal &amp; dargah 3D</a> <a href="?study=kalikamba" target="_blank" rel="noopener">Kalikamba 3D</a><span id="info"></span><button id="jump" hidden>Drive here</button></dialog><canvas id="view"></canvas><div hidden id="study"><a href="./">Play game</a>Dargah Mohalla · Kolar<br>Dargah &amp; masjid<span>Drag to rotate · Approximate proportions and details · Approximate placement</span></div><main>
+<dialog><button id="local">Nearby</button> <button id="radius">500 m</button> <button id="city">All Kolar</button> <select id="visit" aria-label="Explore Kolar"><option value="">Explore…</option></select> <button id="close">Close</button><canvas id="overview"></canvas><label style="font-size:12px"><input id="lots" type="checkbox" checked> Show generated roadside lots</label> <a href="?study=dargah" target="_blank" rel="noopener">Gumbaz 3D</a> <a href="?study=bilal" target="_blank" rel="noopener">Bilal &amp; dargah 3D</a> <a href="?study=kalikamba" target="_blank" rel="noopener">Kalikamba 3D</a><label> Graphics <select id="quality" aria-label="Graphics quality"><option value="auto">Auto</option><option value="pc">PC / High</option><option value="phone">Phone</option><option value="low">Low</option></select></label><span id="info"></span><button id="jump" hidden>Drive here</button></dialog><canvas id="view"></canvas><div hidden id="study"><a href="./">Play game</a>Dargah Mohalla · Kolar<br>Dargah &amp; masjid<span>Drag to rotate · Approximate proportions and details · Approximate placement</span></div><main>
 <header><canvas id="map" width="256" height="256"></canvas><aside><small id="label">KA-07 · AUTO CHACHA</small><span id="task">Loading Kolar…</span></aside><aside><small>WALLET</small><span id="cash">₹0</span></aside></header>
 <button id="camera" title="Driver camera" aria-label="Switch camera" aria-pressed="false"><svg width="23" height="19" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 5h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="11" r="4"/></svg></button>
 <button id="mode" >Assisted</button><button id="reset" title="Return to Clock Tower">↺ Reset</button>
 <aside id="panel" hidden><small id="chapter"></small><span id="line"></span><button id="action"></button><button id="bridge">SH99 bridge</button><button id="roam">Free drive</button></aside>
 <footer><section><button data-key="left">◀</button><button data-key="right">▶</button></section><div id="speed"></div><section><button data-key="back">↓</button><button id="go" data-key="go">GO</button></section></footer>
 <a href="./pilot/index.html" target="_blank" rel="noopener">© OpenStreetMap contributors · Overture Maps Foundation · Meta/WRI · Copernicus · Credits</a></main>
-<script type="module" src="/src/game.js"></script></html>
+<div id="boot" role="status" aria-live="polite">
+<svg id="boot-art" viewBox="0 0 760 720" fill="none" aria-hidden="true"><defs><linearGradient id="towerfade" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f7d794"/><stop offset="1" stop-color="#46766a" stop-opacity=".1"/></linearGradient></defs><path d="M0 557L76 496 155 524 222 441 285 476 384 368 461 441 530 396 628 486 760 430V720H0Z" fill="#7a9a80" fill-opacity=".17"/><path d="M242 681h280M289 663h186V593H289zM312 590h140V466H312zM303 466h158v-24H303zM329 440h105V303H329zM319 303h125v-25H319zM338 276h87V185H338zM328 185h107v-18H328zM349 165C349 122 381 112 381 73c0 37 33 49 33 92zM381 73V51" stroke="url(#towerfade)" stroke-width="3"/><path d="M338 227h87M329 338h105M312 513h140M322 559h120M348 389v-31a33 33 0 0 1 66 0v31z" stroke="url(#towerfade)" stroke-width="2"/><circle cx="381.5" cy="226" r="27" stroke="#e9c47f" stroke-width="2"/><path d="M381.5 205v22l15 8M232 681h300" stroke="#e9c47f" stroke-width="2"/></svg>
+<div id="boot-card"><div id="boot-kicker">Karnataka · KA-07</div><h1><span>ಕೋಲಾರ</span>KOLAR.</h1><p>Real streets. Familiar corners. Your city, from the driver's seat.</p><label for="boot-quality">Graphics mode</label><select id="boot-quality"><option value="auto">Auto · recommended</option><option value="pc">PC / High</option><option value="phone">Phone · lighter</option><option value="low">Low · older devices</option></select><div id="boot-track"><div id="boot-bar"></div></div><div id="boot-note">Preparing the city…</div><button id="boot-retry" hidden>Reload game</button></div></div>
+<pre id="perf" hidden></pre>
+<script>if(new URLSearchParams(location.search).has("study"))document.getElementById("boot").hidden=true;</script><script type="module" src="/src/game.js"></script></html>

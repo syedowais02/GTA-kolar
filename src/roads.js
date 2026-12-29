@@ -8,6 +8,7 @@ export function nearby(p,r=1){
  return [...out]
 }
 export function init(roads){
+ graph.clear();grid.clear()
  function link(a,b){
  if(!graph.has(a+''))graph.set(a+'',{p:a,links:[]})
  graph.get(a+'').links.push([b+'',dist(a,b)])
@@ -29,28 +30,32 @@ export function gap(p,{a,b,length}){
  const t=((p[0]-a[0])*(b[0]-a[0])+(p[1]-a[1])*(b[1]-a[1]))/(length*length)
  return dist(p,mix(a,b,Math.max(0,Math.min(1,t))))
 }
+// Dijkstra frontier: a binary min-heap instead of a linear Set scan. Tie
+// order follows insertion order, so equal-cost routes stay deterministic.
+class MinHeap{
+ data=[]
+ less(a,b){return a.cost<b.cost||(a.cost===b.cost&&a.order<b.order)}
+ push(entry){const a=this.data;let i=a.length;a.push(entry);while(i){const p=(i-1)>>1;if(!this.less(a[i],a[p]))break;[a[i],a[p]]=[a[p],a[i]];i=p}}
+ pop(){const a=this.data,top=a[0],last=a.pop();if(a.length){a[0]=last;let i=0;while(true){const l=i*2+1,r=l+1;let next=i;if(l<a.length&&this.less(a[l],a[next]))next=l;if(r<a.length&&this.less(a[r],a[next]))next=r;if(next===i)break;[a[i],a[next]]=[a[next],a[i]];i=next}}return top}
+ get size(){return this.data.length}
+}
 export function route(p,target){
- // Seed both ends of the actual road under the auto. A nearby node
- // on the other side of a median can belong to a different street.
+ // Seed both ends of the actual road under the auto. A nearby node on the
+ // other side of a median can belong to a different street.
  let segment,best=Infinity
- for(const s of nearby(p)){
-  const d=gap(p,s)
-  if(d<best){segment=s;best=d}
- }
+ for(const s of nearby(p)){const d=gap(p,s);if(d<best){segment=s;best=d}}
  if(!segment)return [p]
- const {a,b}=segment
- const prev=new Map(),cost=new Map([[a+'',dist(p,a)],[b+'',dist(p,b)]]),q=new Set(cost.keys())
- let end=a+''
+ const {a,b}=segment,prev=new Map(),cost=new Map(),order=new Map(),q=new MinHeap()
+ let serial=0,end=a+'',closest=dist(a,target)
+ function queue(k,d){if(!order.has(k))order.set(k,serial++);cost.set(k,d);q.push({k,cost:d,order:order.get(k)})}
+ queue(a+'',dist(p,a));queue(b+'',dist(p,b))
  while(q.size){
- let u
- for(const k of q)if(u===undefined||cost.get(k)<cost.get(u))u=k
- q.delete(u)
- if(dist(graph.get(u).p,target)<dist(graph.get(end).p,target))end=u
- for(const [k,d] of graph.get(u).links)if(cost.get(u)+d<(cost.get(k)??Infinity)){
- cost.set(k,cost.get(u)+d);prev.set(k,u);q.add(k)
- }
+  const {k:u,cost:d}=q.pop();if(cost.get(u)!==d)continue
+  const node=graph.get(u),targetDistance=dist(node.p,target)
+  if(targetDistance<closest){end=u;closest=targetDistance;if(closest===0)break}
+  for(const [k,w] of node.links)if(d+w<(cost.get(k)??Infinity)){prev.set(k,u);queue(k,d+w)}
  }
  const path=[]
- for(let k=end;k;k=prev.get(k))path.unshift(graph.get(k).p)
- return path
+ for(let k=end;k;k=prev.get(k))path.push(graph.get(k).p)
+ return path.reverse()
 }

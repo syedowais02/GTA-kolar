@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {createStreamer} from './streaming.js'
 import {terrainBase,terrainBounds} from './mb-terrain.js'
 import {campusOffset,campusBounds} from './campus-terrain.js'
 import {eastTerrainOffset,eastTerrainRegions} from './east-terrain.js'
@@ -33,17 +34,32 @@ export function splitLevelOffset(x,z){
  return -drop*ease((west-4)/14)*ease((x-64)/95)*(1-ease((north-10.7)/3.2))||0
 }
 export function grade(x,z){return terrainBase(x,z)+splitLevelOffset(x,z)+campusOffset(x,z)+eastTerrainOffset(x,z)}
-export function slopeGround(scene,material){
- for(const [a,b,c,d] of slopeRegions){
-  const g=new T.PlaneGeometry(b-a,d-c,Math.ceil((b-a)/2.5),Math.ceil((d-c)/2.5))
+export function slopeGround(scene,material,{streamed=false}={}){
+ function mesh(a,b,c,d,nx,nz){
+  const g=new T.PlaneGeometry(b-a,d-c,nx,nz)
   g.rotateX(-Math.PI/2).translate((a+b)/2,0,(c+d)/2)
   const pos=g.attributes.position
   for(let i=0;i<pos.count;i++)pos.setY(i,grade(pos.getX(i),pos.getZ(i))-.045)
   g.computeVertexNormals()
-  const surface=new T.Mesh(g,material)
-  surface.receiveShadow=true
-  scene.add(surface)
+  // Analytic finite-difference gradients avoid a normal seam where two
+  // independently generated tiles share an otherwise identical grid edge.
+  if(streamed){const normals=g.attributes.normal,v=new T.Vector3();for(let i=0;i<pos.count;i++){
+   const x=pos.getX(i),z=pos.getZ(i),h=.25
+   v.set(grade(x-h,z)-grade(x+h,z),2*h,grade(x,z-h)-grade(x,z+h)).normalize()
+   normals.setXYZ(i,v.x,v.y,v.z)
+  }}
+  const surface=new T.Mesh(g,material);surface.receiveShadow=true;return surface
  }
+ if(!streamed){for(const [a,b,c,d] of slopeRegions)scene.add(mesh(a,b,c,d,Math.ceil((b-a)/2.5),Math.ceil((d-c)/2.5)));return}
+ const entries=[]
+ for(const [i,[a,b,c,d]] of slopeRegions.entries()){
+  const nx=Math.ceil((b-a)/2.5),nz=Math.ceil((d-c)/2.5),sx=(b-a)/nx,sz=(d-c)/nz
+  for(let u=0;u<nx;u+=48)for(let v=0;v<nz;v+=48){
+   const w=Math.min(48,nx-u),h=Math.min(48,nz-v),l=a+u*sx,r=a+(u+w)*sx,t=c+v*sz,k=c+(v+h)*sz
+   entries.push({key:[i,u,v].join(),bounds:[l,r,t,k],build:()=>mesh(l,r,t,k,w,h)})
+  }
+ }
+ return createStreamer(scene,entries,{loadRadius:330,keepRadius:475,disposeMaterials:false})
 }
 
 // Subdivide the declining roads and follow both the longitudinal grade

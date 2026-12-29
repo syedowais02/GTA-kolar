@@ -1,0 +1,25 @@
+import {bilalLandmark,bilalBounds} from './bilal.js'
+import {amarapeteTempleLandmark,amarapeteTempleCenter} from './amarapete-temple.js'
+import {busStandLandmark,busStandCenter} from './busstand.js'
+import {stadiumLandmark,stadiumCenter} from './stadium.js'
+import {parkLandmark,parkBoundary} from './kuvempu-park.js'
+import {eidgahLandmark,eidgahOutline} from './eidgah.js'
+import {createStreamer} from './streaming.js'
+
+// The camera far plane is 250m. A 320m distance to each conservative
+// envelope also covers the third-person camera and the 64m update cell.
+// The bus and temple builders initialize local collider specs before
+// world.build's collision pass. Eviction never deletes source data.
+export function landmarkStreaming(scene,stadiumLayout,busLayout,mission){
+ const around=([x,z],r)=>[x-r,x+r,z-r,z+r]
+ const bounds=ring=>[Math.min(...ring.map(p=>p[0])),Math.max(...ring.map(p=>p[0])),Math.min(...ring.map(p=>p[1])),Math.max(...ring.map(p=>p[1]))]
+ const entries=[
+  {key:'eidgah',bounds:bounds(eidgahOutline),build:()=>eidgahLandmark(scene)},
+  {key:'stadium',bounds:around(stadiumCenter,140),build:()=>stadiumLandmark(scene,stadiumLayout)},
+  {key:'park',bounds:bounds(parkBoundary),build:()=>parkLandmark(scene)},
+  {key:'ksrtc',bounds:around(busStandCenter,116),build:()=>busStandLandmark(scene,busLayout)}
+ ]
+ if(mission.bilal)entries.push({key:'bilal',bounds:[bilalBounds[0],bilalBounds[2],bilalBounds[1],bilalBounds[3]],build:()=>bilalLandmark(scene,mission.bilal)})
+ if(mission.temple)entries.push({key:'temple',bounds:around(amarapeteTempleCenter,11),build:()=>amarapeteTempleLandmark(scene,mission.temple)})
+ return createStreamer(scene,entries,{loadRadius:320,keepRadius:540})
+}

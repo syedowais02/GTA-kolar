@@ -12,19 +12,32 @@ import {clearTrack} from './bridge.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {dist,gap} from './roads.js'
+import {spatialBuckets,createStreamer} from './streaming.js'
 
-export function footprints(scene,buildings){
- const shapes=[]
- for(const [points,h] of buildings){
-  // These compounds and the station are represented by separate models.
-  if([[-61.8,-32.1],[1361,-680.1],[705,936.4]].some(pt=>dist(pt,points[0])<.3))continue
-  const shape=new T.Shape(points.slice(0,-1).map(([x,z])=>new T.Vector2(x,-z)))
-  const geometry=new T.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false})
-  const [x,z]=points.reduce((acc,v)=>[acc[0]+v[0]/points.length,acc[1]+v[1]/points.length],[0,0])
-  shapes.push(geometry.rotateX(-Math.PI/2).translate(0,grade(x,z),0))
+export function footprints(scene,buildings,{streamed=false}={}){
+ const valid=buildings.filter(([points])=>![[-61.8,-32.1],[1361,-680.1],[705,936.4]].some(pt=>dist(pt,points[0])<.3))
+ const material=new T.MeshLambertMaterial({color:0xeacba6})
+ function batch(list){
+  const shapes=[]
+  for(const [points,h] of list){
+   const shape=new T.Shape(points.slice(0,-1).map(([x,z])=>new T.Vector2(x,-z)))
+   const geometry=new T.ExtrudeGeometry(shape,{depth:h,bevelEnabled:false})
+   const [x,z]=points.reduce((acc,v)=>[acc[0]+v[0]/points.length,acc[1]+v[1]/points.length],[0,0])
+   shapes.push(geometry.rotateX(-Math.PI/2).translate(0,grade(x,z),0))
+  }
+  const group=new T.Group()
+  if(shapes.length){const m=new T.Mesh(mergeGeometries(shapes),material);m.castShadow=m.receiveShadow=true;group.add(m);shapes.forEach(g=>g.dispose())}
+  return group
  }
- if(shapes.length)scene.add(new T.Mesh(mergeGeometries(shapes),new T.MeshLambertMaterial({color:0xeacba6})))
+ if(!streamed){scene.add(batch(valid));return}
+ const entries=spatialBuckets(valid,([points])=>points[0]).map(b=>{
+  // Actual polygon extent, not just the bucket's first point; retain large buildings.
+  const points=b.items.flatMap(([ring])=>ring),xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
+  return {...b,bounds:[Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)],build:()=>batch(b.items)}
+ })
+ return createStreamer(scene,entries,{loadRadius:330,keepRadius:480,disposeMaterials:false})
 }
+
 const types=['TEA STALL','BAKERY','MEDICAL STORE','FRUIT MARKET','TAILORS','GENERAL STORE','AUTO GARAGE','HOTEL','MOBILE STORE','PROVISION STORE']
 function facade(name,i){
  const c=document.createElement('canvas')
@@ -97,6 +110,7 @@ export function street(scene,lots,box,lines,canopy,areaAt,missionLot){
   }
   supports.set(sample,base)
  }
+ const canopyBuckets=spatialBuckets(canopy,p=>p,128)
  const paint=[0xe5a886,0x97c2b4,0xffda99,0xe5b7aa,0xdac4a0,0x99bbcd,0xefdfc0]
  return p=>{
   leaves.count=0;for(const shop of shops)shop.count=0
@@ -113,9 +127,9 @@ export function street(scene,lots,box,lines,canopy,areaAt,missionLot){
   }
   const local=lines.filter(s=>gap(p,s)<200)
   // Nearby canopy patches share the foliage draw call. No trunk collisions.
-  if(Math.hypot(...p)<1000){
+  {
    const range=Math.min(dist(p,stadiumCenter),dist(p,eidgahPoint))<190?235:150
-   const visible=canopy.filter(([x,z])=>(x-p[0])**2+(z-p[1])**2<range**2)
+   const visible=canopyBuckets.filter(({bounds:[l,r,t,b]})=>p[0]+range>=l&&p[0]-range<=r&&p[1]+range>=t&&p[1]-range<=b).flatMap(b=>b.items).filter(([x,z])=>(x-p[0])**2+(z-p[1])**2<range**2)
    visible.sort((a,b)=>dist(a,p)-dist(b,p))
    for(const sample of visible){
     const [x,z,h,r]=sample,baseGrade=grade(x,z)

@@ -2,6 +2,7 @@ import {grade} from './antaragange.js'
 import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {dist,mix,gap,nearby} from './roads.js'
+import {createStreamer,spatialBuckets} from './streaming.js'
 
 // Original texture palette, based on regional storefront materials rather
 // than any sampled photograph. Shop names are fictional scene labels.
@@ -85,45 +86,58 @@ function tile(g,f,i){
 }
 // Bounded texture pages avoid enormous atlases and repeatable square-window
 // blocks. Every selected facade bay follows a source polygon edge.
-export function missionStreet(scene,{fronts,buildings,route,scope=[],corridorWidth=62,billboards=[],tileScale=1}){
- const cols=4,rows=6,perPage=cols*rows
- for(let page=0;page<Math.ceil(fronts.length/perPage);page++){
-  const subset=fronts.slice(page*perPage,(page+1)*perPage)
-  const atlas=document.createElement('canvas');atlas.width=cols*512*tileScale;atlas.height=rows*256*tileScale
-  const g=atlas.getContext('2d'),planes=[]
-  for(const [j,f] of subset.entries()){
-   const [x,z]=f.p,base=grade(x,z),height=f.height??3
-   g.save();g.scale(tileScale,tileScale);g.translate(j%cols*512,Math.floor(j/cols)*256);tile(g,f,page*perPage+j);g.restore()
-   const plane=new T.PlaneGeometry(f.width-.06,height)
-   const uv=plane.attributes.uv
-   // Slight inward tile UV inset prevents adjacent-page colour bleeding.
-   for(let k=0;k<uv.count;k++)uv.setXY(k,(j%cols+(.001+.998*uv.getX(k)))/cols,
-       1-(Math.floor(j/cols)+1-(.001+.998*uv.getY(k)))/rows)
-   planes.push(plane.rotateY(f.yaw).translate(x+.072*Math.sin(f.yaw),height*.5+.025+base,z+.072*Math.cos(f.yaw)))
+export function missionStreet(scene,{fronts,buildings,route,scope=[],corridorWidth=62,billboards=[],tileScale=1},{streamed=false}={}){
+ const cols=4,perPage=24
+ function render(parent,items,boards){
+  for(let page=0;page<Math.ceil(items.length/perPage);page++){
+   const subset=items.slice(page*perPage,(page+1)*perPage),rows=Math.ceil(subset.length/cols)
+   const atlas=document.createElement('canvas');atlas.width=Math.min(cols,subset.length)*512*tileScale;atlas.height=rows*256*tileScale
+   const columns=Math.min(cols,subset.length),g=atlas.getContext('2d'),planes=[]
+   for(const [j,{f,i}] of subset.entries()){
+    const [x,z]=f.p,base=grade(x,z),height=f.height??3
+    g.save();g.scale(tileScale,tileScale);g.translate(j%cols*512,Math.floor(j/cols)*256);tile(g,f,i);g.restore()
+    const plane=new T.PlaneGeometry(f.width-.06,height)
+    const uv=plane.attributes.uv
+    for(let k=0;k<uv.count;k++)uv.setXY(k,(j%cols+(.001+.998*uv.getX(k)))/columns,
+        1-(Math.floor(j/cols)+1-(.001+.998*uv.getY(k)))/rows)
+    planes.push(plane.rotateY(f.yaw).translate(x+.072*Math.sin(f.yaw),height*.5+.025+base,z+.072*Math.cos(f.yaw)))
+   }
+   const map=new T.CanvasTexture(atlas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
+   if(planes.length){const mesh=new T.Mesh(mergeGeometries(planes),new T.MeshLambertMaterial({map}));mesh.receiveShadow=true;parent.add(mesh);planes.forEach(g=>g.dispose())}
   }
-  const map=new T.CanvasTexture(atlas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
-  if(planes.length){const mesh=new T.Mesh(mergeGeometries(planes),new T.MeshLambertMaterial({map}));mesh.receiveShadow=true;scene.add(mesh);planes.forEach(g=>g.dispose())}
+  for(const {f:b,i} of boards){
+   const c=document.createElement('canvas');c.width=512;c.height=256
+   const g=c.getContext('2d');g.fillStyle=['#ceae43','#276b91','#ba6a45'][i%3];g.fillRect(0,0,512,256)
+   g.fillStyle='#f6e7c7';g.fillRect(10,12,492,232)
+   g.fillStyle='#32465a';g.textAlign='center';g.font='bold 44px sans-serif'
+   g.fillText(['LOCAL MARKETS','CITY LIFE','SHOP & EAT'][i%3],256,104,470)
+   g.font='bold 24px sans-serif';g.fillText('KOLAR',256,170)
+   const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace
+   const board=new T.Mesh(new T.PlaneGeometry(b.width,b.width*.48),new T.MeshLambertMaterial({map:tex,side:T.DoubleSide}))
+   board.rotation.y=b.yaw;board.position.set(b.p[0],grade(...b.p)+b.height+2.25,b.p[1]);parent.add(board)
+  }
  }
- // Generic rooftop hoardings: original typography, frames sit on known
- // building footprints. The exact billboards are not geographical data.
- for(const [i,b] of billboards.entries()){
-  const c=document.createElement('canvas');c.width=512;c.height=256
-  const g=c.getContext('2d');g.fillStyle=['#ceae43','#276b91','#ba6a45'][i%3];g.fillRect(0,0,512,256)
-  g.fillStyle='#f6e7c7';g.fillRect(10,12,492,232)
-  g.fillStyle='#32465a';g.textAlign='center';g.font='bold 44px sans-serif'
-  g.fillText(['LOCAL MARKETS','CITY LIFE','SHOP & EAT'][i%3],256,104,470)
-  g.font='bold 24px sans-serif';g.fillText('KOLAR',256,170)
-  const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace
-  const board=new T.Mesh(new T.PlaneGeometry(b.width,b.width*.48),new T.MeshLambertMaterial({map:tex,side:T.DoubleSide}))
-  board.rotation.y=b.yaw;board.position.set(b.p[0],grade(...b.p)+b.height+2.25,b.p[1]);scene.add(board)
- }
+ const frontItems=fronts.map((f,i)=>({f,i})),boardItems=billboards.map((f,i)=>({f,i,board:true}))
+ let stream=null
+ if(streamed){
+  const entries=spatialBuckets(frontItems.concat(boardItems),v=>v.f.p).map(b=>({
+   ...b,build:()=>{const group=new T.Group();render(group,b.items.filter(v=>!v.board),b.items.filter(v=>v.board));return group}
+  }))
+  stream=createStreamer(scene,entries,{loadRadius:330,keepRadius:480})
+ }else render(scene,frontItems,boardItems)
  const bounds=buildings.map(([,,[ring]])=>{const x=ring.map(p=>p[0]),z=ring.map(p=>p[1]);return [Math.min(...x)-6,Math.max(...x)+6,Math.min(...z)-6,Math.max(...z)+6]})
  const streetEdge={a:[290,-467],b:[331,-515],length:Math.hypot(41,48)}
  const sections=(route||[]).slice(1).map((b,i)=>({a:route[i],b,length:dist(route[i],b)})).filter(s=>s.length>0)
  const inScope=(x,z)=>{let odd=false;for(let i=0;i<scope.length;i++){const [a,b]=scope[i],[c,d]=scope[(i+1)%scope.length];if((b>z)!==(d>z)&&x<a+(c-a)*(z-b)/(d-b))odd=!odd}return odd}
  const scopeEdges=scope.map((a,i)=>({a,b:scope[(i+1)%scope.length],length:dist(a,scope[(i+1)%scope.length])})).filter(e=>e.length>.01)
- return (x,z)=>inScope(x,z)||scopeEdges.some(e=>gap([x,z],e)<6)||sections.some(s=>gap([x,z],s)<corridorWidth+6)||gap([x,z],streetEdge)<8||Math.hypot(x-268,z+434)<8||
+ const mask=(x,z)=>inScope(x,z)||scopeEdges.some(e=>gap([x,z],e)<6)||sections.some(s=>gap([x,z],s)<corridorWidth+6)||gap([x,z],streetEdge)<8||Math.hypot(x-268,z+434)<8||
   Math.hypot(x-319.4,z+538.7)<18||bounds.some(([a,b,c,d])=>x>a&&x<b&&z>c&&z<d)
+ mask.stream=stream
+ mask.setTileScale=scale=>{
+  if(!stream||scale===tileScale)return false
+  tileScale=scale;stream.dispose();return true
+ }
+ return mask
 }
 
 export function routeDetails(p,box,{fronts,median,billboards=[],pavedAprons=false}){

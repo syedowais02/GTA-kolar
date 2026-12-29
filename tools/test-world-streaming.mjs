@@ -1,0 +1,51 @@
+// Exercise the actual world startup + Explore-equivalent jumps using real
+// Three.js meshes, source data and Driver, with a CPU-only renderer stub.
+// This does NOT measure GPU frame rate or validate shader compilation.
+import fs from 'node:fs'
+import assert from 'node:assert/strict'
+import {performance} from 'node:perf_hooks'
+import * as T from 'three'
+import {world} from '../src/world.js'
+import {Driver} from '../src/drive.js'
+import {init} from '../src/roads.js'
+import {grade} from '../src/antaragange.js'
+import {onStadiumHardscape} from '../src/stadium.js'
+import {stadiumContextBuildings} from '../src/stadium-frontage.js'
+import {yardBuildings,yardCanopy} from '../src/tankyard.js'
+import {bilalRoad} from '../src/bilal.js'
+import {amarapeteTempleRoad} from '../src/amarapete-temple.js'
+const load=p=>JSON.parse(fs.readFileSync('public/'+p))
+const ctx=new Proxy({}, {get:(o,k)=>o[k]??(()=>{}),set:(o,k,v)=>(o[k]=v,true)})
+const dom={addEventListener(){},setAttribute(){},checked:true,setPointerCapture(){},getContext:()=>ctx}
+globalThis.document={createElement:()=>({getContext:()=>ctx}),querySelector:()=>dom,getElementById:()=>dom,body:{classList:{toggle(){}}},dispatchEvent(){}}
+globalThis.window={addEventListener(){}}
+globalThis.innerWidth=1000;globalThis.innerHeight=650
+globalThis.matchMedia=()=>({matches:false})
+const [roads,places,features,buildings]=load('kolar.json'),lots=fs.readFileSync('public/lots.bin')
+const data=load('places.json'),pilot=load('pilot/buildings.json'),canopy=load('pilot/canopy.json'),conflicts=new Set(load('pilot/conflicts.json'))
+const city=load('city.json'),stadium=load('landmarks/stadium-layout.json'),bus=load('landmarks/ksrtc-layout.json'),mountain=load('mountains.json')
+const mission=load('mission1/street.json'),detail=load('mission1/street-detail-fronts.json')
+mission.fronts=detail.fronts.filter(f=>f.ref!=='SHOP-024');mission.styles=detail.styles;mission.billboards=detail.billboards
+mission.route=detail.route;mission.corridorWidth=detail.corridorWidth
+mission.buildings=mission.buildings.concat(load('mission1/street-detail-roofs.json').buildings)
+const antar=load('landmarks/antaragange-context.json'),amara=load('landmarks/amarapete-context.json')
+mission.antar={...antar,median:[],billboards:[],tileScale:.5};mission.amara={...amara,median:[],billboards:[],tileScale:.5,pavedAprons:true}
+const bilal=mission.bilal=load('landmarks/bilal-layout.json');mission.temple=load('landmarks/amarapete-temple.json')
+const removed=new Set([...antar.replaceOuter,...amara.replaceOuter,...bilal.replaceOuter])
+const outer=buildings.filter((_,i)=>!removed.has(i))
+const bilalBuildings=bilal.buildings.map(([id,h,r])=>[id,bilal.renderOverrides?.[id]?.height_m??h,r]).concat((bilal.visuallyCorroborated||[]).map(b=>[b.id,b.render_height_m,[b.ring]]))
+const roofs=yardBuildings(pilot.concat(mission.buildings,stadiumContextBuildings(load('landmarks/stadium-context.json')),antar.buildings,amara.buildings,bilalBuildings))
+const trees=canopy.filter((p,i)=>!conflicts.has(i)&&yardCanopy(p)).concat(load('landmarks/eidgah-canopy.json'),load('landmarks/stadium-canopy.json').filter(p=>!onStadiumHardscape(p)),load('landmarks/stadium-context-canopy.json').filter(p=>!onStadiumHardscape(p,.5)),load('landmarks/kuvempu-canopy.json'),load('mission1/street-detail-canopy.json'),antar.canopy,amara.canopy,bilal.canopy)
+let renders=0,size
+const rendererFactory=options=>({domElement:options.canvas,shadowMap:{},info:{render:{calls:0,triangles:0},memory:{geometries:0,textures:0}},setPixelRatio(){},setSize(w,h){size=[w,h]},render(scene,camera){renders++;assert.ok(scene instanceof T.Scene&&camera instanceof T.PerspectiveCamera);assert.ok(camera.position.toArray().every(Number.isFinite));scene.updateMatrixWorld(true)}})
+init(roads)
+const t=performance.now(),draw=world(places,features,outer,new Int16Array(lots.buffer,lots.byteOffset,lots.byteLength/2),data,roofs,trees,city,stadium,bus,mountain,mission,{rendererFactory})
+const d=new Driver();draw(d,0);const first=performance.now()-t
+assert.equal(renders,1);assert.ok(draw.metrics().landmarks.resident<6)
+draw.skipIntro();draw.setQuality('phone');assert.ok(size[0]<1000&&!draw.metrics().shadows)
+for(const p of [[234,-546],[-305.1,-465.7],amarapeteTempleRoad,bilalRoad,[-29.6,9.1]]){
+ const e=new Driver();e.p=p;e.height=grade(...p);draw(e,1/60)
+ assert.ok(draw.metrics().terrain.resident<=draw.metrics().terrain.total)
+}
+assert.equal(renders,6);assert.ok(draw.metrics().landmarks.evictions>0)
+console.log('Full CPU world smoke: first frame submission',Math.round(first),'ms; five teleports, intro skip, quality switch and evictions passed (no GPU).')

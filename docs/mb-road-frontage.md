@@ -72,3 +72,45 @@ The regression checks source identities, unique invented signage, physical
 road clearance, bounded lot suppression, finite geometry and historical
 canopy exclusion. The original driver route and graph remain; no navigation
 to unverified stores or new driveway access is asserted.
+
+## Road-facing pass (Dec 30)
+
+The scope is only the immediate 26 m corridor on both sides, clipped to
+actual road and roof geometry. [MB Road roadside layer](../public/mission1/mb-roadside.json)
+contains 74 left/right first-row frontage records, 71 clipped patches
+(210 triangles), and 38 source-frontage apron locations. These are a
+bounded inventory, not a verified modern door-by-door survey. The
+2021 ESA WorldCover v200 10 m model has genuine tree, grass, crop and
+bare-ground classes; after clipping roads, roofs, Clock Tower, bespoke
+yard/shops, bank and bus-station bounds, those classes guide ground
+materials. The classified crop pixels do not establish active current
+fields or individual field borders. Refer to the [dataset and licence](https://doi.org/10.5281/zenodo.7254221);
+© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel
+data (2021) processed by ESA WorldCover consortium; CC BY 4.0.
+OpenStreetMap and Overture footprint/road data remain ODbL 1.0.
+
+Commercial frontage apron patches, fictional signs and small crates,
+placards and scattered litter are original scenic dressing, not
+surveyed shop inventories or real garbage dumps. The January 19 2025
+Vijayavani report distinguishes the waste at the **old** bus stand tower
+from Clock Tower circle, which it describes as clean. There is no
+verified current dump location on this route. We do not invent one or
+put waste at the Clock Tower. The 2018 and 2025 bus-station footage
+supports the already-modelled maroon shelter, platform, vendors and
+vehicle frontage. No new deep neighbourhood structures.
+
+Outdoor advertising inventory:
+[10xmt Kolar](https://10xmt.com/City/Kolar) lists near-KSRTC/M.B. Road
+hoardings 1710 (60 × 20 ft) and 2212 (15 × 20 ft). Those dimensions and
+locality inform two fictional panels on source roofs, not verified
+advertiser roof assignments. The photos are reference only; ad artwork
+is original, not copied. No Google Street View pixels or road geometry
+are redistributed. Fresh Street View access was blocked by a challenge;
+earlier dated street observations and licensed source geometry were used
+instead. Exact current frontages, litter, hoarding hosts and crop status
+remain field-check items.
+
+Browser budget: one merged mesh per surface kind, modest 210 source
+ground triangles, existing shared material textures, instanced small
+props only within the existing 150 m detail range, source temple streamed
+with the existing landmarks. No additional photo/model downloads.

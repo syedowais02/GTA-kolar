@@ -122,15 +122,27 @@ export function missionStreet(scene,{fronts,buildings,route,scope=[],corridorWid
    if(planes.length){const mesh=new T.Mesh(mergeGeometries(planes),new T.MeshLambertMaterial({map}));mesh.receiveShadow=true;parent.add(mesh);planes.forEach(g=>g.dispose())}
   }
   for(const {f:b,i} of boards){
-   const c=document.createElement('canvas');c.width=512;c.height=256
-   const g=c.getContext('2d');g.fillStyle=['#ceae43','#276b91','#ba6a45'][i%3];g.fillRect(0,0,512,256)
-   g.fillStyle='#f6e7c7';g.fillRect(10,12,492,232)
-   g.fillStyle='#32465a';g.textAlign='center';g.font='bold 44px sans-serif'
-   g.fillText(['LOCAL MARKETS','CITY LIFE','SHOP & EAT'][i%3],256,104,470)
-   g.font='bold 24px sans-serif';g.fillText('KOLAR',256,170)
+   const c=document.createElement('canvas');c.width=512;c.height=Math.round(512*(b.boardHeight??b.width*.48)/b.width)
+   const g=c.getContext('2d');const h=c.height
+   // Original fictional outdoor advertising; design varies by panel aspect
+   // and mixes typography with simple graphic motifs, not copied creative.
+   const palettes=[['#b56d38','#f5dfb9','#493226'],['#183f4b','#c9e0d6','#f5d991'],['#8c493d','#f2e6ce','#532d28'],['#323f58','#e9b44c','#fff6de'],['#e1cdac','#32645a','#332e27']]
+   const [bg,accent,ink]=palettes[i%palettes.length];g.fillStyle=bg;g.fillRect(0,0,512,h)
+   g.fillStyle=accent;g.fillRect(8,8,496,h-16)
+   const names=['MANGO MARKET','HILL CITY','CEDAR HOME','SILVER FERN','LITTLE PALM']
+   const subs=['Fresh finds every day','Your neighbourhood store','Furniture & home living','Styles for every day','Snacks · tea · meals']
+   const wide=h<220
+   g.fillStyle=bg;g.fillRect(16,16,wide?132:480,wide?h-32:h*.34)
+   g.fillStyle=ink;g.textAlign=wide?'left':'center';g.textBaseline='middle'
+   g.font='bold '+(wide?32:42)+'px sans-serif';g.fillText(names[i%names.length],wide?165:256,wide?h*.37:h*.49,wide?330:470)
+   g.font='bold '+(wide?18:24)+'px sans-serif';g.fillText(subs[i%subs.length],wide?165:256,wide?h*.68:h*.66,wide?330:460)
+   g.font='17px sans-serif';g.fillText('KOLAR',wide?165:256,wide?h*.86:h*.89)
+   g.save();g.translate(wide?82:256,wide?h/2:h*.19);g.fillStyle=accent
+   for(let k=0;k<5;k++){g.rotate(Math.PI*2/5);g.fillRect(-5,-38,10,29)}g.restore()
    const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace
-   const board=new T.Mesh(new T.PlaneGeometry(b.width,b.width*.48),new T.MeshLambertMaterial({map:tex,side:T.DoubleSide}))
-   board.rotation.y=b.yaw;board.position.set(b.p[0],grade(...b.p)+b.height+2.25,b.p[1]);parent.add(board)
+   const bh=b.boardHeight??b.width*.48,lift=b.lift??.85
+   const board=new T.Mesh(new T.PlaneGeometry(b.width,bh),new T.MeshLambertMaterial({map:tex,side:T.DoubleSide}))
+   board.rotation.y=b.yaw;board.position.set(b.p[0],grade(...b.p)+b.height+lift+bh/2,b.p[1]);parent.add(board)
   }
  }
  const frontItems=fronts.map((f,i)=>({f,i})),boardItems=billboards.map((f,i)=>({f,i,board:true}))
@@ -245,11 +257,13 @@ export function routeDetails(p,box,{fronts,median,billboards=[],pavedAprons=fals
  // clutter and an obstructed junction. Retain the actual mapped frontages.
  for(const b of billboards){
   if(dist(p,b.p)>145)continue
-  const [x,z]=b.p,y=grade(...b.p)+b.height,c=Math.cos(b.yaw),s=Math.sin(b.yaw)
+  const [x,z]=b.p,y=grade(...b.p)+b.height,c=Math.cos(b.yaw),s=Math.sin(b.yaw),bh=b.boardHeight??b.width*.48,lift=b.lift??.85
   for(const side of [-1,1]){
    const u=side*b.width*.36
-   box(x+c*u,y+1.15,z-s*u,.105,2.3,.105,0x666563,b.yaw,0,false)
+   box(x+c*u,y+(lift+bh)*.5,z-s*u,.12,lift+bh,.14,0x666563,b.yaw,0,false)
+   box(x+c*u,y+lift*.48,z-s*u,.18,lift,.72,0x6d665b,b.yaw,0,false)
   }
+  for(const yy of [lift,lift+bh])box(x,y+yy,z,b.width,.11,.13,0x6e695f,b.yaw,0,false)
  }
  for(const [i,[a,b]] of median.entries()){
   if(dist(a,p)>195)continue

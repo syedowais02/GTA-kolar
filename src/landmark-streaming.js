@@ -1,3 +1,4 @@
+import {gangammaLandmark,gangammaCenter} from './gangamma-temple.js'
 import {bilalLandmark,bilalBounds} from './bilal.js'
 import {amarapeteTempleLandmark,amarapeteTempleCenter} from './amarapete-temple.js'
 import {busStandLandmark,busStandCenter} from './busstand.js'
@@ -22,5 +23,6 @@ export function landmarkStreaming(scene,stadiumLayout,busLayout,mission,textures
  ]
  if(mission.bilal)entries.push({key:'bilal',bounds:[bilalBounds[0],bilalBounds[2],bilalBounds[1],bilalBounds[3]],build:()=>bilalLandmark(scene,mission.bilal)})
  if(mission.temple)entries.push({key:'temple',bounds:around(amarapeteTempleCenter,11),build:()=>amarapeteTempleLandmark(scene,mission.temple)})
+ if(mission.gangamma)entries.push({key:'gangamma',bounds:around(gangammaCenter,9),build:()=>gangammaLandmark(scene,mission.gangamma)})
  return createStreamer(scene,entries.map(e=>({...e,build:()=>finishLandmark(e.build(),textures)})),{loadRadius:320,keepRadius:540})
 }

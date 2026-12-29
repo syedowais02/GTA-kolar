@@ -12,6 +12,7 @@ import {grade} from '../src/antaragange.js'
 import {onStadiumHardscape} from '../src/stadium.js'
 import {stadiumContextBuildings} from '../src/stadium-frontage.js'
 import {yardBuildings,yardCanopy} from '../src/tankyard.js'
+import {gangammaRoad} from '../src/gangamma-temple.js'
 import {bilalRoad} from '../src/bilal.js'
 import {amarapeteTempleRoad} from '../src/amarapete-temple.js'
 const load=p=>JSON.parse(fs.readFileSync('public/'+p))
@@ -25,7 +26,7 @@ const [roads,places,features,buildings]=load('kolar.json'),lots=fs.readFileSync(
 const data=load('places.json'),pilot=load('pilot/buildings.json'),canopy=load('pilot/canopy.json'),conflicts=new Set(load('pilot/conflicts.json'))
 const city=load('city.json'),stadium=load('landmarks/stadium-layout.json'),bus=load('landmarks/ksrtc-layout.json'),mountain=load('mountains.json')
 const mission=load('mission1/street.json'),detail=load('mission1/street-detail-fronts.json')
-mission.fronts=detail.fronts.filter(f=>f.ref!=='SHOP-024');mission.styles=detail.styles;mission.billboards=detail.billboards
+mission.fronts=detail.fronts.filter(f=>f.ref!=='SHOP-024');mission.styles=detail.styles;mission.mbRoadside=load('mission1/mb-roadside.json');mission.billboards=detail.billboards.concat(mission.mbRoadside.boards);mission.gangamma=load('landmarks/gangamma-temple.json')
 mission.route=detail.route;mission.corridorWidth=detail.corridorWidth
 mission.buildings=mission.buildings.concat(load('mission1/street-detail-roofs.json').buildings)
 const antar=load('landmarks/antaragange-context.json'),amara=load('landmarks/amarapete-context.json')
@@ -48,9 +49,9 @@ const t=performance.now(),draw=world(places,features,outer,new Int16Array(lots.b
 const d=new Driver();draw(d,0);const first=performance.now()-t
 assert.equal(renders,1);assert.ok(verifiedShader);assert.ok(draw.metrics().landmarks.resident<6)
 draw.skipIntro();draw.setQuality('phone');assert.ok(size[0]<1000&&!draw.metrics().shadows)
-for(const p of [[234,-546],[-305.1,-465.7],amarapeteTempleRoad,bilalRoad,[-29.6,9.1]]){
+for(const p of [[234,-546],[-305.1,-465.7],amarapeteTempleRoad,gangammaRoad,bilalRoad,[-29.6,9.1]]){
  const e=new Driver();e.p=p;e.height=grade(...p);draw(e,1/60)
  assert.ok(draw.metrics().terrain.resident<=draw.metrics().terrain.total)
 }
-assert.equal(renders,6);assert.ok(draw.metrics().landmarks.evictions>0)
-console.log('Full CPU world smoke: first frame submission',Math.round(first),'ms; five teleports, intro skip, quality switch and evictions passed (no GPU).')
+assert.equal(renders,7);assert.ok(draw.metrics().landmarks.evictions>0)
+console.log('Full CPU world smoke: first frame submission',Math.round(first),'ms; six teleports, intro skip, quality switch and evictions passed (no GPU).')

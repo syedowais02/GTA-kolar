@@ -1,3 +1,5 @@
+import {gangammaCollisions,gangammaReserved} from './gangamma-temple.js'
+import {mbRoadsideSurface,mbRoadsideDetails} from './mb-roadside.js'
 import {bilalCollisions,bilalMask} from './bilal.js'
 import {amarapeteTempleCollisions,amarapeteTempleReserved} from './amarapete-temple.js'
 import {bankSign,bankStreet,underBank} from './bank.js'
@@ -146,9 +148,10 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  const baseStreetMask=missionStreet(scene,{...mission,tileScale:quality.shadows?1:.5},{streamed:true,art})
  const antarMask=mission.antar?missionStreet(scene,mission.antar,{streamed:true,art}):()=>false
  const amaraMask=mission.amara?missionStreet(scene,mission.amara,{streamed:true,art}):()=>false
- const populate=street(scene,lots,box,lines,canopy.filter(clearFrontages),districts(scene,areas),(x,z)=>baseStreetMask(x,z)||antarMask(x,z)||amaraMask(x,z)||bilalMask(x,z)||amarapeteTempleReserved(x,z),{high:quality.shadows})
+ const populate=street(scene,lots,box,lines,canopy.filter(clearFrontages),districts(scene,areas),(x,z)=>baseStreetMask(x,z)||antarMask(x,z)||amaraMask(x,z)||bilalMask(x,z)||amarapeteTempleReserved(x,z)||gangammaReserved(x,z),{high:quality.shadows})
  const light=daylight(scene,renderer,city,mat,groundPatch.material,fieldSurface(scene),textures)
  renderer.shadowMap.enabled=quality.shadows
+ mbRoadsideSurface(scene,mission.mbRoadside,textures)
  const drawRoads=roadSurface(scene,textures)
  const animate=activity(scene)
  let last=''
@@ -183,10 +186,12 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  parkCollisions(p,scenery)
  if(mission.bilal)bilalCollisions(p,mission.bilal,scenery)
  if(mission.temple)amarapeteTempleCollisions(p,scenery)
+ if(mission.gangamma)gangammaCollisions(p,scenery,mission.gangamma)
  busStandCollisions(p,scenery)
  buildUnderpass(p,box)
  divider(p,box)
  routeDetails(p,box,{...mission,pavedAprons:true,realArt:!!art?.shops})
+ mbRoadsideDetails(p,box,mission.mbRoadside,quality.shadows)
  if(mission.antar)routeDetails(p,box,{...mission.antar,realArt:!!art?.shops})
  if(mission.amara)routeDetails(p,box,{...mission.amara,realArt:!!art?.shops})
  bankStreet(p,box)

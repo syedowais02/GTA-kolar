@@ -27,7 +27,7 @@ async function start(){
  const gl=el('view').getContext('webgl2',{alpha:true,depth:true,stencil:false,antialias:!matchMedia('(pointer: coarse)').matches,powerPreference:'high-performance',preserveDrawingBuffer:false})
  if(!gl){failure('WebGL 2 is unavailable. Enable hardware acceleration in your browser, then reload.');return}
  let loaded=0,failed=false
- const count=24
+ const count=26
  phase('Loading the map and terrain…',5)
  async function asset(path,kind='json'){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),60000)
@@ -40,26 +40,26 @@ async function start(){
  }
 
  const artPromise=loadCityArt()
- const [[roads,places,features,buildings],buffer,data,pilotBuildings,pins,samples,hidden,city,eidgahCanopy,stadiumCanopy,stadiumLayout,busLayout,mountainData,mission,stadiumContext,stadiumContextCanopy,parkCanopy,detailRoofs,detailFronts,detailCanopy,antarDetail,amarapeteDetail,bilalLayout,templeLayout]=await Promise.all([
+ const [[roads,places,features,buildings],buffer,data,pilotBuildings,pins,samples,hidden,city,eidgahCanopy,stadiumCanopy,stadiumLayout,busLayout,mountainData,mission,stadiumContext,stadiumContextCanopy,parkCanopy,detailRoofs,detailFronts,detailCanopy,antarDetail,amarapeteDetail,bilalLayout,templeLayout,mbRoadside,gangammaLayout]=await Promise.all([
  asset('./kolar.json'), asset('./lots.bin','arrayBuffer'),asset('./places.json'),
  asset('./pilot/buildings.json'),asset('./pilot/pins.json'),
- asset('./pilot/canopy.json'),asset('./pilot/conflicts.json'),asset('./city.json'),asset('./landmarks/eidgah-canopy.json'),asset('./landmarks/stadium-canopy.json'),asset('./landmarks/stadium-layout.json'),asset('./landmarks/ksrtc-layout.json'),asset('./mountains.json').catch(()=>null),asset('./mission1/street.json'),asset('./landmarks/stadium-context.json'),asset('./landmarks/stadium-context-canopy.json'),asset('./landmarks/kuvempu-canopy.json'),asset('./mission1/street-detail-roofs.json'),asset('./mission1/street-detail-fronts.json'),asset('./mission1/street-detail-canopy.json'),asset('./landmarks/antaragange-context.json'),asset('./landmarks/amarapete-context.json'),asset('./landmarks/bilal-layout.json'),asset('./landmarks/amarapete-temple.json')
+ asset('./pilot/canopy.json'),asset('./pilot/conflicts.json'),asset('./city.json'),asset('./landmarks/eidgah-canopy.json'),asset('./landmarks/stadium-canopy.json'),asset('./landmarks/stadium-layout.json'),asset('./landmarks/ksrtc-layout.json'),asset('./mountains.json').catch(()=>null),asset('./mission1/street.json'),asset('./landmarks/stadium-context.json'),asset('./landmarks/stadium-context-canopy.json'),asset('./landmarks/kuvempu-canopy.json'),asset('./mission1/street-detail-roofs.json'),asset('./mission1/street-detail-fronts.json'),asset('./mission1/street-detail-canopy.json'),asset('./landmarks/antaragange-context.json'),asset('./landmarks/amarapete-context.json'),asset('./landmarks/bilal-layout.json'),asset('./landmarks/amarapete-temple.json'),asset('./mission1/mb-roadside.json'),asset('./landmarks/gangamma-temple.json')
  ])
  const art=await artPromise
  stages.assetsMs=Math.round(performance.now()-bootStart)
  phase('Indexing map data and street geometry…',57);await yieldFrame()
  // SHOP-024 has a dedicated model at the split-level entrance.
  mission.fronts=detailFronts.fronts.filter(f=>f.ref!=='SHOP-024')
- mission.styles=detailFronts.styles;mission.billboards=detailFronts.billboards
+ mission.styles=detailFronts.styles;mission.billboards=detailFronts.billboards.concat(mbRoadside.boards);mission.mbRoadside=mbRoadside
  mission.route=detailFronts.route;mission.corridorWidth=detailFronts.corridorWidth
  mission.buildings=mission.buildings.concat(detailRoofs.buildings)
  mission.antar={...antarDetail,median:[],billboards:[],tileScale:.5}
  mission.amara={...amarapeteDetail,median:[],billboards:[],tileScale:.5,pavedAprons:true}
- mission.bilal=bilalLayout;mission.temple=templeLayout
- const replaced=new Set([...antarDetail.replaceOuter,...amarapeteDetail.replaceOuter,...bilalLayout.replaceOuter])
+ mission.bilal=bilalLayout;mission.temple=templeLayout;mission.gangamma=gangammaLayout
+ const replaced=new Set([...antarDetail.replaceOuter,...amarapeteDetail.replaceOuter,...bilalLayout.replaceOuter,...gangammaLayout.replaceOuter])
  const outerBuildings=buildings.filter((_,i)=>!replaced.has(i))
  const bilalBuildings=bilalLayout.buildings.map(([id,h,r])=>[id,bilalLayout.renderOverrides?.[id]?.height_m??h,r]).concat((bilalLayout.visuallyCorroborated||[]).map(b=>[b.id,b.render_height_m,[b.ring]]))
- const streetBuildings=yardBuildings(pilotBuildings.concat(mission.buildings,stadiumContextBuildings(stadiumContext),antarDetail.buildings,amarapeteDetail.buildings,bilalBuildings))
+ const streetBuildings=yardBuildings(pilotBuildings.concat(mission.buildings,stadiumContextBuildings(stadiumContext),antarDetail.buildings,amarapeteDetail.buildings,bilalBuildings,gangammaLayout.context))
  init(roads)
  const conflicts=new Set(hidden),canopy=samples.filter((sample,i)=>!conflicts.has(i)&&yardCanopy(sample)).concat(eidgahCanopy,stadiumCanopy.filter(p=>!onStadiumHardscape(p)),stadiumContextCanopy.filter(p=>!onStadiumHardscape(p,.5)),parkCanopy,detailCanopy,antarDetail.canopy,amarapeteDetail.canopy,bilalLayout.canopy)
  phase('Preparing your starting neighbourhood…',70);await yieldFrame()
@@ -109,7 +109,7 @@ async function start(){
   waiting=false
  }
  el('reset').onclick=reset
- const landmarkMapBuildings=Object.values(bilalLayout.landmarks).map(b=>[b.id,b.height_m,[b.ring]]).concat([[templeLayout.buildingId,templeLayout.heightEstimateM,[templeLayout.ring]]])
+ const landmarkMapBuildings=Object.values(bilalLayout.landmarks).map(b=>[b.id,b.height_m,[b.ring]]).concat([[templeLayout.buildingId,templeLayout.heightEstimateM,[templeLayout.ring]],[gangammaLayout.buildingId,gangammaLayout.heightEstimateM,[gangammaLayout.ring]]])
  setupMap(roads,features,streetBuildings.concat(landmarkMapBuildings),pins,canopy,city,data,outerBuildings,()=>d,([name,p,target])=>{
   d=new Driver();d.p=p;d.r=Math.atan2(p[0]-target[0],p[1]-target[1])
   if(p===fork||p===signalTurn){
@@ -214,5 +214,5 @@ async function start(){
 }
 const study=new URLSearchParams(location.search).get('study')
 if(study==='dargah')preview()
-else if(['bilal','kalikamba'].includes(study))landmarkStudy(study).catch(e=>{console.error(e);document.querySelector('#study').textContent='Unable to load the landmark model.'})
+else if(['bilal','kalikamba','gangamma'].includes(study))landmarkStudy(study).catch(e=>{console.error(e);document.querySelector('#study').textContent='Unable to load the landmark model.'})
 else start().catch(e=>{console.error(e);failure(e.message||'Check connection and WebGL 2 support')})

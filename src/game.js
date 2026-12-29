@@ -11,6 +11,7 @@ import {Driver,home,station} from './drive.js'
 import {setupMap} from './map.js'
 import {init,nearby,gap} from './roads.js'
 import {world} from './world.js'
+import {loadCityArt} from './city-art.js'
 const el=id=>document.getElementById(id)
 const bootStart=performance.now(),stages={}
 const phase=(text,percent)=>{el('boot-note').textContent=text;el('boot-bar').style.width=percent+'%'}
@@ -38,11 +39,13 @@ async function start(){
   finally{clearTimeout(timer);loaded++;if(!failed)phase('Loading map data '+loaded+' / '+count,5+loaded/count*45)}
  }
 
+ const artPromise=loadCityArt()
  const [[roads,places,features,buildings],buffer,data,pilotBuildings,pins,samples,hidden,city,eidgahCanopy,stadiumCanopy,stadiumLayout,busLayout,mountainData,mission,stadiumContext,stadiumContextCanopy,parkCanopy,detailRoofs,detailFronts,detailCanopy,antarDetail,amarapeteDetail,bilalLayout,templeLayout]=await Promise.all([
  asset('./kolar.json'), asset('./lots.bin','arrayBuffer'),asset('./places.json'),
  asset('./pilot/buildings.json'),asset('./pilot/pins.json'),
  asset('./pilot/canopy.json'),asset('./pilot/conflicts.json'),asset('./city.json'),asset('./landmarks/eidgah-canopy.json'),asset('./landmarks/stadium-canopy.json'),asset('./landmarks/stadium-layout.json'),asset('./landmarks/ksrtc-layout.json'),asset('./mountains.json').catch(()=>null),asset('./mission1/street.json'),asset('./landmarks/stadium-context.json'),asset('./landmarks/stadium-context-canopy.json'),asset('./landmarks/kuvempu-canopy.json'),asset('./mission1/street-detail-roofs.json'),asset('./mission1/street-detail-fronts.json'),asset('./mission1/street-detail-canopy.json'),asset('./landmarks/antaragange-context.json'),asset('./landmarks/amarapete-context.json'),asset('./landmarks/bilal-layout.json'),asset('./landmarks/amarapete-temple.json')
  ])
+ const art=await artPromise
  stages.assetsMs=Math.round(performance.now()-bootStart)
  phase('Indexing map data and street geometry…',57);await yieldFrame()
  // SHOP-024 has a dedicated model at the split-level entrance.
@@ -61,7 +64,7 @@ async function start(){
  const conflicts=new Set(hidden),canopy=samples.filter((sample,i)=>!conflicts.has(i)&&yardCanopy(sample)).concat(eidgahCanopy,stadiumCanopy.filter(p=>!onStadiumHardscape(p)),stadiumContextCanopy.filter(p=>!onStadiumHardscape(p,.5)),parkCanopy,detailCanopy,antarDetail.canopy,amarapeteDetail.canopy,bilalLayout.canopy)
  phase('Preparing your starting neighbourhood…',70);await yieldFrame()
  const begin=performance.now()
- const draw=world(places,features,outerBuildings,new Int16Array(buffer),data,streetBuildings,canopy,city,stadiumLayout,busLayout,mountainData,mission,{mode,context:gl,onPhase:message=>phase(message,75)}),ctx=el('map').getContext('2d')
+ const draw=world(places,features,outerBuildings,new Int16Array(buffer),data,streetBuildings,canopy,city,stadiumLayout,busLayout,mountainData,mission,{mode,context:gl,art,onPhase:message=>phase(message,75)}),ctx=el('map').getContext('2d')
  stages.worldMs=Math.round(performance.now()-begin)
  el('quality').onchange=e=>{saveMode(e.target.value);draw.setQuality(mode)}
  el('boot-quality').onchange=e=>{saveMode(e.target.value);draw.setQuality(mode)}

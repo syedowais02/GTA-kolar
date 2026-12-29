@@ -4,19 +4,21 @@ import {schoolContextIds} from './kuvempu-park.js'
 import {worshipOutline} from './passage.js'
 import * as T from 'three'
 import {dist,mix} from './roads.js'
+import {drawAtlasTile} from './city-art.js'
 
 // Each facade tile covers one bay and one storey. Roof UVs sample the plaster.
-function plaster(){
+function plaster(art){
  const c=document.createElement('canvas')
  c.width=c.height=256
  const g=c.getContext('2d')
  function rect(x,y,w,h,col){g.fillStyle=col;g.fillRect(x,y,w,h)}
- rect(0,0,256,256,'#fff')
+ if(!drawAtlasTile(g,art?.materials,2,0,0,256,256))rect(0,0,256,256,'#fff')
+ else {rect(0,0,256,256,'rgba(255,255,255,.26)')}
  rect(0,0,256,6,'#b6a89d')
  rect(0,6,256,21,'#dbd3c8')
  rect(0,235,256,12,'#d6cbbc')
  rect(61,65,145,131,'#a79a91')
- rect(55,57,144,132,'#68594b')
+ rect(55,57,144,132,'#5b5550')
  rect(62,64,130,118,'#304754')
  rect(62,64,130,22,'#16272e')
  rect(62,92,130,5,'#a8b6b7')
@@ -33,14 +35,14 @@ export const bazaar=[]
 const walls=[],roofDetails=[]
 // Main school block is corroborated by Overture education POI inside OSM way.
 export const motherSchoolId="osm:way/496076053"
-const motherCampusIds=new Set([motherSchoolId,"overture:7335ffab-b497-49b4-831d-7befcea6c82d","overture:befa99b4-1f48-4afc-8100-11dc37603574","overture:42ca59b0-d223-4932-bcd6-cd1f237bc6a0","overture:2764ca5e-b5e0-48ef-8ab1-c63ca3bace93"])
+export const motherCampusIds=new Set([motherSchoolId,"overture:7335ffab-b497-49b4-831d-7befcea6c82d","overture:befa99b4-1f48-4afc-8100-11dc37603574","overture:42ca59b0-d223-4932-bcd6-cd1f237bc6a0","overture:2764ca5e-b5e0-48ef-8ab1-c63ca3bace93"])
 const fronts=new Map([
  ['overture:7d15df31-6b15-4b48-ac1f-f4321e3b3769',[0,1]],
  ['overture:229a26ca-9aa4-442f-9896-af65c074cabb',[4,5,7]]
 ])
-export function pilot(scene,buildings,shops=new Set(),styles={}){
- const cells=new Map(),palette=[0xf4c491,0xe7debc,0xa1c9ba,0xfce6cb,0xe8b5a2,0xb7ccde,0xffdfae]
- const mat=new T.MeshLambertMaterial({map:plaster(),vertexColors:true,side:T.FrontSide})
+export function pilot(scene,buildings,shops=new Set(),styles={},art=null){
+ const cells=new Map(),palette=[0xe2d4b6,0xd6d4c6,0xc3d0c3,0xeae5d7,0xd0b0a1,0xbdc6cb,0xe1d6ad]
+ const mat=new T.MeshLambertMaterial({map:plaster(art),vertexColors:true,side:T.FrontSide})
  bazaar.length=walls.length=roofDetails.length=0
  for(const [id,estimate,[originalRing]] of buildings){
   const ring=originalRing.slice()
@@ -78,7 +80,7 @@ export function pilot(scene,buildings,shops=new Set(),styles={}){
    }
    const blank=length<2.4
    const U=blank ? .1 : u,V=blank ? .65 : v
-   function wall(pt,top,right){vertex(pt,top?h:0,blank||right?U:0,blank||top?V:0,top?1:.69)}
+   function wall(pt,top,right){vertex(pt,top?h:0,blank||right?U:0,blank||top?V:0,top?1:.82)}
    wall(a,false,false);wall(b,false,true);wall(b,true,true)
    wall(a,false,false);wall(b,true,true);wall(a,true,false)
    if(fronts.has(id)&&length>8&&a[1]+b[1]>-1){
@@ -179,7 +181,7 @@ export function trim(p,box){
   if(isShop)continue
   const floors=Math.max(1,Math.round(h/3.4))
   for(let f=1;f<floors;f++)beam(0,h*f/floors,.09,w,.17,.32,0xe8dbc2)
-  if(w>5){
+  if(w>5&&!style&&h<6){
    beam(-w*.29,1.1,.046,1.32,2.2,.1,0x624230)
    beam(-w*.29,2.28,.3,1.8,.13,.75,0xeee0c4)
    beam(-w*.29,.08,.28,1.77,.17,.58,0x988874)

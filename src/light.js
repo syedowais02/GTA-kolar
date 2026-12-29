@@ -2,7 +2,7 @@ import * as T from 'three'
 import campusCover from './campus-landcover-grid.json' with { type: 'json' }
 
 // Reuse a small sun shadow map while the player remains in the same block.
-export function daylight(scene,renderer,city,mat,patch,field){
+export function daylight(scene,renderer,city,mat,patch,field,textures={}){
  const sky=new T.Mesh(new T.SphereGeometry(212,32,20),new T.ShaderMaterial({
   side:T.BackSide,depthWrite:false,
   vertexShader:'varying vec3 ray; void main(){ray=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -10,23 +10,23 @@ export function daylight(scene,renderer,city,mat,patch,field){
   void main(){
    vec3 d=normalize(ray);
    float t=smoothstep(-.045,.55,d.y);
-   vec3 c=mix(vec3(1.,.735,.49),vec3(.129,.455,.75),pow(t,.52));
+   vec3 c=mix(vec3(.92,.87,.77),vec3(.22,.50,.76),pow(t,.61));
    float a=max(0.,dot(d,normalize(vec3(.96,.29,-.045))));
-   c+=vec3(1.,.63,.32)*(.56*pow(a,16.)+.82*pow(a,240.)+1.5*pow(a,2500.));
+   c+=vec3(1.,.78,.50)*(.22*pow(a,16.)+.35*pow(a,240.)+.55*pow(a,2500.));
    gl_FragColor=vec4(c,1.);
    #include <colorspace_fragment>
   }`
  }))
  sky.renderOrder=-1;scene.add(sky)
- scene.fog=new T.FogExp2(0xf6d8b7,.011)
- const sun=new T.DirectionalLight(0xffdeb2,2.85)
- const fill=new T.HemisphereLight(0xd9eaff,0xf0b08a,1.43)
+ scene.fog=new T.FogExp2(0xe3d9c3,.0075)
+ const sun=new T.DirectionalLight(0xffedda,2.15)
+ const fill=new T.HemisphereLight(0xe0ebf4,0xb0a18d,1.5)
  scene.add(sun,sun.target,fill)
  renderer.shadowMap.enabled=true
  renderer.shadowMap.type=T.PCFShadowMap
  renderer.shadowMap.autoUpdate=false
  sun.castShadow=true
- sun.shadow.mapSize.set(768,768)
+ sun.shadow.mapSize.set(1024,1024);sun.shadow.radius=1.8
  Object.assign(sun.shadow.camera,{left:-44,right:44,top:44,bottom:-44,near:1,far:160})
  sun.shadow.camera.updateProjectionMatrix()
  sun.shadow.normalBias=.075;sun.shadow.bias=-.00035
@@ -60,6 +60,8 @@ export function daylight(scene,renderer,city,mat,patch,field){
   const varying='varying vec3 pos; varying vec4 road;\n'
   shader.uniforms.soilKind={value:material===field?-2:-1}
   const instanced=material===mat
+  const hasArt=!!(textures.soil&&textures.asphalt&&textures.pavers&&textures.plaster)
+  if(hasArt){shader.uniforms.artSoil={value:textures.soil};shader.uniforms.artAsphalt={value:textures.asphalt};shader.uniforms.artPavers={value:textures.pavers};shader.uniforms.artPlaster={value:textures.plaster}}
   shader.vertexShader='uniform float soilKind;\n'+varying+(instanced?'attribute float surfaceWidth;\n':'')+
    shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
    #ifdef USE_INSTANCING
@@ -70,13 +72,14 @@ export function daylight(scene,renderer,city,mat,patch,field){
     pos=position;
     road=vec4(soilKind,0.,0.,0.);
    #endif`)
-  shader.fragmentShader='uniform sampler2D grain; uniform sampler2D campusCover; uniform float coverPatch; '+varying+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  shader.fragmentShader='uniform sampler2D grain; uniform sampler2D campusCover; uniform float coverPatch; '+(hasArt?'uniform sampler2D artSoil; uniform sampler2D artAsphalt; uniform sampler2D artPavers; uniform sampler2D artPlaster; ':'')+varying+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    vec2 uvw=pos.xz+vec2(.37,1.)*pos.y;
    float grainy=texture2D(grain,uvw*.21).r-.5;
    float grit=texture2D(grain,uvw*.017).r-.5;
    if(road.x==0.){
     diffuseColor.rgb*=1.+(pos.y<.04?1.:.28)*(.58*grainy+.22*grit);
-    if(pos.y>.08)diffuseColor.rgb*=.72+.28*smoothstep(.0,2.,pos.y);
+    if(pos.y>.08)diffuseColor.rgb*=.80+.20*smoothstep(.0,2.,pos.y);
+    ${hasArt?'vec3 wallSample=texture2D(artPlaster,uvw/2.7).rgb; diffuseColor.rgb*=mix(vec3(1.),min(vec3(1.2),wallSample*1.6),.24);':''}
    }else{
     // Broad clay patches, broken clods and flecks of pale gravel.
     vec2 soilUV=pos.xz;
@@ -86,6 +89,7 @@ export function daylight(scene,renderer,city,mat,patch,field){
     vec3 earth=mix(vec3(.265,.105,.05),vec3(.47,.245,.126),dry);
     earth*=1.+.57*grainy+.34*clods+.16*grit;
     earth+=vec3(.21,.165,.12)*smoothstep(.25,.47,grainy+.25*clods);
+    ${hasArt?'vec3 soilSample=texture2D(artSoil,soilUV/2.8).rgb; earth=mix(earth,soilSample,.82);':''}
     if(road.x<0.){
      if(coverPatch>.5 && pos.x>=-350. && pos.x<=-20. && pos.z>=-810. && pos.z<=-500.){
       vec2 cv=(pos.xz+vec2(355.,815.))/vec2(340.,320.);
@@ -93,6 +97,7 @@ export function daylight(scene,renderer,city,mat,patch,field){
       earth=mix(earth,vec3(.20,.245,.081)*(1.+.42*grainy+.27*grit),greenWeight);
      }
      diffuseColor.rgb=road.x< -1.5?mix(earth,diffuseColor.rgb,.55):earth;
+     ${hasArt?'if(road.x < -2.5) diffuseColor.rgb=texture2D(artPavers,soilUV/.92).rgb*.92;':''}
     }else{
      float edge=road.x*.5-abs(road.y);
      float dust=1.-smoothstep(-.07,.5,edge+.36*grit+.19*clods+.09*grainy);
@@ -106,7 +111,8 @@ export function daylight(scene,renderer,city,mat,patch,field){
      float fine=texture2D(grain,uvw*.75).r-.5;
      float repairs=smoothstep(-.16,.22,texture2D(grain,uvw*.006).r-.5+.37*clods);
      diffuseColor.rgb*=.91+.12*repairs+.24*grainy+.28*fine+.18*grit+.12*clay-.06*wear;
-     diffuseColor.rgb=mix(diffuseColor.rgb,earth,.72*dust+.04*dry);
+     ${hasArt?'diffuseColor.rgb=mix(diffuseColor.rgb,texture2D(artAsphalt,soilUV/3.2).rgb,.78);':''}
+     diffuseColor.rgb=mix(diffuseColor.rgb,earth,.36*dust+.02*dry);
     }
    }`)
  }

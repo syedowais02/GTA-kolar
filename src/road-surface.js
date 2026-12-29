@@ -28,10 +28,17 @@ function profile(s,p){
  const verge=stadium?clamp(northEdge-p[1]-s.w/2-shoulder-.4,.65,5.2):0
  return {shoulder,verge,curbSide:stadium?(northFacing?1:-1):0}
 }
-const colours={
+const baseColours={
  core:new T.Color(0x656563),inner:new T.Color(0x6a6a66),
  edge:new T.Color(0x82796d),dirt:new T.Color(0xb19c80),
  verge:new T.Color(0x88864d),kerb:new T.Color(0xb3afa0),
+ oldPaint:new T.Color(0xbeb8a1)
+}
+// Neutral tinted albedo rather than baking orange stripes into paved lanes.
+const photoColours={
+ core:new T.Color(0xd1d0cc),inner:new T.Color(0xc9c7c3),
+ edge:new T.Color(0xb8afa3),dirt:new T.Color(0xcfbfa8),
+ verge:new T.Color(0x929b76),kerb:new T.Color(0xd9d5cc),
  oldPaint:new T.Color(0xbeb8a1)
 }
 function meshBuffer(){
@@ -70,7 +77,8 @@ function fillCap(buffer,points,height,color){
  for(let i=1;i<h.length-1;i++)buffer.tri(vertex(h[0],height,color),vertex(h[i],height,color),vertex(h[i+1],height,color))
 }
 
-export function buildRoadSurface(segments,allSegments=segments){
+export function buildRoadSurface(segments,allSegments=segments,{photo=false}={}){
+ const colours=photo?photoColours:baseColours
  const asphalt=meshBuffer(),shoulders=meshBuffer(),kerbs=meshBuffer(),marks=meshBuffer()
  const nodes=new Map()
  for(const s of segments)for(const end of ['a','b']){
@@ -102,7 +110,7 @@ export function buildRoadSurface(segments,allSegments=segments){
    const crown=.018*clamp(Math.min(d-from,to-d)/1.5,0,1)
    // The road edge's last strip is dust-coloured but remains asphalt.
    const edgeWidth=Math.min(.29,half*.23),offsets=[-half,-half+edgeWidth,-half*.57,0,half*.57,half-edgeWidth,half]
-   const palette=atBazaar(s,mid)
+   const palette=photo?[colours.edge,colours.inner,colours.core,colours.inner,colours.core,colours.inner,colours.edge]:atBazaar(s,mid)
     ? [0xa8957f,0x9c8977,0x8f8275,0x958477,0x8f8275,0x9c8977,0xa8957f].map(c=>new T.Color(c))
     : antar.has(s.id)
     ? [0x9f8d7b,0x8c8177,0x777370,0x827971,0x777370,0x8c8177,0x9f8d7b].map(c=>new T.Color(c))
@@ -211,9 +219,10 @@ function aggregateTexture(){
  texture.generateMipmaps=true;texture.needsUpdate=true
  return texture
 }
-export function roadSurface(scene){
- const map=aggregateTexture()
+export function roadSurface(scene,textures={}){
+ const photo=!!textures.asphalt,map=textures.asphalt||aggregateTexture()
  const asphaltMat=new T.MeshLambertMaterial({vertexColors:true,map,side:T.DoubleSide})
+ asphaltMat.name='Asphalt · road material'
  // Low-frequency irregular repairs and tonal changes are independent of
  // road segment IDs; they never paint rectangle-shaped end-caps.
  asphaltMat.onBeforeCompile=s=>{
@@ -224,14 +233,28 @@ export function roadSurface(scene){
    float weatherPatch=smoothstep(-.24,.39,base);
    float narrow=1.-smoothstep(.025,.09,abs(sin(p.x*.81+p.y*.56+.28*sin(p.y*.74))));
    float fade=smoothstep(.56,1.1,sin(p.x*.43-p.y*.31)+sin(p.x*.14+p.y*.19)*.42);
-   diffuseColor.rgb*=.86+.18*weatherPatch;
+   diffuseColor.rgb*=.93+.14*weatherPatch;
    diffuseColor.rgb*=1.-narrow*fade*.07;
   `)
  }
  const mats={asphalt:asphaltMat,
-  shoulders:new T.MeshLambertMaterial({vertexColors:true,map,side:T.DoubleSide}),
-  kerbs:new T.MeshLambertMaterial({vertexColors:true,map,side:T.DoubleSide}),
-  marks:new T.MeshLambertMaterial({vertexColors:true,map,side:T.DoubleSide})}
+  shoulders:new T.MeshLambertMaterial({vertexColors:true,map:textures.soil||map,side:T.DoubleSide}),
+  kerbs:new T.MeshLambertMaterial({vertexColors:true,map:textures.pavers||map,side:T.DoubleSide}),
+  marks:new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})}
+ // In the documented paved Clock Tower forecourt, keep shoulders grey
+ // instead of rendering a continuous orange dirt band through the junction.
+ if(photo){
+  const m=mats.shoulders; m.onBeforeCompile=s=>{
+   s.uniforms.artPaved={value:textures.asphalt}
+   s.vertexShader='varying vec2 roadWorld;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nroadWorld=position.xz;')
+   s.fragmentShader='uniform sampler2D artPaved; varying vec2 roadWorld;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+    float paved=1.-smoothstep(30.,42.,length(roadWorld));
+    vec3 grey=texture2D(artPaved,roadWorld/3.2).rgb*.82;
+    diffuseColor.rgb=mix(diffuseColor.rgb,grey,paved);
+   `)
+  }
+ }
+ mats.shoulders.name='Weathered roadside shoulder';mats.kerbs.name='Concrete kerbs';mats.marks.name='Painted road markings'
  const meshes={}
  for(const [k,mat] of Object.entries(mats)){
   const m=new T.Mesh(new T.BufferGeometry(),mat)
@@ -243,7 +266,7 @@ export function roadSurface(scene){
  let current=null
  return (segments,allSegments,key)=>{
   let buffers=key!=null?cache.get(key):null
-  if(!buffers)buffers=buildRoadSurface(segments,allSegments)
+  if(!buffers)buffers=buildRoadSurface(segments,allSegments,{photo})
   if(!current)for(const m of Object.values(meshes))m.geometry.dispose()
   else if(![...cache.values()].includes(current)&&current!==buffers)for(const g of Object.values(current))g.dispose()
   for(const [k,g] of Object.entries(buffers))meshes[k].geometry=g

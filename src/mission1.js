@@ -3,6 +3,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {dist,mix,gap,nearby} from './roads.js'
 import {createStreamer,spatialBuckets} from './streaming.js'
+import {drawAtlasTile} from './city-art.js'
 
 // Original texture palette, based on regional storefront materials rather
 // than any sampled photograph. Shop names are fictional scene labels.
@@ -10,9 +11,24 @@ const signs=['#7f3930','#226c67','#275b9b','#ca742b','#704a88','#387e44','#bc423
 const walls=['#e5d3b6','#e6d1b5','#bacbc1','#e7d7c7','#d8c4ae','#d9d1c2','#eee2cb','#c6b9a7','#c5c5be']
 const shutters=['#bea16c','#ad5c3a','#8eaaa9','#c5b681','#9baea8','#84a3bf','#bbb5a4','#c7a94d','#798789']
 const groceries=['#ba5d34','#e1b650','#89af83','#ab443f','#527c85','#ebe1b5']
-function tile(g,f,i){
+function tile(g,f,i,art){
  const style=f.style??i%9,sign=signs[style%signs.length],wall=walls[style%walls.length],closed=shutters[style%shutters.length]
  const rect=(x,y,w,h,col)=>{g.fillStyle=col;g.fillRect(x,y,w,h)}
+ // Rich, original photographic-style generic texture samples rather than
+ // a whole flat cartoon shop. Names remain the game's fictional labels.
+ if(f.mode==='house'&&drawAtlasTile(g,art?.houses,style%4))return
+ const label=String(f.label||'').toLowerCase()
+ const shopTile=f.mode==='wood'||/timber|wood|furniture/.test(label)?3:f.mode==='shutter'?1:f.mode==='glass'||/electric|electronic|mobile|medical|pharmacy|office|bank|salon|repair|service/.test(label)?2:0
+ if(f.mode!=='house'&&f.mode!=='textile'&&art?.shops){
+  g.save();if(i%2){g.translate(512,0);g.scale(-1,1)}drawAtlasTile(g,art.shops,shopTile);g.restore()
+  // Keep the generated blank sign fascia visible; use a subtle tinted
+  // strip behind the fictional name, never an actual logo.
+  rect(5,3,502,51,'rgba(35,31,27,.20)')
+  g.fillStyle=shopTile===2?'#342d25':'#f4e9d6';g.textAlign='center';g.textBaseline='middle'
+  g.font='bold 27px sans-serif';g.fillText(f.name||f.label,256,21,474)
+  g.font='bold 13px sans-serif';g.fillText(f.label,256,42,474)
+  return
+ }
  rect(0,0,512,256,wall);rect(0,240,512,16,'#a59a88')
  // Subtle original plaster mottling without photo textures.
  for(let k=0;k<92;k++){const x=(k*73+i*37)%512,y=(k*131+i*19)%256;rect(x,y,4+k%13,1+k%8,k%2?'rgba(94,82,63,.065)':'rgba(255,255,255,.12)')}
@@ -86,7 +102,7 @@ function tile(g,f,i){
 }
 // Bounded texture pages avoid enormous atlases and repeatable square-window
 // blocks. Every selected facade bay follows a source polygon edge.
-export function missionStreet(scene,{fronts,buildings,route,scope=[],corridorWidth=62,billboards=[],tileScale=1},{streamed=false}={}){
+export function missionStreet(scene,{fronts,buildings,route,scope=[],corridorWidth=62,billboards=[],tileScale=1},{streamed=false,art=null}={}){
  const cols=4,perPage=24
  function render(parent,items,boards){
   for(let page=0;page<Math.ceil(items.length/perPage);page++){
@@ -95,7 +111,7 @@ export function missionStreet(scene,{fronts,buildings,route,scope=[],corridorWid
    const columns=Math.min(cols,subset.length),g=atlas.getContext('2d'),planes=[]
    for(const [j,{f,i}] of subset.entries()){
     const [x,z]=f.p,base=grade(x,z),height=f.height??3
-    g.save();g.scale(tileScale,tileScale);g.translate(j%cols*512,Math.floor(j/cols)*256);tile(g,f,i);g.restore()
+    g.save();g.scale(tileScale,tileScale);g.translate(j%cols*512,Math.floor(j/cols)*256);tile(g,f,i,art);g.restore()
     const plane=new T.PlaneGeometry(f.width-.06,height)
     const uv=plane.attributes.uv
     for(let k=0;k<uv.count;k++)uv.setXY(k,(j%cols+(.001+.998*uv.getX(k)))/columns,
@@ -140,13 +156,13 @@ export function missionStreet(scene,{fronts,buildings,route,scope=[],corridorWid
  return mask
 }
 
-export function routeDetails(p,box,{fronts,median,billboards=[],pavedAprons=false}){
+export function routeDetails(p,box,{fronts,median,billboards=[],pavedAprons=false,realArt=false}){
  for(const [i,f] of fronts.entries()){
   const {p:point,yaw:r,width:w,label}=f
   if(dist(point,p)>165)continue
   const [x,z]=point,c=Math.cos(r),s=Math.sin(r),height=f.height??3
   function part(u,y,v,width,h,d,col,pitch=0,solid=false){const xx=x+c*u+s*v,zz=z-s*u+c*v;box(xx,y+grade(x,z),zz,width,h,d,col,r,pitch,solid)}
-  const commercial=f.mode!=='house',color=parseInt(signs[(f.style??i)%9].slice(1),16)
+  const commercial=f.mode!=='house',color=new T.Color(parseInt(signs[(f.style??i)%9].slice(1),16)).lerp(new T.Color(0x736a5c),.32).getHex()
   if(pavedAprons&&commercial&&f.projection_clear){
    // Material-only thresholds/footway slabs along existing source
    // footprints. Each slab is checked at corners against every mapped
@@ -156,7 +172,7 @@ export function routeDetails(p,box,{fronts,median,billboards=[],pavedAprons=fals
     const corners=[[-hw,-hd],[-hw,hd],[hw,-hd],[hw,hd]].map(([u,d])=>[xx+c*u+s*d,zz-s*u+c*d])
     if(corners.some(q=>nearby(q).some(t=>gap(q,t)<t.w*.5+.3)))break
     const y=grade(xx,zz),pitch=-Math.atan2(grade(xx+s*.2,zz+c*.2)-grade(xx-s*.2,zz-c*.2),.4)
-    box(xx,y+.047,zz,w*.92,.087,.454,i%4===0?0xb4a195:0xa89c8b,r,pitch,false)
+    box(xx,y+.018,zz,w*.92,.034,.454,i%4===0?0xb4a195:0xa89c8b,r,pitch,false,-3)
    }
   }
   if(!commercial){
@@ -165,7 +181,7 @@ export function routeDetails(p,box,{fronts,median,billboards=[],pavedAprons=fals
   }
   // Raised thresholds and slim projecting frames, varied canopy/shutter
   // treatments, shelf depth and small goods counters in the visible bays.
-  part(0,height-.26,.08,w,.44,.13,color)
+  part(0,height-.035,.08,w,.085,.13,color)
   if(f.projection_clear!==false){
    part(0,.085,.43,w,.16,.86,0xb69c7f)
    part(-w*.47,height*.48,.08,.11,height*.92,.17,0xb5a38a)
@@ -202,7 +218,7 @@ export function routeDetails(p,box,{fronts,median,billboards=[],pavedAprons=fals
      part(u,height*.61-h*.5,.39,w*.11,h,.045,cloth[(k+i)%cloth.length])
     }
    }
-   if(f.mode==='market'&&i%3===0){
+   if(!realArt&&f.mode==='market'&&i%3===0){
     for(let j=0;j<3;j++){
      const u=-w*.32+j*w*.26
      part(u,.40,.48,.50,.72,.42,0x87613c)
@@ -212,7 +228,7 @@ export function routeDetails(p,box,{fronts,median,billboards=[],pavedAprons=fals
    // Parked two-wheelers are illustrative roadside props, only in clear
    // physical pockets and not on the mapped road. They do not create new
    // building/parking data or interfere with driver navigation.
-   if(!['glass','wood','textile'].includes(f.mode)&&i%4===0){
+   if(!realArt&&!['glass','wood','textile'].includes(f.mode)&&i%4===0){
     const px=x+s*1.8,pz=z+c*1.8
     if(nearby([px,pz]).every(t=>gap([px,pz],t)>t.w/2+1.7)){
      part(-.34,.26,1.72,.42,.45,.19,0x242629)

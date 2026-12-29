@@ -36,12 +36,17 @@ const outer=buildings.filter((_,i)=>!removed.has(i))
 const bilalBuildings=bilal.buildings.map(([id,h,r])=>[id,bilal.renderOverrides?.[id]?.height_m??h,r]).concat((bilal.visuallyCorroborated||[]).map(b=>[b.id,b.render_height_m,[b.ring]]))
 const roofs=yardBuildings(pilot.concat(mission.buildings,stadiumContextBuildings(load('landmarks/stadium-context.json')),antar.buildings,amara.buildings,bilalBuildings))
 const trees=canopy.filter((p,i)=>!conflicts.has(i)&&yardCanopy(p)).concat(load('landmarks/eidgah-canopy.json'),load('landmarks/stadium-canopy.json').filter(p=>!onStadiumHardscape(p)),load('landmarks/stadium-context-canopy.json').filter(p=>!onStadiumHardscape(p,.5)),load('landmarks/kuvempu-canopy.json'),load('mission1/street-detail-canopy.json'),antar.canopy,amara.canopy,bilal.canopy)
-let renders=0,size
-const rendererFactory=options=>({domElement:options.canvas,shadowMap:{},info:{render:{calls:0,triangles:0},memory:{geometries:0,textures:0}},setPixelRatio(){},setSize(w,h){size=[w,h]},render(scene,camera){renders++;assert.ok(scene instanceof T.Scene&&camera instanceof T.PerspectiveCamera);assert.ok(camera.position.toArray().every(Number.isFinite));scene.updateMatrixWorld(true)}})
+let renders=0,size,verifiedShader=false
+const rendererFactory=options=>({domElement:options.canvas,shadowMap:{},info:{render:{calls:0,triangles:0},memory:{geometries:0,textures:0}},setPixelRatio(){},setSize(w,h){size=[w,h]},render(scene,camera){renders++;assert.ok(scene instanceof T.Scene&&camera instanceof T.PerspectiveCamera);assert.ok(camera.position.toArray().every(Number.isFinite));scene.updateMatrixWorld(true)
+ if(!verifiedShader){scene.traverse(o=>{const m=o.material;if(!m||Array.isArray(m)||!m.onBeforeCompile.toString().includes('artSoil'))return
+ const shader={uniforms:{},vertexShader:T.ShaderLib.lambert.vertexShader,fragmentShader:T.ShaderLib.lambert.fragmentShader}
+ m.onBeforeCompile(shader);assert.ok(shader.uniforms.artSoil&&shader.fragmentShader.includes('texture2D(artSoil'));verifiedShader=true})}
+}})
 init(roads)
-const t=performance.now(),draw=world(places,features,outer,new Int16Array(lots.buffer,lots.byteOffset,lots.byteLength/2),data,roofs,trees,city,stadium,bus,mountain,mission,{rendererFactory})
+const fakeImage={width:1024,height:1024},art={materials:fakeImage,shops:fakeImage,houses:fakeImage}
+const t=performance.now(),draw=world(places,features,outer,new Int16Array(lots.buffer,lots.byteOffset,lots.byteLength/2),data,roofs,trees,city,stadium,bus,mountain,mission,{rendererFactory,art})
 const d=new Driver();draw(d,0);const first=performance.now()-t
-assert.equal(renders,1);assert.ok(draw.metrics().landmarks.resident<6)
+assert.equal(renders,1);assert.ok(verifiedShader);assert.ok(draw.metrics().landmarks.resident<6)
 draw.skipIntro();draw.setQuality('phone');assert.ok(size[0]<1000&&!draw.metrics().shadows)
 for(const p of [[234,-546],[-305.1,-465.7],amarapeteTempleRoad,bilalRoad,[-29.6,9.1]]){
  const e=new Driver();e.p=p;e.height=grade(...p);draw(e,1/60)

@@ -5,12 +5,13 @@ import {stadiumLandmark,stadiumCenter} from './stadium.js'
 import {parkLandmark,parkBoundary} from './kuvempu-park.js'
 import {eidgahLandmark,eidgahOutline} from './eidgah.js'
 import {createStreamer} from './streaming.js'
+import {finishLandmark} from './city-art.js'
 
 // The camera far plane is 250m. A 320m distance to each conservative
 // envelope also covers the third-person camera and the 64m update cell.
 // The bus and temple builders initialize local collider specs before
 // world.build's collision pass. Eviction never deletes source data.
-export function landmarkStreaming(scene,stadiumLayout,busLayout,mission){
+export function landmarkStreaming(scene,stadiumLayout,busLayout,mission,textures={}){
  const around=([x,z],r)=>[x-r,x+r,z-r,z+r]
  const bounds=ring=>[Math.min(...ring.map(p=>p[0])),Math.max(...ring.map(p=>p[0])),Math.min(...ring.map(p=>p[1])),Math.max(...ring.map(p=>p[1]))]
  const entries=[
@@ -21,5 +22,5 @@ export function landmarkStreaming(scene,stadiumLayout,busLayout,mission){
  ]
  if(mission.bilal)entries.push({key:'bilal',bounds:[bilalBounds[0],bilalBounds[2],bilalBounds[1],bilalBounds[3]],build:()=>bilalLandmark(scene,mission.bilal)})
  if(mission.temple)entries.push({key:'temple',bounds:around(amarapeteTempleCenter,11),build:()=>amarapeteTempleLandmark(scene,mission.temple)})
- return createStreamer(scene,entries,{loadRadius:320,keepRadius:540})
+ return createStreamer(scene,entries.map(e=>({...e,build:()=>finishLandmark(e.build(),textures)})),{loadRadius:320,keepRadius:540})
 }

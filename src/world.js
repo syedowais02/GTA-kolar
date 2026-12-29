@@ -33,10 +33,13 @@ import {delta} from './drive.js'
 import * as T from 'three'
 import {landmarkStreaming} from './landmark-streaming.js'
 import {makeGraphicsPolicy} from './graphics.js'
+import {surfaceTextures} from './city-art.js'
+import {facadeStreaming} from './facade-kit.js'
 import {cell,nearby,gap,dist,mix} from './roads.js'
-export function world(places,features,buildings,lots,data,pilotBuildings,canopy,[areas,,paths],stadiumLayout,busLayout,mountainData,mission,{mode='auto',onPhase=()=>{},context=null,rendererFactory=options=>new T.WebGLRenderer(options)}={}){
+export function world(places,features,buildings,lots,data,pilotBuildings,canopy,[areas,,paths],stadiumLayout,busLayout,mountainData,mission,{mode='auto',onPhase=()=>{},context=null,art=null,rendererFactory=options=>new T.WebGLRenderer(options)}={}){
  const device={memory:navigator.deviceMemory??8,cores:navigator.hardwareConcurrency??8,mobile:matchMedia('(pointer: coarse)').matches}
  const quality=makeGraphicsPolicy(mode,device)
+ const textures=surfaceTextures(art||{})
  const renderer=rendererFactory({canvas:document.querySelector('#view'),...(context?{context}:{}),antialias:!device.mobile,powerPreference:'high-performance'})
  renderer.setPixelRatio(1)
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();document.dispatchEvent(new Event('kolar-context-lost'))})
@@ -57,7 +60,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  const lines=prepare(data)
  skyline(scene)
  const drawMountains=mountains(scene,mountainData)
- const landmarks=landmarkStreaming(scene,stadiumLayout,busLayout,mission)
+ const landmarks=landmarkStreaming(scene,stadiumLayout,busLayout,mission,textures)
  circle(scene)
  tankYard(scene)
  bankSign(scene)
@@ -65,7 +68,9 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  campusSign(scene)
  water(scene,features)
  const outerStream=footprints(scene,buildings.filter(([pts])=>pts.every(pt=>Math.hypot(...pt)>500)&&!busStandFootprint(pts)),{streamed:true})
- pilot(scene,pilotBuildings,new Set([showroom,...mission.fronts.map(f=>f.building),...(mission.antar?.fronts||[]).map(f=>f.building),...(mission.amara?.fronts||[]).map(f=>f.building)]),{...mission.styles,...mission.antar?.styles,...mission.amara?.styles})
+ const shopIds=new Set([showroom,...mission.fronts.map(f=>f.building),...(mission.antar?.fronts||[]).map(f=>f.building),...(mission.amara?.fronts||[]).map(f=>f.building)])
+ pilot(scene,pilotBuildings,shopIds,{...mission.styles,...mission.antar?.styles,...mission.amara?.styles},art)
+ const facadeStream=facadeStreaming(scene,pilotBuildings,shopIds,{high:quality.shadows})
  scene.add(cam)
  const interior=cab(cam)
  const groundPatch=tunnelGround(scene)
@@ -138,13 +143,13 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  }
  const shadow=new T.Mesh(new T.CircleGeometry(1,24),new T.MeshBasicMaterial({color:0x151019,transparent:true,opacity:.47,depthWrite:false}))
  shadow.scale.set(1.13*sx,1.64,1);shadow.rotation.x=-Math.PI/2;shadow.position.set(.06,.066,.04);scene.add(shadow)
- const baseStreetMask=missionStreet(scene,{...mission,tileScale:quality.shadows?1:.5},{streamed:true})
- const antarMask=mission.antar?missionStreet(scene,mission.antar,{streamed:true}):()=>false
- const amaraMask=mission.amara?missionStreet(scene,mission.amara,{streamed:true}):()=>false
- const populate=street(scene,lots,box,lines,canopy.filter(clearFrontages),districts(scene,areas),(x,z)=>baseStreetMask(x,z)||antarMask(x,z)||amaraMask(x,z)||bilalMask(x,z)||amarapeteTempleReserved(x,z))
- const light=daylight(scene,renderer,city,mat,groundPatch.material,fieldSurface(scene))
+ const baseStreetMask=missionStreet(scene,{...mission,tileScale:quality.shadows?1:.5},{streamed:true,art})
+ const antarMask=mission.antar?missionStreet(scene,mission.antar,{streamed:true,art}):()=>false
+ const amaraMask=mission.amara?missionStreet(scene,mission.amara,{streamed:true,art}):()=>false
+ const populate=street(scene,lots,box,lines,canopy.filter(clearFrontages),districts(scene,areas),(x,z)=>baseStreetMask(x,z)||antarMask(x,z)||amaraMask(x,z)||bilalMask(x,z)||amarapeteTempleReserved(x,z),{high:quality.shadows})
+ const light=daylight(scene,renderer,city,mat,groundPatch.material,fieldSurface(scene),textures)
  renderer.shadowMap.enabled=quality.shadows
- const drawRoads=roadSurface(scene)
+ const drawRoads=roadSurface(scene,textures)
  const animate=activity(scene)
  let last=''
  document.getElementById('lots').onchange=()=>{last=''}
@@ -153,7 +158,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  p=cell(p).map(v=>v*64+32)
  // Generate only the working set before collision/render. A teleport uses
  // the same path, so it never shows an empty landmark or misses its walls.
- for(const stream of [landmarks,outerStream,terrainStream,baseStreetMask.stream,antarMask.stream,amaraMask.stream])stream?.update(p)
+ for(const stream of [landmarks,outerStream,terrainStream,facadeStream,baseStreetMask.stream,antarMask.stream,amaraMask.stream])stream?.update(p)
  city.count=0
  scenery.clear()
  buildGround(p,box,groundPatch)
@@ -181,9 +186,9 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  busStandCollisions(p,scenery)
  buildUnderpass(p,box)
  divider(p,box)
- routeDetails(p,box,mission)
- if(mission.antar)routeDetails(p,box,mission.antar)
- if(mission.amara)routeDetails(p,box,mission.amara)
+ routeDetails(p,box,{...mission,pavedAprons:true,realArt:!!art?.shops})
+ if(mission.antar)routeDetails(p,box,{...mission.antar,realArt:!!art?.shops})
+ if(mission.amara)routeDetails(p,box,{...mission.amara,realArt:!!art?.shops})
  bankStreet(p,box)
  terminalEdge(p,busLayout.boundary,box)
  plantedMedian(p,box)
@@ -272,7 +277,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  }
  // The large landmark needs a clear view across the entire oval/field.
  const visibility=fieldLook?1:Math.max(0,1-Math.min(dist(p,stadiumCenter),dist(p,eidgahPoint),Math.max(0,dist(p,fieldCenter)-90))/240)
- scene.fog.density=.011-.0075*visibility
+ scene.fog.density=.0075-.0038*visibility
  light(p,cam,rebuilt)
  animate(p,dt)
  drawMountains(cam)
@@ -280,6 +285,6 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  }
  draw.skipIntro=()=>{introTime=0}
  draw.setQuality=mode=>{quality.change(mode);if(baseStreetMask.setTileScale(quality.shadows?1:.5))last="";resize()}
- draw.metrics=()=>({quality:quality.mode,resolution:quality.scale,shadows:quality.shadows,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,landmarks:landmarks.stats(),outer:outerStream.stats(),terrain:terrainStream.stats(),streets:[baseStreetMask.stream,antarMask.stream,amaraMask.stream].filter(Boolean).map(s=>s.stats())})
+ draw.metrics=()=>({quality:quality.mode,resolution:quality.scale,shadows:quality.shadows,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,landmarks:landmarks.stats(),facades:facadeStream.stats(),outer:outerStream.stats(),terrain:terrainStream.stats(),streets:[baseStreetMask.stream,antarMask.stream,amaraMask.stream].filter(Boolean).map(s=>s.stats())})
  return draw
 }

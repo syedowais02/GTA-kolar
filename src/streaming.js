@@ -21,7 +21,7 @@ export function disposeGroup(group,{disposeMaterials=true}={}){
  })
  for(const m of materials)for(const v of Object.values(m))if(v?.isTexture)textures.add(v)
  for(const g of geometries)g.dispose()
- for(const t of textures){t.dispose();if(t.isCanvasTexture&&t.image){t.image.width=1;t.image.height=1}}
+ for(const t of textures){if(t.userData?.sharedSceneTexture)continue;t.dispose();if(t.isCanvasTexture&&t.image){t.image.width=1;t.image.height=1}}
  for(const m of materials)m.dispose()
  group.removeFromParent()
 }

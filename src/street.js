@@ -13,6 +13,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {dist,gap} from './roads.js'
 import {spatialBuckets,createStreamer} from './streaming.js'
+import {foliageAssets,barkAssets} from './foliage.js'
 
 export function footprints(scene,buildings,{streamed=false}={}){
  const valid=buildings.filter(([points])=>![[-61.8,-32.1],[1361,-680.1],[705,936.4]].some(pt=>dist(pt,points[0])<.3))
@@ -71,7 +72,7 @@ function facade(name,i){
  const texture=new T.CanvasTexture(c);texture.colorSpace=T.SRGBColorSpace
  return new T.MeshBasicMaterial({map:texture})
 }
-export function street(scene,lots,box,lines,canopy,areaAt,missionLot){
+export function street(scene,lots,box,lines,canopy,areaAt,missionLot,{high=false}={}){
  const blocks=new Map(),key=(i,j)=>i*1000+j
  for(let i=0;i<lots.length;i+=3){
   const k=key(Math.floor(lots[i]/320),Math.floor(lots[i+1]/320))
@@ -83,9 +84,19 @@ export function street(scene,lots,box,lines,canopy,areaAt,missionLot){
   const m=new T.InstancedMesh(plane,facade(name,i),256)
   m.frustumCulled=false;scene.add(m);return m
  })
- const leaves=new T.InstancedMesh(new T.IcosahedronGeometry(1,1),new T.MeshLambertMaterial({flatShading:true}),1024)
+ const foliage=foliageAssets(high?2:1),leaves=new T.InstancedMesh(foliage.geometry,foliage.material,1024)
  leaves.frustumCulled=false;scene.add(leaves)
+ const bark=barkAssets(),trunks=new T.InstancedMesh(bark.geometry,bark.material,1800),branchObj=new T.Object3D(),axis=new T.Vector3(0,1,0),direction=new T.Vector3()
+ trunks.frustumCulled=false;scene.add(trunks)
  const tint=new T.Color()
+ function branch(a,b,r,c){
+  if(trunks.count>=1800)return
+  direction.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]);const h=direction.length()
+  if(h<.04)return
+  branchObj.position.set((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2)
+  branchObj.quaternion.setFromUnitVectors(axis,direction.normalize());branchObj.scale.set(r,h,r);branchObj.updateMatrix()
+  trunks.setMatrixAt(trunks.count,branchObj.matrix);trunks.setColorAt(trunks.count++,tint.set(c))
+ }
  function crown(x,y,z,r,c,vertical=r*.83){
   if(leaves.count>=1024)return
   obj.position.set(x,y,z);obj.scale.set(r,vertical,r);obj.rotation.y=x
@@ -113,7 +124,7 @@ export function street(scene,lots,box,lines,canopy,areaAt,missionLot){
  const canopyBuckets=spatialBuckets(canopy,p=>p,128)
  const paint=[0xe5a886,0x97c2b4,0xffda99,0xe5b7aa,0xdac4a0,0x99bbcd,0xefdfc0]
  return p=>{
-  leaves.count=0;for(const shop of shops)shop.count=0
+  leaves.count=0;trunks.count=0;for(const shop of shops)shop.count=0
   for(const [i,[x,z]] of dividerTrees.entries()){
    if(dist(p,[x,z])>205)continue
    const h=grade(x,z),height=8.4+1.45*Math.sin(i*2.13)
@@ -136,21 +147,20 @@ export function street(scene,lots,box,lines,canopy,areaAt,missionLot){
     if(leaves.count>=915)break
     const shade=Math.abs(Math.floor(x*31+z*19))%4
     const size=Math.min(r,h*.52)
-    crown(x,baseGrade+h-size*.83,z,size,[0x43703b,0x547e3c,0x698c40,0x3c683e][shade])
+    crown(x,baseGrade+h-size*.83,z,size,[0x668754,0x789357,0x8ea263,0x587a50][shade])
     if(r>.75){
      const y=baseGrade+h-size*.93
      const base=supports.get(sample),[u,v,top,width]=base
      const fork=grade(u,v)+Math.min(top*.48,top-width*.83)
      if(base===sample){
       const w=.13+size*.12
-      box(x,(fork+grade(x,z))*.5,z,w,fork-grade(x,z),w,0x624635,0,0,false)
+      branch([x,grade(x,z),z],[x,fork,z],w*.55,0x8a745c)
       crown(x,grade(x,z)+.004,z,r*.98,shade%2?0x87834a:0x8f895d,.024)
      }
-     const length=dist(sample,base),angle=Math.atan2(x-u,z-v)
-     box((u+x)/2,(fork+y)/2,(v+z)/2,.18,.18,Math.hypot(length,y-fork)+.16,0x644932,angle,-Math.atan2(y-fork,length),false)
+     branch([u,fork,v],[x,y,z],.105,0x857152)
      if((x-p[0])**2+(z-p[1])**2<85**2){
-      crown(x+size*.38,y,z-size*.34,size*.79,0x365e34)
-      crown(x-size*.27,baseGrade+h-size*.61,z+size*.18,size*.66,shade%2?0x789647:0x638b41)
+      crown(x+size*.38,y,z-size*.34,size*.79,0x52744a)
+      crown(x-size*.27,baseGrade+h-size*.61,z+size*.18,size*.66,shade%2?0x91a464:0x799357)
      }
     }
    }
@@ -246,6 +256,7 @@ export function street(scene,lots,box,lines,canopy,areaAt,missionLot){
     }
    }
   }
+  trunks.instanceMatrix.needsUpdate=true;if(trunks.instanceColor)trunks.instanceColor.needsUpdate=true
   leaves.instanceMatrix.needsUpdate=true
   if(leaves.instanceColor)leaves.instanceColor.needsUpdate=true
   for(const shop of shops)shop.instanceMatrix.needsUpdate=true

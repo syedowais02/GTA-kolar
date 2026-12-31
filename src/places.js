@@ -1,3 +1,4 @@
+import {talkiesRoad,talkiesCenter,burialCenter,burialRoad} from './market-corridor.js'
 import {gangammaCenter,gangammaRoad} from './gangamma-temple.js'
 import {jamiaCenter,jamiaRoad} from './jamia-barline.js'
 import {bilalRoad,bilalTarget} from './bilal.js'
@@ -49,6 +50,15 @@ export const sites=[
  ['Kalamma Temple Street · shops',[392.8,-513.3],[445.5,-504.8]],
  ['Amarapete · left turn downhill',[551.6,-509.9],[553.3,-573.2]],
  ['Sri Kalikamba · gold shrine',amarapeteTempleRoad,amarapeteTempleCenter],
+ ['MB Road · KSRTC showroom stretch',[362.4,-569.2],[390.7,-656.5]],
+ ['MB Road · Santhe Gate shops',[399.1,-704.2],[430.3,-804.7]],
+ ['MB Road · Kumbarpet Circle',[435.3,-815],[468.7,-880.1]],
+ ['MB Road · Honda and TVS showrooms',[479.4,-889.9],[493,-912]],
+ ['Manappuram Riti Jewellers · MB Road bend',[466.1,-888.9],[474,-910]],
+ ['Jawa showroom and downhill V-cross',[451.1,-914.1],[462,-915]],
+ ['Muslim burial ground · roadside',burialRoad,burialCenter],
+ ['Venkateshwara Talkies',talkiesRoad,talkiesCenter],
+ ['MB Road · theatre restaurants',[641.6,-883.3],[646,-865]],
  ['Shree Gangamma Temple',gangammaRoad,gangammaCenter],
  ['Jamia Barline Masjid',jamiaRoad,jamiaCenter],
  ['Gangamma Temple & Barline shops',[749.7,-876.1],[751,-866.6]],

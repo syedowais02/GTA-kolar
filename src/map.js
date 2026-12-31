@@ -11,7 +11,7 @@ import {nearby,gap} from './roads.js'
 import {bilalCourtRing} from './bilal.js'
 import {drainPlanRing,bridgePlanRing,bridgeCenter,drainReserved} from './bilal-drain-plan.js'
 import {bilalApartmentReserved} from './bilal-route-apartments.js'
-export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,paths,edits],rail,outer,driver,visit,bilalLayout=null){
+export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,paths,edits],rail,outer,driver,visit,bilalLayout=null,marketLayout=null){
  const jump=document.querySelector('#jump')
  buildings=buildings.concat(outer.filter(([ring])=>ring.every(pt=>Math.hypot(...pt)>500)).map(([ring])=>['osm:outer',null,[ring]]))
  const names=areas.filter(([,kind,name])=>name&&kind!=='railway').map(([,,name,[ring]])=>[name,ring[0]])
@@ -103,6 +103,11 @@ export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,path
    ctx.lineWidth=Math.max(.7/scale,width);ctx.stroke()
   }
   if(detail){trace(median);ctx.strokeStyle="#e2b15e";ctx.lineWidth=Math.max(1,1/scale);ctx.stroke()}
+  if(detail&&marketLayout){
+   if(marketLayout.burialGround){trace(marketLayout.burialGround.ring);ctx.closePath();ctx.fillStyle='#70815d';ctx.fill();ctx.strokeStyle='#b1b99a';ctx.setLineDash([3/scale,2/scale]);ctx.lineWidth=.7/scale;ctx.stroke();ctx.setLineDash([])}
+   ctx.beginPath();for(const [a,b] of marketLayout.medianPieces){ctx.moveTo(...a);ctx.lineTo(...b)}
+   ctx.strokeStyle='#d1a24b';ctx.lineWidth=Math.max(.48,1/scale);ctx.stroke()
+  }
   if(detail&&!regional&&!wide){
    for(const site of [dargah,masjid]){
     trace([-1,1].map(side=>frontagePoint(site,side*site.width/2,0)))
@@ -134,6 +139,14 @@ export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,path
   label('Visvesvaraya Stadium',stadiumCenter,'#ffe1a0')
   label('Antaragange underpass',tunnelCenter,'#ffe1a0')
   if(detail&&bilalLayout?.landmarks){label('Bilal Masjid',bilalLayout.landmarks.mosque.ring[0],'#ffe1a0');label('Drain bridge',bridgeCenter,'#c6e8cc')}
+  if(detail&&marketLayout){
+   label('Venkateshwara Talkies',marketLayout.theatre.center,'#ffe2a3')
+   if(marketLayout.burialGround)label('Muslim burial ground · approx.',marketLayout.burialGround.center,'#c9e9dc')
+   if(!regional&&!wide)for(const item of marketLayout.named){
+    label(item.name,item.p,'#c9e9dc')
+    ctx.beginPath();ctx.arc(...item.p,2.5/scale,0,Math.PI*2);ctx.fillStyle='#addec8';ctx.fill()
+   }
+  }
   if(city)for(const [name,pt,kind] of labels)if(kind==='suburb'||name==='Tamaka')label(name,pt)
   for(const [k,pts,name] of features)if(k==='water'&&name)label(name,pts[0],'#83ebff')
   for(const [name,pt] of names)label(name,pt,'#ffe1a0')
@@ -162,6 +175,8 @@ export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,path
   if(regional){render(false,false,p);return}
   if(wide){if(Math.hypot(...p)<=505)render(false,false,p);return}
   if(detail){
+   const shop=marketLayout?.named.find(item=>Math.hypot(item.p[0]-p[0],item.p[1]-p[1])*scale<8)
+   if(shop){info.textContent=shop.name+' · Approximate storefront association; not a surveyed tenant position.';return}
    const pin=pins.find(([,pt])=>Math.hypot(pt[0]-p[0],pt[1]-p[1])*scale<9)
    if(pin){info.textContent=pin[0]+' · '+(pinNotes[pin[3]]||'Overture point, unverified');return}
    const hit=buildings.find(([,,[ring]])=>{
@@ -172,6 +187,7 @@ export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,path
     }
     return inside
    })
+   if(hit?.[0]===marketLayout?.theatre?.id){info.textContent='Venkateshwara Talkies · source roof, 2026 exterior reference.';return}
    if(hit?.[0]===worshipOutline){info.textContent='Worship site · Roof, courtyard and entrances unresolved.';return}
    if(hit){info.textContent=(hit[0].startsWith('osm:')?'OSM':'Overture')+' footprint · '+(hit[1]===null?'Height unknown':hit[1]+' m estimated height');return}
   }

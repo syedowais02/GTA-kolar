@@ -67,7 +67,8 @@ export function slopeGround(scene,material,{streamed=false}={}){
    const bank=i===0&&r>175&&l<260&&k> -430&&t< -260
    const [dl,dr,dt,db]=drainBounds
    const drain=r>dl&&l<dr&&k>dt&&t<db
-   const parts=bank||drain?2:1
+   const marketBank=i>=2&&r>300&&l<505&&k>-1100&&t< -885
+   const parts=bank||drain||marketBank?2:1
    for(let j=0;j<parts;j++)for(let q=0;q<parts;q++){
     const x0=l+j*(r-l)/parts,x1=l+(j+1)*(r-l)/parts
     const z0=t+q*(k-t)/parts,z1=t+(q+1)*(k-t)/parts

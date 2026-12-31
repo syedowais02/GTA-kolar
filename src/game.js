@@ -76,10 +76,10 @@ async function start(){
  }
 
  const artPromise=loadCityArt()
- const [[roads,places,features,buildings],buffer,data,pilotBuildings,pins,samples,hidden,city,eidgahCanopy,stadiumCanopy,stadiumLayout,busLayout,mountainData,mission,stadiumContext,stadiumContextCanopy,parkCanopy,detailRoofs,detailFronts,detailCanopy,antarDetail,amarapeteDetail,bilalLayout,templeLayout,mbRoadside,gangammaLayout]=await Promise.all([
+ const [[roads,places,features,buildings],buffer,data,pilotBuildings,pins,samples,hidden,city,eidgahCanopy,stadiumCanopy,stadiumLayout,busLayout,mountainData,mission,stadiumContext,stadiumContextCanopy,parkCanopy,detailRoofs,detailFronts,detailCanopy,antarDetail,amarapeteDetail,bilalLayout,templeLayout,mbRoadside,gangammaLayout,marketLayout]=await Promise.all([
  asset('./kolar.json'), asset('./lots.bin','arrayBuffer'),asset('./places.json'),
  asset('./pilot/buildings.json'),asset('./pilot/pins.json'),
- asset('./pilot/canopy.json'),asset('./pilot/conflicts.json'),asset('./city.json'),asset('./landmarks/eidgah-canopy.json'),asset('./landmarks/stadium-canopy.json'),asset('./landmarks/stadium-layout.json'),asset('./landmarks/ksrtc-layout.json'),asset('./mountains.json').catch(()=>null),asset('./mission1/street.json'),asset('./landmarks/stadium-context.json'),asset('./landmarks/stadium-context-canopy.json'),asset('./landmarks/kuvempu-canopy.json'),asset('./mission1/street-detail-roofs.json'),asset('./mission1/street-detail-fronts.json'),asset('./mission1/street-detail-canopy.json'),asset('./landmarks/antaragange-context.json'),asset('./landmarks/amarapete-context.json'),asset('./landmarks/bilal-layout.json'),asset('./landmarks/amarapete-temple.json'),asset('./mission1/mb-roadside.json'),asset('./landmarks/gangamma-temple.json')
+ asset('./pilot/canopy.json'),asset('./pilot/conflicts.json'),asset('./city.json'),asset('./landmarks/eidgah-canopy.json'),asset('./landmarks/stadium-canopy.json'),asset('./landmarks/stadium-layout.json'),asset('./landmarks/ksrtc-layout.json'),asset('./mountains.json').catch(()=>null),asset('./mission1/street.json'),asset('./landmarks/stadium-context.json'),asset('./landmarks/stadium-context-canopy.json'),asset('./landmarks/kuvempu-canopy.json'),asset('./mission1/street-detail-roofs.json'),asset('./mission1/street-detail-fronts.json'),asset('./mission1/street-detail-canopy.json'),asset('./landmarks/antaragange-context.json'),asset('./landmarks/amarapete-context.json'),asset('./landmarks/bilal-layout.json'),asset('./landmarks/amarapete-temple.json'),asset('./mission1/mb-roadside.json'),asset('./landmarks/gangamma-temple.json'),asset('./landmarks/market-corridor.json')
  ])
  const art=await artPromise
  stages.assetsMs=Math.round(performance.now()-bootStart)
@@ -101,11 +101,15 @@ async function start(){
  const routeStyles={...amarapeteDetail.styles,...gangammaLayout.contextStyles}
  for(const id of customRouteFronts)routeStyles[id]={...routeStyles[id],style:4,commercial:true}
  mission.amara={...amarapeteDetail,buildings:amaraBuildings.concat(gangammaLayout.context||[],routeReview),fronts:amarapeteDetail.fronts.filter(f=>!customRear.has(f.building)&&!apartmentReplacements.has(f.building)&&!customRouteFronts.has(f.building)).concat(gangammaLayout.contextFronts||[]),styles:routeStyles,median:[],billboards:[],tileScale:.5,pavedAprons:true}
- mission.bilal=bilalLayout;mission.temple=templeLayout;mission.gangamma=gangammaLayout
- const replaced=new Set([...antarDetail.replaceOuter,...amarapeteDetail.replaceOuter,...bilalLayout.replaceOuter,...gangammaLayout.replaceOuter,...(mission.bilalRoute?.replaceOuter||[]),...(mission.bilalApartment?.replaceOuter||[])])
+ mission.bilal=bilalLayout;mission.temple=templeLayout;mission.gangamma=gangammaLayout;mission.market=marketLayout
+ const marketRoofIds=new Set(marketLayout.fronts.map(f=>f.building))
+ mission.amara.fronts=mission.amara.fronts.filter(f=>!marketRoofIds.has(f.building))
+ mission.market={...marketLayout,styles:marketLayout.styles,pavedAprons:true}
+
+ const replaced=new Set([...antarDetail.replaceOuter,...amarapeteDetail.replaceOuter,...bilalLayout.replaceOuter,...gangammaLayout.replaceOuter,...marketLayout.replaceOuter,...(mission.bilalRoute?.replaceOuter||[]),...(mission.bilalApartment?.replaceOuter||[])])
  const outerBuildings=buildings.filter((_,i)=>!replaced.has(i))
  const bilalBuildings=bilalContextRoofs(bilalLayout).filter(isGenericRoof).map(([id,h,r])=>[id,bilalLayout.renderOverrides?.[id]?.height_m??h,r]).concat((bilalLayout.visuallyCorroborated||[]).filter(b=>!apartmentReplacements.has(b.id)).map(b=>[b.id,b.render_height_m,[b.ring]]))
- const streetBuildings=yardBuildings(pilotBuildings.concat(mission.buildings,stadiumContextBuildings(stadiumContext),antarDetail.buildings,amaraBuildings,bilalBuildings,gangammaLayout.context,routeReview))
+ const streetBuildings=yardBuildings(pilotBuildings.concat(mission.buildings,stadiumContextBuildings(stadiumContext),antarDetail.buildings,amaraBuildings,bilalBuildings,gangammaLayout.context,routeReview,marketLayout.buildings))
  init(roads)
  const conflicts=new Set(hidden),canopy=samples.filter((sample,i)=>!conflicts.has(i)&&yardCanopy(sample)).concat(eidgahCanopy,stadiumCanopy.filter(p=>!onStadiumHardscape(p)),stadiumContextCanopy.filter(p=>!onStadiumHardscape(p,.5)),parkCanopy,detailCanopy,antarDetail.canopy,amarapeteDetail.canopy,bilalLayout.canopy)
  phase('Preparing your starting neighbourhood…',70);await yieldFrame()
@@ -158,6 +162,7 @@ async function start(){
  const landmarkMapBuildings=Object.values(bilalLayout.landmarks).map(b=>[b.id,b.height_m,[b.ring]]).concat([[templeLayout.buildingId,templeLayout.heightEstimateM,[templeLayout.ring]],[gangammaLayout.buildingId,gangammaLayout.heightEstimateM,[gangammaLayout.ring]]])
  for(const b of Object.values(bilalLayout.contextFeatures||{}))if(b?.ring)landmarkMapBuildings.push([b.id,b.render_height_m??b.height_m,[b.ring]])
  for(const j of [gangammaLayout.jamia,gangammaLayout.market,...(gangammaLayout.jamia?.rearSections||[]),...(gangammaLayout.marketInfill||[]),mission.bilalApartment])if(j?.ring)landmarkMapBuildings.push([j.buildingId||j.id,j.heightEstimateM,[j.ring]])
+ landmarkMapBuildings.push([marketLayout.theatre.id,marketLayout.theatre.sourceHeight,[marketLayout.theatre.ring]])
  setupMap(roads,features,streetBuildings.concat(landmarkMapBuildings),pins,canopy,city,data,outerBuildings,()=>d,([name,p,target])=>{
   d=new Driver();d.p=p;d.r=Math.atan2(p[0]-target[0],p[1]-target[1])
   if(p===fork||p===signalTurn){
@@ -175,7 +180,7 @@ async function start(){
   d.height=crossing.has(road.id)?rise(p):elevation(p,0)
   d.site={name,p,heading:forward+(Math.cos(forward-d.r)<0&&!road.oneway?Math.PI:0)}
   el('roam').click()
- },bilalLayout)
+ },bilalLayout,marketLayout)
  el('mode').onclick=()=>{
   d.assist=!d.assist
   if(d.assist&&!waiting)d.plan(d.goal)

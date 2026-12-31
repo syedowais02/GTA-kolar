@@ -14,7 +14,7 @@ const rgb=c=>{if(!colors.has(c))colors.set(c,new T.Color(c));return colors.get(c
 // Batcher for shallow exterior-only architectural detail. Every component is
 // attached to a known roof polygon edge. These are illustrative architectural
 // features, not new footprint, room, or collision geometry.
-export function facadeGeometry(records,shops=new Set()){
+export function facadeGeometry(records,shops=new Set(),streetFacing=new Map()){
  const positions=[],colours=[]
  let windows=0,sills=0
  function quad(a,b,c,d,color){
@@ -31,6 +31,14 @@ export function facadeGeometry(records,shops=new Set()){
    const a=ring[i],b=ring[(i+1)%ring.length],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz)
    if(len<2.5)continue
    const tx=dx/len,tz=dz/len,nx=-tz,nz=tx
+   // Exact source-facing edges are supplied by detailed market frontages.
+   // Leave the other three elevations intact instead of making the whole
+   // shop a bare rectangular backside.
+   const authored=streetFacing.get(id)
+   if(authored?.some(f=>{
+    const u=(f.p[0]-a[0])*tx+(f.p[1]-a[1])*tz,v=(f.p[0]-a[0])*nx+(f.p[1]-a[1])*nz
+    return u>-.25&&u<len+.25&&Math.abs(v)<.35&&Math.abs(nx*Math.sin(f.yaw)+nz*Math.cos(f.yaw))>.94
+   }))continue
    const pt=(u,y,v)=>[a[0]+tx*u+nx*v,base+y,a[1]+tz*u+nz*v]
    const rect=(u,y,w,hh,v,c)=>quad(pt(u-w/2,y-hh/2,v),pt(u+w/2,y-hh/2,v),pt(u+w/2,y+hh/2,v),pt(u-w/2,y+hh/2,v),c)
    const slab=(u,y,w,hh,d,c,top)=>{
@@ -70,11 +78,11 @@ export function facadeGeometry(records,shops=new Set()){
  g.userData={windows,sills,exteriorOnly:true}
  return g
 }
-export function facadeStreaming(scene,buildings,shops,{high=true}={}){
+export function facadeStreaming(scene,buildings,shops,{high=true,streetFacing=new Map()}={}){
  const valid=buildings.filter(([id,h,[r]])=>!excluded.has(id)&&h>=2.5&&r.length>=4)
  const material=new T.MeshLambertMaterial({vertexColors:true,side:T.FrontSide})
  const entries=spatialBuckets(valid,b=>b[2][0][0],128).map(b=>({
-  ...b,build:()=>{const m=new T.Mesh(facadeGeometry(b.items,shops),material);m.name='Layered facade windows';m.receiveShadow=true;return m}
+  ...b,build:()=>{const m=new T.Mesh(facadeGeometry(b.items,shops,streetFacing),material);m.name='Layered facade windows';m.receiveShadow=true;return m}
  }))
  return createStreamer(scene,entries,{loadRadius:high?160:100,keepRadius:high?300:230,disposeMaterials:false})
 }

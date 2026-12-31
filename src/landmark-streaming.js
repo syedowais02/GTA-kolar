@@ -1,3 +1,4 @@
+import {marketEntries} from './market-corridor.js'
 import {gangammaLandmark,gangammaCenter} from './gangamma-temple.js'
 import {gangammaMarketLandmark,gangammaMarketRing,barlineMedianLandmark,barlineMedianLine} from './gangamma-market.js'
 import {jamiaLandmark,jamiaRing} from './jamia-barline.js'
@@ -18,7 +19,7 @@ import {finishLandmark} from './city-art.js'
 // envelope also covers the third-person camera and the 64m update cell.
 // The bus and temple builders initialize local collider specs before
 // world.build's collision pass. Eviction never deletes source data.
-export function landmarkStreaming(scene,stadiumLayout,busLayout,mission,textures={}){
+export function landmarkStreaming(scene,stadiumLayout,busLayout,mission,textures={},roofRecords=[],{high=true}={}){
  const around=([x,z],r)=>[x-r,x+r,z-r,z+r]
  const bounds=ring=>[Math.min(...ring.map(p=>p[0])),Math.max(...ring.map(p=>p[0])),Math.min(...ring.map(p=>p[1])),Math.max(...ring.map(p=>p[1]))]
  const entries=[
@@ -30,6 +31,7 @@ export function landmarkStreaming(scene,stadiumLayout,busLayout,mission,textures
  if(mission.bilal)entries.push({key:'bilal',bounds:[bilalBounds[0],bilalBounds[2],bilalBounds[1],bilalBounds[3]],build:()=>bilalLandmark(scene,mission.bilal)},...bilalDrainEntries(scene))
  if(mission.bilalRoute)entries.push(...bilalRouteEntries(scene,mission.bilalRoute))
  if(mission.bilalApartment)entries.push({key:'bilal-apartment',bounds:bounds(bilalApartmentRing.concat(bilalApartmentApronRing)),build:()=>bilalApartmentLandmark(scene)})
+ if(mission.market)entries.push(...marketEntries(scene,mission.market,roofRecords,{high}))
  if(mission.temple)entries.push({key:'temple',bounds:around(amarapeteTempleCenter,11),build:()=>amarapeteTempleLandmark(scene,mission.temple)})
  if(mission.gangamma){
   entries.push({key:'gangamma',bounds:around(gangammaCenter,9),build:()=>gangammaLandmark(scene,mission.gangamma)})

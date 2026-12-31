@@ -1,3 +1,4 @@
+import {marketCollisions,theatreReserved,burialGroundReserved} from './market-corridor.js'
 import {rightFrontages,roofSigns} from './right-frontage.js'
 import {leftFrontages,leftRoadside} from './left-frontage.js'
 import {gangammaCollisions,gangammaReserved} from './gangamma-temple.js'
@@ -72,7 +73,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  const lines=prepare(data)
  skyline(scene)
  const drawMountains=mountains(scene,mountainData)
- const landmarks=landmarkStreaming(scene,stadiumLayout,busLayout,mission,textures)
+ const landmarks=landmarkStreaming(scene,stadiumLayout,busLayout,mission,textures,pilotBuildings.concat(buildings.map(([ring,h],i)=>['outer-market:'+i,h,[ring]])),{high:quality.shadows})
  circle(scene)
  clockStreet(scene)
  tankYard(scene)
@@ -82,9 +83,11 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  water(scene,features)
  const outerStream=footprints(scene,buildings.filter(([pts])=>pts.every(pt=>Math.hypot(...pt)>500)&&!busStandFootprint(pts)),{streamed:true})
  const routeFacadeIds=new Set(mission.bilalRoute?.sourceIds||[])
- const shopIds=new Set([showroom,...mission.fronts.map(f=>f.building),...(mission.antar?.fronts||[]).map(f=>f.building),...(mission.amara?.fronts||[]).map(f=>f.building),...routeFacadeIds])
- pilot(scene,pilotBuildings,shopIds,{...mission.styles,...mission.antar?.styles,...mission.amara?.styles},art)
- const facadeStream=facadeStreaming(scene,pilotBuildings.filter(b=>!routeFacadeIds.has(b[0])),shopIds,{high:quality.shadows})
+ const marketFacing=new Map()
+ for(const f of mission.market?.fronts||[]){if(!marketFacing.has(f.building))marketFacing.set(f.building,[]);marketFacing.get(f.building).push(f)}
+ const shopIds=new Set([showroom,...mission.fronts.map(f=>f.building),...(mission.antar?.fronts||[]).map(f=>f.building),...(mission.amara?.fronts||[]).map(f=>f.building),...routeFacadeIds,...(mission.market?.fronts||[]).map(f=>f.building)])
+ pilot(scene,pilotBuildings,shopIds,{...mission.styles,...mission.antar?.styles,...mission.amara?.styles,...mission.market?.styles},art)
+ const facadeStream=facadeStreaming(scene,pilotBuildings.filter(b=>!routeFacadeIds.has(b[0])),shopIds,{high:quality.shadows,streetFacing:marketFacing})
  scene.add(cam)
  const interior=cab(cam)
  const groundPatch=tunnelGround(scene)
@@ -119,11 +122,12 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  const fronts=rightFrontages(leftFrontages(mission.fronts,mission.route),trafficRoads)
  mission={...mission,fronts,billboards:[...(mission.billboards??[]),...roofSigns(fronts)]}
  const roadside=leftRoadside(scene,mission.route,fronts)
- canopy=canopy.concat(roadside.trees)
+ canopy=canopy.concat(roadside.trees,mission.market?.burialGround?.canopy||[])
  const baseStreetMask=missionStreet(scene,{...mission,tileScale:quality.shadows?1:.5},{streamed:true,art})
  const antarMask=mission.antar?missionStreet(scene,mission.antar,{streamed:true,art}):()=>false
  const amaraMask=mission.amara?missionStreet(scene,mission.amara,{streamed:true,art}):()=>false
- const populate=street(scene,lots,box,lines,canopy.filter(q=>clearFrontages(q)&&!drainReserved(q[0],q[1])&&(!mission.bilalApartment||!bilalApartmentReserved(q[0],q[1]))),districts(scene,areas),(x,z)=>baseStreetMask(x,z)||antarMask(x,z)||amaraMask(x,z)||bilalMask(x,z)||drainReserved(x,z)||!!mission.bilalApartment&&bilalApartmentReserved(x,z)||amarapeteTempleReserved(x,z)||gangammaReserved(x,z)||!!mission.gangamma?.market&&gangammaMarketReserved(x,z)||!!mission.gangamma?.jamia&&(jamiaReserved(x,z)||barlineInfillReserved(x,z)),{high:quality.shadows})
+ const marketMask=mission.market?missionStreet(scene,{...mission.market,fronts:[]},{streamed:true,art}):()=>false
+ const populate=street(scene,lots,box,lines,canopy.filter(q=>clearFrontages(q)&&!drainReserved(q[0],q[1])&&(!mission.market||!theatreReserved(q[0],q[1]))&&(!mission.bilalApartment||!bilalApartmentReserved(q[0],q[1]))),districts(scene,areas),(x,z)=>baseStreetMask(x,z)||antarMask(x,z)||amaraMask(x,z)||bilalMask(x,z)||marketMask(x,z)||burialGroundReserved(x,z,mission.market?.burialGround)||!!mission.market&&theatreReserved(x,z)||drainReserved(x,z)||!!mission.bilalApartment&&bilalApartmentReserved(x,z)||amarapeteTempleReserved(x,z)||gangammaReserved(x,z)||!!mission.gangamma?.market&&gangammaMarketReserved(x,z)||!!mission.gangamma?.jamia&&(jamiaReserved(x,z)||barlineInfillReserved(x,z)),{high:quality.shadows})
  const light=daylight(scene,renderer,city,mat,groundPatch.material,fieldSurface(scene),textures)
  mbRoadsideSurface(scene,mission.mbRoadside,textures)
  const drawRoads=roadSurface(scene,textures,()=>new Worker(new URL('./road-worker.js',import.meta.url),{type:'module'}),streetShade(pilotBuildings,canopy.concat(shadeTrees)))
@@ -133,7 +137,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  function* build(p,immediate){
  // A fixed travel radius avoids consecutive rebuilds across grid corners.
  centre=p=p.slice()
- for(const stream of [landmarks,outerStream,terrainStream,facadeStream,baseStreetMask.stream,antarMask.stream,amaraMask.stream]){
+ for(const stream of [landmarks,outerStream,terrainStream,facadeStream,baseStreetMask.stream,antarMask.stream,amaraMask.stream,marketMask.stream]){
   if(stream)yield* stream.batches(p)
  }
  count=0
@@ -170,6 +174,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
   if(mission.gangamma.market)gangammaMarketCollisions(p,scenery)
   if(mission.gangamma.jamia){jamiaCollisions(p,scenery,mission.gangamma.jamia);barlineMedianCollisions(p,scenery);barlineInfillCollisions(p,scenery)}
  }
+ if(mission.market)marketCollisions(p,mission.market,scenery)
  busStandCollisions(p,scenery)
  buildUnderpass(p,box)
  yield
@@ -299,6 +304,6 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  }
  draw.skipIntro=()=>{introTime=0}
  draw.setQuality=mode=>{quality.change(mode);if(baseStreetMask.setTileScale(quality.shadows?1:.5)){centre=null;pending=null};resize()}
- draw.metrics=()=>({quality:quality.mode,resolution:quality.scale,shadows:quality.shadows,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,landmarks:landmarks.stats(),facades:facadeStream.stats(),outer:outerStream.stats(),terrain:terrainStream.stats(),streets:[baseStreetMask.stream,antarMask.stream,amaraMask.stream].filter(Boolean).map(s=>s.stats())})
+ draw.metrics=()=>({quality:quality.mode,resolution:quality.scale,shadows:quality.shadows,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,landmarks:landmarks.stats(),facades:facadeStream.stats(),outer:outerStream.stats(),terrain:terrainStream.stats(),streets:[baseStreetMask.stream,antarMask.stream,amaraMask.stream,marketMask.stream].filter(Boolean).map(s=>s.stats())})
  return draw
 }

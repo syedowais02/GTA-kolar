@@ -8,14 +8,16 @@ import {gap,dist,mix} from './roads.js'
 const antar=new Set(['495847903','495847904','495847905','795920999','795921000','792828022','40006691'])
 const bazaar=new Set(['72102109','133638065','133639078','792510366','795931586'])
 const atBazaar=(s,p)=>bazaar.has(s.id)&&p[0]>295&&p[0]<850&&p[1]<-430&&p[1]>-1270
-const focus=s=>s.name==='SH99'||antar.has(s.id)||s.id==='792925957'||bazaar.has(s.id)
+const marketLane=new Set(['133159111','792443180','792185986','792127904','792526078'])
+const atMarket=(s,p)=>marketLane.has(s.id)&&p[0]>335&&p[0]<790&&p[1]<-520&&p[1]>-1090
+const focus=s=>marketLane.has(s.id)||s.name==='SH99' ||antar.has(s.id)||s.id==='792925957'||bazaar.has(s.id)
 const roadLevel=.031
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
 const key=p=>p.join(',')
 const direction=s=>[(s.b[0]-s.a[0])/s.length,(s.b[1]-s.a[1])/s.length]
 const shift=(p,normal,d)=>[p[0]+normal[0]*d,p[1]+normal[1]*d]
 function profile(s,p){
- const shoulder=atBazaar(s,p) ? .75 : antar.has(s.id) ? 1.04 : focus(s) ? .82 : s.type==='residential' ? .46 : .52
+ const shoulder=atMarket(s,p) ? .75 : atBazaar(s,p) ? .75 : antar.has(s.id) ? 1.04 : focus(s) ? .82 : s.type==='residential' ? .46 : .52
  // On the long stadium-facing approach use a verge and low upstand, not a
  // painted stripe or a sidewalk occupying the travel lane. Leave the
  // mapped underpass approaches themselves to their own geometry.
@@ -110,7 +112,9 @@ export function buildRoadSurface(segments,allSegments=segments,{photo=false}={})
    const crown=.018*clamp(Math.min(d-from,to-d)/1.5,0,1)
    // The road edge's last strip is dust-coloured but remains asphalt.
    const edgeWidth=Math.min(.29,half*.23),offsets=[-half,-half+edgeWidth,-half*.57,0,half*.57,half-edgeWidth,half]
-   const palette=photo?[colours.edge,colours.inner,colours.core,colours.inner,colours.core,colours.inner,colours.edge]:atBazaar(s,mid)
+   const palette=atMarket(s,mid)
+    ? [0xb1a495,0x9f988b,0x96958f,0x9b9890,0x96958f,0xa19b90,0xb0a497].map(c=>new T.Color(c))
+    : photo?[colours.edge,colours.inner,colours.core,colours.inner,colours.core,colours.inner,colours.edge]:atBazaar(s,mid)
     ? [0xa8957f,0x9c8977,0x8f8275,0x958477,0x8f8275,0x9c8977,0xa8957f].map(c=>new T.Color(c))
     : antar.has(s.id)
     ? [0x9f8d7b,0x8c8177,0x777370,0x827971,0x777370,0x8c8177,0x9f8d7b].map(c=>new T.Color(c))
@@ -125,7 +129,7 @@ export function buildRoadSurface(segments,allSegments=segments,{photo=false}={})
     const curb=style.curbSide===k,off=k*(half+style.shoulder)
     const edge=shift(mid,normal,off)
     const paved=clamp((38-dist(mid,[0,0]))/6,0,1)
-    const color=colours.dirt.clone().lerp(colours.inner,paved)
+    const color=atMarket(s,mid)?new T.Color(0xb9a69a):colours.dirt.clone().lerp(colours.inner,paved)
     const outer=shift(mid,normal,off+k*(curb?style.verge:0))
     edges.push({inner:vertex(shift(mid,normal,k*half),roadLevel-.012,paved===1?colours.inner:colours.edge),
      edge:vertex(edge,-.012+.035*paved,color),

@@ -76,9 +76,27 @@ export function gangammaBilalCorrection(x,z){
  // then gradually blend into the real shop parcels. Preserve crossfall.
  return longitudinalCorrection(chainage)*(1-smooth((d-4)/38))
 }
+// Riti corner: mapped tertiary way 792185986 runs northwest beside the
+// jewellery shop to the fork at [451.1,-914.1], then past the burial
+// ground. The resident confirms the descent; keep the source DSM instead
+// of the old artificial east-zone feather, blend from the MB Road datum.
+export const ritiDescentPath=[[466.1,-888.9],[451.1,-914.1],[421,-966.7],[404.7,-995.2],[369.1,-1043.8],[354.1,-1064.3]]
+// Preserve the following mapped northwest continuation too. The previous
+// hard x=350 cut made a visible uphill wall beyond the cemetery.
+const ritiTerrainPath=ritiDescentPath.concat([[317.8,-1097.4],[313.5,-1102.1],[298.8,-1118.2],[289.9,-1127.9],[285.2,-1135.4],[281.5,-1141.3],[283.7,-1165.4],[286.1,-1191.4],[286.7,-1211.5]])
+export function ritiTerrainWeight(x,z){
+ if(x<=270||x>525||z> -890||z< -1325)return 0
+ let min=Infinity
+ for(let i=1;i<ritiTerrainPath.length;i++){
+  const a=ritiTerrainPath[i-1],b=ritiTerrainPath[i],dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz
+  const t=clamp(((x-a[0])*dx+(z-a[1])*dz)/l,0,1),px=a[0]+dx*t,pz=a[1]+dz*t
+  min=Math.min(min,Math.hypot(x-px,z-pz))
+ }
+ return smooth((-z-890)/19)*(1-smooth((min-7)/68))*smooth((x-270)/16)*(1-smooth((-z-1205)/120))
+}
 export function eastTerrainOffset(x,z){
  const [a,b,c,d]=eastTerrainBounds
- if(x<=350||x>=b||z<=c||z>=d)return 0
+ if(x<=a||x>=b||z<=c||z>=d)return 0
  // Crossfade the prior MB patch into the same unwindowed DSM sample.
  // Replacing its artificial feather rather than summing two elevations
  // produces one smooth, continuous broad grade into the new corridor.
@@ -89,6 +107,7 @@ export function eastTerrainOffset(x,z){
  // the downhill road. Hold the actual source along the nearby districts,
  // then blend outside the requested study (no claims of a surveyed grade).
  const northFocus=smooth((-z-1155)/19)*(1-smooth((-z-1300)/110))*smooth((x-610)/75)*(1-smooth((x-815)/75))
- const weight=normalWeight+(1-normalWeight)*northFocus
+ const focus=Math.max(northFocus,ritiTerrainWeight(x,z))
+ const weight=normalWeight+(1-normalWeight)*focus
  return (eastSource(x,z)-terrainBase(x,z))*weight+gangammaBilalCorrection(x,z)
 }

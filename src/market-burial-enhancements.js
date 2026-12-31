@@ -1,0 +1,198 @@
+import * as T from 'three'
+import {grade} from './antaragange.js'
+import {gap,nearby} from './roads.js'
+
+// A respectful exterior interpretation of the recorded burial-ground area.
+// The ring is an approximate *scene* envelope, not a surveyed compound.
+// Keep the existing scene's approximate grave centres and canopy records;
+// neither positions nor the illustrative grave details represent individuals.
+const hash=(x,z=0,s=0)=>{let n=Math.imul(x|0,374761393)+Math.imul(z|0,668265263)+Math.imul(s|0,1274126177);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967296}
+const smooth=t=>t*t*(3-2*t)
+function noise(x,z,s=0,period=0){
+ const i=Math.floor(x),j=Math.floor(z),u=smooth(x-i),v=smooth(z-j)
+ const wrap=n=>period?(n%period+period)%period:n
+ const a=hash(wrap(i),wrap(j),s),b=hash(wrap(i+1),wrap(j),s),c=hash(wrap(i),wrap(j+1),s),d=hash(wrap(i+1),wrap(j+1),s)
+ return (a+(b-a)*u)*(1-v)+(c+(d-c)*u)*v
+}
+const inside=([x,z],ring)=>{
+ let hit=false
+ for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+  const a=ring[i],b=ring[j]
+  if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])hit=!hit
+ }
+ return hit
+}
+const lineDist=(p,a,b)=>{
+ const dx=b[0]-a[0],dz=b[1]-a[1],d=dx*dx+dz*dz
+ const t=d?Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dz)/d)):0
+ return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dz)
+}
+const edgeDist=(p,ring)=>Math.min(...ring.map((v,i)=>lineDist(p,v,ring[(i+1)%ring.length])))
+const safe=(p,ring,pad=.10)=>inside(p,ring)&&nearby(p).every(s=>gap(p,s)>s.w*.5+pad)
+function materialTexture(soil){
+ const n=128,data=new Uint8Array(n*n*4)
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++){
+  const coarse=noise(x*4/n,y*4/n,17,4),mid=noise(x*16/n,y*16/n,15,16),fine=hash(x,y,19)
+  let value=soil?(174+37*coarse+25*mid+24*fine):(171+29*coarse+20*mid+30*fine)
+  // Original small grit and pitting. Periodic in both directions.
+  if(fine<.026)value-=30
+  if(fine>.982)value+=24
+  const i=(y*n+x)*4
+  data[i]=Math.min(255,value+(soil?14:4))
+  data[i+1]=Math.min(255,value+(soil?1:2))
+  data[i+2]=Math.min(255,value-(soil?15:3))
+  data[i+3]=255
+ }
+ const tex=new T.DataTexture(data,n,n,T.RGBAFormat);tex.colorSpace=T.SRGBColorSpace
+ tex.name=soil?'Original dry sandy soil / fine aggregate':'Weathered mineral / fine aggregate'
+ tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true
+ return tex
+}
+function builder(){
+ const positions=[],uv=[],colors=[]
+ function emit(p,c,coords=null){
+  positions.push(...p);colors.push(c.r,c.g,c.b)
+  uv.push(...(coords||[p[0]/2.1,p[2]/2.1]))
+ }
+ function tri(a,b,c,color,variation=.08,vertical=false){
+  const col=new T.Color(color)
+  for(const p of [a,b,c]){
+   const n=noise(p[0]*2+p[1]*.37,p[2]*2-p[1]*.43,23)
+   emit(p,col.clone().multiplyScalar(1-variation+variation*2*n),vertical?[Math.abs(p[0])+Math.abs(p[2]),p[1]]:null)
+  }
+ }
+ function quad(a,b,c,d,col,v=.08,vertical=false){tri(a,b,c,col,v,vertical);tri(a,c,d,col,v,vertical)}
+ function mesh(mat,name){
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  g.computeVertexNormals();g.computeBoundingSphere()
+  const o=new T.Mesh(g,mat);o.name=name;return o
+ }
+ return {tri,quad,mesh,positions}
+}
+function gradeSoil(record){
+ const m=builder(),ring=record.ring,poly=ring.map(([x,z])=>new T.Vector2(x,z))
+ const triangles=T.ShapeUtils.triangulateShape(poly,[]),palette=[0xc5a278,0xb5926b,0xb19e76,0x9d8b68].map(c=>new T.Color(c)),col=new T.Color()
+ const treeRecords=record.canopy||[]
+ function soilColor(p){
+  const broad=noise(p[0]*.17,p[1]*.17,11),grit=noise(p[0]*.65,p[1]*.65,13)
+  const shade=treeRecords.reduce((max,t)=>Math.max(max,Math.max(0,1-Math.hypot(p[0]-t[0],p[1]-t[1])/(t[3]*1.4||2.6))),0)
+  // Open footways meander between the existing scene's rows rather than
+  // adding discrete tiled paving. Subtle natural dust and darker leaf litter.
+  const nearGrave=record.graves.some(g=>Math.abs(p[0]-g[0])<.9&&Math.abs(p[1]-g[1])<1.35)
+  col.copy(palette[0]).lerp(palette[1],broad*.78).lerp(palette[2],grit*.52).lerp(palette[3],shade*.67).multiplyScalar(nearGrave?.97:1.04)
+  return col.clone()
+ }
+ // Split along the longest edge to follow shared grade, without visible
+ // grid cells; earcut preserves the actual concave scene envelope.
+ const out=[]
+ function refine(a,b,c,depth=0){
+  const ab=Math.hypot(a[0]-b[0],a[1]-b[1]),bc=Math.hypot(b[0]-c[0],b[1]-c[1]),ca=Math.hypot(c[0]-a[0],c[1]-a[1]),L=Math.max(ab,bc,ca)
+  if(L<1.8||depth>=13){out.push([a,b,c]);return}
+  const mid=(v,w)=>[(v[0]+w[0])/2,(v[1]+w[1])/2]
+  if(ab===L){const p=mid(a,b);refine(a,p,c,depth+1);refine(p,b,c,depth+1)}
+  else if(bc===L){const p=mid(b,c);refine(b,p,a,depth+1);refine(p,c,a,depth+1)}
+  else {const p=mid(c,a);refine(c,p,b,depth+1);refine(p,a,b,depth+1)}
+ }
+ for(const t of triangles)refine(...t.map(i=>ring[i]))
+ const p=[],rgb=[],uv=[]
+ for(const t of out){
+  if(!t.every(q=>nearby(q).every(s=>gap(q,s)>s.w*.5+.02)))continue
+  const order=(t[1][0]-t[0][0])*(t[2][1]-t[0][1])-(t[1][1]-t[0][1])*(t[2][0]-t[0][0])>0?[0,2,1]:[0,1,2]
+  for(const i of order){
+    const q=t[i],c=soilColor(q)
+    p.push(q[0],grade(...q)+.045,q[1]);rgb.push(c.r,c.g,c.b);uv.push(q[0]/2.25,q[1]/2.25)
+  }
+ }
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeVertexNormals()
+ const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:materialTexture(true),polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1})
+ const mesh=new T.Mesh(g,mat);mesh.name='Grade-conforming weathered earth (scene envelope only)';mesh.receiveShadow=true;return mesh
+}
+function graveFrames(record){
+ const rock=builder(),earth=builder(),ring=record.ring
+ for(const [i,p] of record.graves.entries()){
+  const [x,z]=p,ang=(hash(i,3)-.5)*.07,cs=Math.cos(ang),sn=Math.sin(ang)
+  const w=.81+.24*hash(i,2),len=1.84+.26*hash(i,7),h=.17+.10*hash(i,9),th=.105+.04*hash(i,11)
+  const painted=i%5<3,old=i%7===0,palette=painted?[0x719981,0x7b9c83,0x5f8b72,0x698f77]:[0x9d9584,0xb3ac98,0x8b8a7a,0xb3aa91]
+  const color=palette[Math.floor(hash(i,12)*palette.length)],light=new T.Color(color).lerp(new T.Color(0xe0d8c4),.25),dark=new T.Color(color).multiplyScalar(.72)
+  const plan=(u,v)=>[x+cs*u+sn*v,z-sn*u+cs*v]
+  const P=(u,v,dy)=>{const q=plan(u,v);return [q[0],grade(...q)+dy,q[1]]}
+  // Limit every grave to the envelope and clear the carriageway, including
+  // its outline. This visual detail keeps the original collider size.
+  const corners=[[-w/2,-len/2],[-w/2,len/2],[w/2,len/2],[w/2,-len/2]]
+  if(!corners.every(q=>safe(plan(...q),ring,.12)))continue
+  const face=(a,b,base,top,col)=>rock.quad(P(...a,base),P(...b,base),P(...b,top),P(...a,top),col,.16,true)
+  const strip=(outer,inner,base,cap)=>{
+   const [a,b]=outer,[c,d]=inner
+   face(a,b,base,cap-.035,dark);face(d,c,base,cap-.035,color)
+   // Narrow mineral coping with distinct unpainted, worn top edges.
+   rock.quad(P(...a,cap-.035),P(...b,cap-.035),P(...b,cap),P(...a,cap),light,.14,true)
+   rock.quad(P(...d,cap),P(...c,cap),P(...b,cap),P(...a,cap),light,.13)
+  }
+  const a=-w/2,b=w/2,c=-len/2,d=len/2
+  strip([[a,c],[a,d]],[[a+th,c+th],[a+th,d-th]],.01,h)
+  strip([[b,d],[b,c]],[[b-th,d-th],[b-th,c+th]],.01,h)
+  strip([[b,c],[a,c]],[[b-th,c+th],[a+th,c+th]],.01,h)
+  strip([[a,d],[b,d]],[[a+th,d-th],[b-th,d-th]],.01,h)
+  // Low earth in the enclosure, slightly mounded and following the same
+  // local slope rather than a pale solid box.
+  const inner=[P(a+th,c+th,.045),P(b-th,c+th,.04),P(b-th,d-th,.045),P(a+th,d-th,.04)],center=P(0,0,Math.min(h-.03,.10))
+  for(let j=0;j<4;j++)earth.tri(inner[j],inner[(j+1)%4],center,old?0xb39a75:0xc2a47d,.12)
+  if(i%4!==1){
+   // A small blank masonry marker; the diverse forms are representative,
+   // without fabricating inscriptions, dates, names, or exact identities.
+   const mkW=.30+.16*hash(i,25),mkH=.23+.19*hash(i,24),mkD=.095,v=c+.02
+   const slab=(u,y,zv)=>P(u,zv,y)
+   const l=-mkW/2,r=mkW/2,front=v+mkD/2,back=v-mkD/2,top=h+mkH
+   const shape=[[-mkW/2,h],[mkW/2,h],[mkW/2,top-.07],[mkW*.34,top],[0,top+.016],[-mkW*.34,top],[-mkW/2,top-.07]]
+   for(const qz of [front,back])for(let j=1;j<shape.length-1;j++)rock.tri(slab(...shape[0],qz),slab(...shape[j],qz),slab(...shape[j+1],qz),painted?color:light,.12,true)
+   for(let j=0;j<shape.length;j++){const aa=shape[j],bb=shape[(j+1)%shape.length];rock.quad(slab(...aa,front),slab(...bb,front),slab(...bb,back),slab(...aa,back),dark,.08,true)}
+  }
+  // Faint mineral stains/chipped paint on low sidewalls: flat tiny facets,
+  // never graffiti or fictional writing on these memorial features.
+  if(painted)for(let k=0;k<3;k++){
+   const s=k%2?a:b,dir=k%2?-1:1,v=(hash(i,k+61)-.5)*(len-.20),span=.05+.09*hash(i,k+74),py=.05+.025*hash(i,k+82)
+   rock.tri(P(s+dir*.001,v-span,py),P(s+dir*.001,v+span*.7,py+.014),P(s+dir*.001,v,py+.045),0xb1aa95,.12,true)
+  }
+ }
+ const mat=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:materialTexture(false)}),r=rock.mesh(mat,'Low weathered concrete and stone surrounds');r.castShadow=r.receiveShadow=true
+ const e=earth.mesh(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide,map:materialTexture(true)}),'Recessed soil infill');e.receiveShadow=true
+ return [r,e]
+}
+function groundCover(record){
+ const m=builder(),ring=record.ring,xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]),xmin=Math.min(...xs),zmin=Math.min(...zs),xmax=Math.max(...xs),zmax=Math.max(...zs)
+ const canopy=record.canopy||[],graves=record.graves
+ const away=p=>!graves.some(g=>Math.abs(p[0]-g[0])<.72&&Math.abs(p[1]-g[1])<1.43)
+ for(let i=0;i<950;i++){
+  const x=xmin+(xmax-xmin)*hash(i,9,43),z=zmin+(zmax-zmin)*hash(i,16,43),p=[x,z]
+  if(!safe(p,ring,.30)||!away(p))continue
+  const edge=edgeDist(p,ring),under=canopy.some(t=>Math.hypot(x-t[0],z-t[1])<(t[3]||3)*1.2),r=hash(i,29,43)
+  // Dry leaf litter/grit, tufts near shaded trees and natural patch edges.
+  // No artificial fence: the source does not establish a boundary wall.
+  if(r<.68&&(under||edge<2.0||r<.22)){
+   const size=.025+.115*hash(i,9,75),angle=hash(i,8,75)*Math.PI*2,cs=Math.cos(angle),sn=Math.sin(angle),y=grade(x,z)+.065
+   const a=[x-cs*size,y,z-sn*size],b=[x+sn*size*.44,y+.007,z-cs*size*.44],c=[x+cs*size,y+.018,z+sn*size],d=[x-sn*size*.35,y+.006,z+cs*size*.35]
+   if([a,b,c,d].every(q=>safe([q[0],q[2]],ring,.2)))m.quad(a,b,c,d,[0x816b44,0x9a7b52,0x6e6345,0xb19262][i%4],.18)
+  }else if((edge<3.0&&r>.79)||(under&&r>.91)){
+   const y=grade(x,z)+.06
+   for(let j=0;j<5;j++){
+    const a=hash(i,j,121)*Math.PI*2,dx=Math.cos(a),dz=Math.sin(a),len=.06+.11*hash(i,j,153),ht=.10+.17*hash(i,j,167)
+    m.tri([x-dz*.015,y,z+dx*.015],[x+dz*.015,y,z-dx*.015],[x+dx*len,y+ht,z+dz*len],[0x86825b,0x9b9366,0x7c8151][j%3],.23)
+   }
+  }else if(r>.88){
+   const y=grade(x,z)+.065,r=.04+.055*hash(i,5,95),h=.023+hash(i,4,93)*.045
+   const a=[x-r,y,z],b=[x,y,z-r*.71],c=[x+r,y,z],d=[x,y,z+r*.83],top=[x+r*.15,y+h,z]
+   for(const q of [[a,b],[b,c],[c,d],[d,a]])m.tri(...q,top,[0x938473,0xb6a58a,0x8c7c67][i%3],.16)
+  }
+ }
+ if(!m.positions.length)return null
+ const mesh=m.mesh(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),'Scattered grit, dry leaves and sparse low growth');mesh.receiveShadow=true;return mesh
+}
+export function burialGroundLandmark(scene,record){
+ const g=new T.Group();g.name='Muslim burial ground · improved illustrative exterior; boundary unverified'
+ g.add(gradeSoil(record),...graveFrames(record))
+ const cover=groundCover(record);if(cover)g.add(cover)
+ scene.add(g);return g
+}

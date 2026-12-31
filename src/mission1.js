@@ -69,14 +69,14 @@ function tile(g,f,i,art){
  if(f.mode==='house'&&drawAtlasTile(g,art?.houses,style%4))return
  const label=String(f.label||'').toLowerCase()
  const shopTile=f.mode==='wood'||/timber|wood|furniture/.test(label)?3:f.mode==='shutter'?1:f.mode==='glass'||/electric|electronic|mobile|medical|pharmacy|office|bank|salon|repair|service/.test(label)?2:0
- if(f.mode!=='house'&&f.mode!=='textile'&&art?.shops){
+ if(!f.market&&f.mode!=='house'&&f.mode!=='textile'&&art?.shops){
   g.save();if(i%2){g.translate(512,0);g.scale(-1,1)}drawAtlasTile(g,art.shops,shopTile);g.restore()
   // Keep the generated blank sign fascia visible; use a subtle tinted
   // strip behind the fictional name, never an actual logo.
   rect(5,3,502,51,'rgba(35,31,27,.20)')
   g.fillStyle=shopTile===2?'#342d25':'#f4e9d6';g.textAlign='center';g.textBaseline='middle'
   g.font='bold 27px sans-serif';g.fillText(f.name||f.label,256,21,474)
-  g.font='bold 13px sans-serif';g.fillText(f.label,256,42,474)
+  g.font='bold 13px sans-serif';g.fillText(f.name===f.label?'KOLAR':f.label,256,42,474)
   return
  }
  rect(0,0,512,256,wall);rect(0,240,512,16,'#a59a88')
@@ -148,7 +148,7 @@ function tile(g,f,i,art){
  rect(0,2,512,54,sign);rect(0,53,512,2,'#ead7ad')
  g.fillStyle=style===7?'#312d2a':'#fff5df';g.font='bold 28px sans-serif';g.textAlign='center'
  g.fillText(f.name||f.label,256,25,492)
- g.font='bold 16px sans-serif';g.fillText(f.label,256,45,460)
+ g.font='bold 16px sans-serif';g.fillText(f.market&&f.name===f.label?'KOLAR · KARNATAKA':f.label,256,45,460)
 }
 // Bounded texture pages avoid enormous atlases and repeatable square-window
 // blocks. Every selected facade bay follows a source polygon edge.
@@ -160,6 +160,7 @@ export function missionStreet(scene,{fronts,buildings,route,scope=[],corridorWid
    const atlas=document.createElement('canvas');atlas.width=Math.min(cols,subset.length)*512*tileScale;atlas.height=rows*256*tileScale
    const columns=Math.min(cols,subset.length),g=atlas.getContext('2d'),planes=[]
    for(const [j,{f,i}] of subset.entries()){
+    if(f.signature)continue
     const [x,z]=f.p,base=f.baseY??grade(x,z),height=f.height??3
     g.save();g.scale(tileScale,tileScale);g.translate(j%cols*512,Math.floor(j/cols)*256);tile(g,f,i,art);g.restore()
     const plane=new T.PlaneGeometry(f.width-.06,height)
@@ -228,7 +229,7 @@ export function* detailBatches(p,box,{fronts,median,billboards=[],pavedAprons=fa
   if(dist(point,p)>165)continue
   const [x,z]=point,c=Math.cos(r),s=Math.sin(r),height=f.height??3,baseGrade=grade(x,z)
   function part(u,y,v,width,h,d,col,pitch=0,solid=false){const xx=x+c*u+s*v,zz=z-s*u+c*v;box(xx,y+baseGrade,zz,width,h,d,col,r,pitch,solid)}
-  if(f.gatewayBay||f.panel||f.corner)continue
+  if(f.gatewayBay||f.panel||f.corner||f.signature)continue
   if(f.localSign)facadeDepth(f,part)
   if(f.rightTrade)rightDetails(f,part)
   if(f.rightTrade==='bakery')continue

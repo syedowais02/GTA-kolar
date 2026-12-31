@@ -8,6 +8,7 @@ import {mbRoadsideSurface,mbRoadsideDetails} from './mb-roadside.js'
 import {clockStreet,shadeTrees} from './clock-street.js'
 import {streetShade} from './street-shade.js'
 import {bilalCollisions,bilalMask} from './bilal.js'
+import {bilalApartmentCollisions,bilalApartmentReserved} from './bilal-route-apartments.js'
 import {amarapeteTempleCollisions,amarapeteTempleReserved} from './amarapete-temple.js'
 import {bankSign,bankStreet,underBank} from './bank.js'
 import {tankYard,yardCollisions,showroom} from './tankyard.js'
@@ -78,9 +79,10 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  campusSign(scene)
  water(scene,features)
  const outerStream=footprints(scene,buildings.filter(([pts])=>pts.every(pt=>Math.hypot(...pt)>500)&&!busStandFootprint(pts)),{streamed:true})
- const shopIds=new Set([showroom,...mission.fronts.map(f=>f.building),...(mission.antar?.fronts||[]).map(f=>f.building),...(mission.amara?.fronts||[]).map(f=>f.building)])
+ const routeFacadeIds=new Set(mission.bilalRoute?.sourceIds||[])
+ const shopIds=new Set([showroom,...mission.fronts.map(f=>f.building),...(mission.antar?.fronts||[]).map(f=>f.building),...(mission.amara?.fronts||[]).map(f=>f.building),...routeFacadeIds])
  pilot(scene,pilotBuildings,shopIds,{...mission.styles,...mission.antar?.styles,...mission.amara?.styles},art)
- const facadeStream=facadeStreaming(scene,pilotBuildings,shopIds,{high:quality.shadows})
+ const facadeStream=facadeStreaming(scene,pilotBuildings.filter(b=>!routeFacadeIds.has(b[0])),shopIds,{high:quality.shadows})
  scene.add(cam)
  const interior=cab(cam)
  const groundPatch=tunnelGround(scene)
@@ -119,7 +121,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  const baseStreetMask=missionStreet(scene,{...mission,tileScale:quality.shadows?1:.5},{streamed:true,art})
  const antarMask=mission.antar?missionStreet(scene,mission.antar,{streamed:true,art}):()=>false
  const amaraMask=mission.amara?missionStreet(scene,mission.amara,{streamed:true,art}):()=>false
- const populate=street(scene,lots,box,lines,canopy.filter(clearFrontages),districts(scene,areas),(x,z)=>baseStreetMask(x,z)||antarMask(x,z)||amaraMask(x,z)||bilalMask(x,z)||amarapeteTempleReserved(x,z)||gangammaReserved(x,z)||!!mission.gangamma?.market&&gangammaMarketReserved(x,z)||!!mission.gangamma?.jamia&&(jamiaReserved(x,z)||barlineInfillReserved(x,z)),{high:quality.shadows})
+ const populate=street(scene,lots,box,lines,canopy.filter(clearFrontages),districts(scene,areas),(x,z)=>baseStreetMask(x,z)||antarMask(x,z)||amaraMask(x,z)||bilalMask(x,z)||!!mission.bilalApartment&&bilalApartmentReserved(x,z)||amarapeteTempleReserved(x,z)||gangammaReserved(x,z)||!!mission.gangamma?.market&&gangammaMarketReserved(x,z)||!!mission.gangamma?.jamia&&(jamiaReserved(x,z)||barlineInfillReserved(x,z)),{high:quality.shadows})
  const light=daylight(scene,renderer,city,mat,groundPatch.material,fieldSurface(scene),textures)
  mbRoadsideSurface(scene,mission.mbRoadside,textures)
  const drawRoads=roadSurface(scene,textures,()=>new Worker(new URL('./road-worker.js',import.meta.url),{type:'module'}),streetShade(pilotBuildings,canopy.concat(shadeTrees)))
@@ -159,6 +161,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  stadiumCollisions(p,stadiumLayout,scenery)
  parkCollisions(p,scenery)
  if(mission.bilal)bilalCollisions(p,mission.bilal,scenery)
+ if(mission.bilalApartment)bilalApartmentCollisions(p,scenery)
  if(mission.temple)amarapeteTempleCollisions(p,scenery)
  if(mission.gangamma){
   gangammaCollisions(p,scenery,mission.gangamma)

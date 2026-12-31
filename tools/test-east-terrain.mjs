@@ -4,7 +4,7 @@ import * as T from 'three'
 import {init,dist,mix,nearby,gap} from '../src/roads.js'
 import {grade,slopeGround,slopeRegions} from '../src/antaragange.js'
 
-import {eastSource,eastTerrainOffset} from '../src/east-terrain.js'
+import {eastSource,eastTerrainOffset,gangammaBilalCorrection,gangammaBilalPath,gangammaBilalPoint,gangammaBilalTarget,gangammaBilalLength} from '../src/east-terrain.js'
 import {elevation} from '../src/bridge.js'
 import {buildGround,tunnelGround,underpassDepth,tunnelCenter} from '../src/underpass.js'
 import {station} from '../src/drive.js'
@@ -40,9 +40,43 @@ for(const path of [mappedMain,mappedBranch,mappedOther]){
  }
 }
 assert.ok(maxSlope<.08,'excessive model road grade')
-for(const p of [[662.9,-621.7],[692.5,-751.8],[720.3,-869.9],[731.4,-960.2],[742.2,-1040.6],[754.8,-1144]]){
+for(const p of [[662.9,-621.7],[692.5,-751.8],[720.3,-869.9],[720,-879],[756,-1153.3]]){
  assert.ok(Math.abs(grade(...p)-eastSource(...p))<.01)
 }
+// Resident correction: descend on the first half of the 72102109
+// drive, then nearly level out; maintain the original source endpoint
+// elevations, vehicle/ground consistency, and smooth lateral blending.
+assert.deepEqual(gangammaBilalPath,trim('72102109',[720,-879],[756,-1153.3]),'road correction follows exact OSM alignment')
+const half=gangammaBilalLength/2
+const initial=grade(...gangammaBilalPoint(0)),middle=grade(...gangammaBilalPoint(half)),end=grade(...gangammaBilalPoint(gangammaBilalLength))
+assert.ok(initial-middle>5&&middle-end<.8)
+assert.ok(Math.abs(initial-eastSource(...gangammaBilalPoint(0)))<.001)
+assert.ok(Math.abs(end-eastSource(...gangammaBilalPoint(gangammaBilalLength)))<.001)
+let prior=initial,maxFirst=0,maxSecond=0,previousSlope=null,maxStep=0
+for(let s=1;s<=gangammaBilalLength;s++){
+ const p=gangammaBilalPoint(s),h=grade(...p),slope=prior-h
+ assert.ok(Math.abs(h-gangammaBilalTarget(s))<.001)
+ assert.ok(Math.abs(h-elevation(p,0))<1e-8)
+ assert.ok(slope>=-.001,'unexpected rise along corrected route')
+ if(s<half)maxFirst=Math.max(maxFirst,slope);else if(s>half+1)maxSecond=Math.max(maxSecond,slope)
+ if(previousSlope!==null)maxStep=Math.max(maxStep,Math.abs(slope-previousSlope))
+ previousSlope=slope;prior=h
+}
+assert.ok(maxFirst<.07&&maxFirst>.045)
+assert.ok(maxSecond<.01,'second half is not nearly level')
+assert.ok(maxStep<.004,'slope change is abrupt')
+for(const s of [15,40,90,half,half+25,gangammaBilalLength-10]){
+ const p=gangammaBilalPoint(s)
+ const near=gangammaBilalPoint(s+.1),dx=near[0]-p[0],dz=near[1]-p[1],l=Math.hypot(dx,dz)
+ for(const sign of [-1,1]){
+  const at=d=>[p[0]+sign*dz/l*d,p[1]-sign*dx/l*d]
+  assert.ok(Math.abs(gangammaBilalCorrection(...at(3))-gangammaBilalCorrection(...p))<.015)
+  assert.equal(gangammaBilalCorrection(...at(48)),0)
+  let last=grade(...p)
+  for(let d=.5;d<=48;d+=.5){const h=grade(...at(d));assert.ok(Math.abs(h-last)<.12,'abrupt side terrain seam');last=h}
+ }
+}
+console.log('Gangamma→Bilal resident profile:',gangammaBilalLength.toFixed(1)+'m, first half drops '+(initial-middle).toFixed(2)+'m (max slope '+(maxFirst*100).toFixed(1)+'%), remaining half '+(middle-end).toFixed(2)+'m (max '+(maxSecond*100).toFixed(2)+'%).')
 // Mesh patches are disjoint, and flat surrounding terrain never overlaps.
 const scene=new T.Scene();slopeGround(scene,new T.MeshLambertMaterial())
 assert.equal(scene.children.length,slopeRegions.length)

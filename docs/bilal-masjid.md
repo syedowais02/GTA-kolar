@@ -141,3 +141,51 @@ was drawn or traced. Its 3.35m render height follows the visibly one-storey
 row, not a measured dimension. This is the only previously review-only
 candidate promoted to a separate provisional render; other review records
 remain unbuilt.
+
+## Resident-requested refinement — 31 December 2026
+
+Four targeted Jan 2023 panoramas and a public satellite view corroborate
+the revised exterior and alignment:
+
+- [Front/westward view](https://www.google.com/maps/@?api=1&map_action=pano&pano=LyPKHuRWyXaDQmHAVjWxkA&heading=270&pitch=-8)
+  shows a real two-level open arcade with recessed tall entry, white
+  masonry, mint horizontal trim, white minaret balcony, fine dark dome
+  ribs and narrow green band.
+- [South oblique view](https://www.google.com/maps/@?api=1&map_action=pano&pano=LyPKHuRWyXaDQmHAVjWxkA&heading=238&pitch=-3)
+  and [shop row](https://www.google.com/maps/@?api=1&map_action=pano&pano=REDyzG8u4wcOZ9uv__buYg&heading=270&pitch=-5)
+  corroborate the green chevron dome, slender front minarets and a shorter
+  rear tip, pale screened veranda with brown low corrugated canopy,
+  timber/shutter shops and clothing displays in front.
+- [North side across the canal](https://www.google.com/maps/@?api=1&map_action=pano&pano=qBdcNXgU2Opev4K70vtwNA&heading=165&pitch=-3)
+  supports repeated lower and upper open arches, patterned cream balcony
+  lattice, scalloped canopy and mint courses. The rear/western side is
+  not fully visible; details are conservatively modeled, not surveyed.
+- [Satellite compound view](https://www.google.com/maps/@13.142486,78.13307,135m/data=!3m1!1e3)
+  supports the front dome and a smaller white rounded rear roof feature.
+  Its actual use is unverified; model adds a simple shallow roof cap
+  rather than claiming a separate structure or function.
+
+The revised original mosque geometry uses recessed openings and actual
+volumetric open two-storey arcades, columns, patterned balcony railing,
+mosaic-like original procedural minaret finish, detailed dome and
+parapet. The forecourt adds sandy paving, white masonry panel boundary
+wall, beige capped piers, open grey/gold metal gates, iron side fencing,
+a floodlight and approximate parked motorcycles. Exact boundary and
+gate dimensions are inferred from visible street/roof relationships and
+mapped carriageway clearance, not cadastral boundaries.
+
+A new dedicated low screened dargah veranda model uses candidate
+Overture footprint b0b5f031-c40f-4c65-9a5c-cb198e152d33 (0.6825 detection
+confidence, roof height unavailable, 3.15m visual model estimate).
+The original review status and data license are retained in
+`bilal-layout.contextFeatures.screenedVeranda`. Its presence is supported
+by the oblique photo and satellite roof; exact room use is not verified.
+The existing mosque and dargah source roof rings are not replaced.
+Independently modeled source shop frontages are part of the Gangamma–Bilal
+route pass; they are not duplicated inside the religious compound models.
+
+All visuals are original geometry/procedural finishes; no photographs,
+logos or proprietary source footprints are copied. `test_bilal.mjs`
+checks merged-model budget, open gate axis, collision and 1,592 mapped
+public-road samples. The drive, terrain, minimap and orbit studies use
+the same updated geometry.

@@ -51,6 +51,35 @@ grade 4.6%, shared driver/road/ground elevation, disjoint meshes and
 flat-slab clipping, and preserved previous station and underpass.
 Additional visual architecture is independent from this terrain evidence.
 
+## Resident correction: Gangamma turning to Bilal (31 December 2026)
+
+The owner clarified that the road descends smoothly from the Gangamma
+turning, reaches flatter ground about halfway to Bilal Masjid, and
+continues normally thereafter. The raw DSM profile in the table above
+distributed the descent along all of the road; those original source
+values remain available as `eastSource` but are not surveyed pavement
+elevations.
+
+For the 276.7 m mapped section of OSM 72102109 from [720,-879] to
+[756,-1153.3], the corrected candidate profile keeps the source height
+at each endpoint (-5.98 m and -12.54 m relative to Clock Tower). A
+continuously differentiable Hermite curve redistributes the fall so the
+first 138.3 m descend about 5.97 m (peak simulated grade 5.8%); the
+remaining 138.3 m fall only 0.60 m (maximum simulated grade 0.59%).
+These are model estimates chosen to match the resident description,
+not measured survey figures. Crossfall is preserved by applying the
+longitudinal correction uniformly across the carriageway, then smoothly
+feathering it to zero 42 m away. Beyond Bilal a short derivative-matched
+taper joins back into the source terrain. The road centerlines are
+unchanged; terrain, road mesh, driver physics, nearby source building
+bases, sidewalks and decorative props all use the same global grade.
+
+Validation in `tools/test-east-terrain.mjs`: source endpoint equality,
+monotonic descent and a near-level second half, bounded change in road
+gradient on 1 m samples, smooth lateral blending, ground normals,
+streaming tile continuity and driver elevation equality. The existing
+landmarks and prior station/underpass tests remain unchanged.
+
 ## Reproduction and licensing
 
 `/usr/bin/python3 tools/east_terrain.py /path/to/KOLAR_DIGITAL_TWIN.zip`

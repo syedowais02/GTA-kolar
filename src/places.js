@@ -1,6 +1,7 @@
 import {gangammaCenter,gangammaRoad} from './gangamma-temple.js'
 import {jamiaCenter,jamiaRoad} from './jamia-barline.js'
 import {bilalRoad,bilalTarget} from './bilal.js'
+import {bilalApartmentRoad,bilalApartmentCenter} from './bilal-route-apartments.js'
 import {amarapeteTempleCenter,amarapeteTempleRoad} from './amarapete-temple.js'
 import {bankFace} from './bank.js'
 import {fork,signalTurn,lowerJoin} from './antaragange.js'
@@ -52,8 +53,13 @@ export const sites=[
  ['Jamia Barline Masjid',jamiaRoad,jamiaCenter],
  ['Gangamma Temple & Barline shops',[749.7,-876.1],[751,-866.6]],
  ['Ammavaripet · market',[699.8,-782.6],[720.3,-869.9]],
+ ['Gangamma → Bilal · downhill start',[720,-879],[731.4,-960.2]],
+ ['Gangamma → Bilal · downhill section',[731.4,-960.2],[739.5,-1017.7]],
+ ['Bamboo Bazar · end of descent',[739.5,-1017.7],[748.5,-1098.1]],
+ ['Bilal approach · nearly level',[748.5,-1098.1],[756,-1153.3]],
  ['Bamboo Bazar · timber shops',[742.2,-1040.6],[754.8,-1144]],
  ['Bilal Masjid · white mosque',[756,-1153.3],[713,-1154]],
+ ['White commercial apartments · opposite Bilal',bilalApartmentRoad,bilalApartmentCenter],
  ['Khaki Shah dargah · green dome',[751.6,-1124.4],[713,-1130]],
  ['Bilal Masjid & Khaki Shah dargah',bilalRoad,bilalTarget],
  ['Kolar railway station',[710.3,908.5],[694,918]],

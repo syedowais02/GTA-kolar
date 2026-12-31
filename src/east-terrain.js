@@ -17,6 +17,65 @@ export function eastSource(x,z){
  const i=Math.min(Math.floor(u),width-2),j=Math.min(Math.floor(v),height-2),a=j*width+i,b=a+width
  return lerp(lerp(values[a],values[a+1],u-i),lerp(values[b],values[b+1],u-i),v-j)
 }
+// Resident describes the THIS portion of OSM 72102109: from the turn
+// at Gangamma towards Bilal a steady downhill stretch until halfway,
+// followed by a nearly level street. The 30m DSM includes roof/canopy
+// effects and distributes the fall over the whole route. Keep the mapped
+// alignment and the original elevations at both ends, redistribute the
+// longitudinal grade using C1 Hermite transitions, and blend the adjustment
+// across the shopfronts into the original ground. Not survey measurements.
+export const gangammaBilalPath=[
+ [720,-879],[731.4,-960.2],[738.7,-1011.9],[739.5,-1017.7],
+ [742.2,-1040.6],[743.7,-1052.7],[746.9,-1078.5],[747.3,-1082.5],
+ [748.5,-1098.1],[749.4,-1111],[751.6,-1124.4],[754.8,-1144],[756,-1153.3]
+]
+const correctionPath=[...gangammaBilalPath,[752.4,-1168.6]]
+let running=0
+const sections=correctionPath.slice(1).map((b,i)=>{
+ const a=correctionPath[i],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz),start=running
+ running+=length
+ return {a,b,dx,dz,length,start,end:running}
+})
+export const gangammaBilalLength=sections.at(-2).end
+const taperLength=sections.at(-1).length,half=gangammaBilalLength/2
+export function gangammaBilalPoint(chainage){
+ const s=clamp(chainage,0,running),seg=sections.find(e=>s<=e.end)||sections.at(-1),t=(s-seg.start)/seg.length
+ return [seg.a[0]+seg.dx*t,seg.a[1]+seg.dz*t]
+}
+const rawRoad=s=>eastSource(...gangammaBilalPoint(s))
+const hStart=rawRoad(0),hEnd=rawRoad(gangammaBilalLength)
+const hHalf=hEnd+.60 // the remaining 0.60m over ~138m is a gentle ~0.4%
+const mStart=(rawRoad(6)-hStart)/6,mHalf=-.60/(gangammaBilalLength-half),mEnd=-.006
+function hermite(y0,y1,m0,m1,L,s){
+ const t=clamp(s/L,0,1),t2=t*t,t3=t2*t
+ return (2*t3-3*t2+1)*y0+(t3-2*t2+t)*L*m0+(-2*t3+3*t2)*y1+(t3-t2)*L*m1
+}
+export function gangammaBilalTarget(chainage){
+ const s=clamp(chainage,0,gangammaBilalLength)
+ return s<=half?hermite(hStart,hHalf,mStart,mHalf,half,s):hermite(hHalf,hEnd,mHalf,mEnd,gangammaBilalLength-half,s-half)
+}
+const endpointRawSlope=(rawRoad(gangammaBilalLength+3)-hEnd)/3
+function longitudinalCorrection(s){
+ if(s<=gangammaBilalLength)return gangammaBilalTarget(s)-rawRoad(s)
+ // Short zero-height, zero-derivative fade beyond Bilal so the model
+ // connects smoothly to the untouched source surface north of the route.
+ const u=clamp((s-gangammaBilalLength)/taperLength,0,1)
+ return (mEnd-endpointRawSlope)*taperLength*u*(1-u)*(1-u)
+}
+export function gangammaBilalCorrection(x,z){
+ if(x<676||x>800||z> -836||z< -1211)return 0
+ let distance2=Infinity,chainage=0
+ for(const {a,dx,dz,length,start} of sections){
+  const t=clamp(((x-a[0])*dx+(z-a[1])*dz)/(length*length),0,1),px=a[0]+dx*t,pz=a[1]+dz*t
+  const d2=(x-px)**2+(z-pz)**2
+  if(d2<distance2){distance2=d2;chainage=start+t*length}
+ }
+ const d=Math.sqrt(distance2)
+ if(d>=42)return 0
+ // Carry the same longitudinal adjustment across both lanes and kerbs,
+ // then gradually blend into the real shop parcels. Preserve crossfall.
+ return longitudinalCorrection(chainage)*(1-smooth((d-4)/38))
+}
 export function eastTerrainOffset(x,z){
  const [a,b,c,d]=eastTerrainBounds
  if(x<=350||x>=b||z<=c||z>=d)return 0
@@ -24,5 +83,5 @@ export function eastTerrainOffset(x,z){
  // Replacing its artificial feather rather than summing two elevations
  // produces one smooth, continuous broad grade into the new corridor.
  const weight=smooth((x-350)/150)*smooth((b-x)/250)*smooth((z-c)/250)*smooth((d-z)/190)
- return (eastSource(x,z)-terrainBase(x,z))*weight
+ return (eastSource(x,z)-terrainBase(x,z))*weight+gangammaBilalCorrection(x,z)
 }

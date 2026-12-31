@@ -2,6 +2,7 @@ import * as T from 'three'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
 import {grade} from './antaragange.js'
 import {dist} from './roads.js'
+import {motorcycle} from './traffic.js'
 
 // The public-road viewpoint uses an existing OSM junction on way 72102109.
 // Actual roof outlines derive from Overture/Google Open Buildings, not
@@ -10,7 +11,7 @@ import {dist} from './roads.js'
 export const bilalRoad=[754.8,-1144]
 export const bilalTarget=[711,-1144]
 export const bilalBounds=[610,-1250,800,-1040]
-export const bilalCourtyard=Object.freeze({left:-8.5,right:5.5,depth:-19.5,gateHalf:2.45})
+export const bilalCourtyard=Object.freeze({left:-10.9,right:5.5,depth:-19.5,gateHalf:2.45})
 export const bilalMask=(x,z)=>x>=bilalBounds[0]&&x<=bilalBounds[2]&&z>=bilalBounds[1]&&z<=bilalBounds[3]
 export const bilalLandmarkIds=new Set([
  'overture:63a33e64-e70a-48bf-b4b5-93a655886f48',
@@ -34,13 +35,31 @@ const white=0xf0eee7,lightWhite=0xf9f8f2,shadowWhite=0xd2d8cf,ivory=0xe7e1d1
 const mint=0x9ad0b2,mintDeep=0x5b9e82,dark=0x304840,rib=0x85928a
 const green=0x69b998,greenTop=0x9acfb1,greenDark=0x277e55,gold=0xcba14f
 const silver=0xc7cec7
+// Original subtle architectural mosaic, not derived from a photograph.
+// Tiny warm-white ceramic squares and staggered mortar joints make the
+// observed minaret shaft read as textured masonry, even from the roadway.
+function minaretTile(){
+ const W=128,H=128,pixels=new Uint8Array(W*H*4)
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+  const row=y>>3,col=(x+(row%2)*4)>>3
+  const seam=(y%8===0)||((x+(row%2)*4)%8===0)
+  const jitter=((row*71+col*37)%9)-4,v=seam?197:236+jitter,i=(y*W+x)*4
+  pixels.set([v,Math.min(255,v+1),Math.max(0,v-4),255],i)
+ }
+ const map=new T.DataTexture(pixels,W,H,T.RGBAFormat)
+ map.colorSpace=T.SRGBColorSpace;map.wrapS=map.wrapT=T.RepeatWrapping
+ map.repeat.set(6,12);map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter
+ map.generateMipmaps=true;map.needsUpdate=true
+ return map
+}
+
 
 function model(scene,record,name,decorate){
  const f=bilalFrame(record),frame=new T.Group(),pieces=new Map(),base=grade(...f.local(0,f.depth/2))
  frame.name=name;frame.position.set(f.front[0],base,f.front[1]);frame.rotation.y=f.angle
- const add=(g,color,cast=true)=>{
-  const key=color+':'+Number(cast)
-  if(!pieces.has(key))pieces.set(key,{color,cast,list:[]})
+ const add=(g,color,cast=true,texture=null)=>{
+  const key=color+':'+Number(cast)+':'+(texture?'tile':'plain')
+  if(!pieces.has(key))pieces.set(key,{color,cast,texture,list:[]})
   pieces.get(key).list.push(g)
  }
  function box(x,y,z,w,h,d,color,roll=0){
@@ -54,7 +73,7 @@ function model(scene,record,name,decorate){
   const g=new T.SphereGeometry(r,18,12);g.scale(1,ys,1);g.translate(x,y,z);add(g,color)
  }
  function torus(x,y,z,r,t,color){
-  const g=new T.TorusGeometry(r,t,8,48);g.rotateX(Math.PI/2);g.translate(x,y,z);add(g,color)
+  const g=new T.TorusGeometry(r,t,6,32);g.rotateX(Math.PI/2);g.translate(x,y,z);add(g,color)
  }
  function line3(a,b,t,color,n=8){
   const d=new T.Vector3(...b).sub(new T.Vector3(...a)),l=d.length()
@@ -70,15 +89,29 @@ function model(scene,record,name,decorate){
   p.quadraticCurveTo(dx-w*.47,dy+h*.86,dx-w/2,dy+spring)
   p.closePath();return p
  }
- function arch(x,y,z,w,h,trim=0.15,fill=dark){
+ function arch(x,y,z,w,h,trim=0.15,fill=dark,trimColor=mint){
   const recess=archPath(w,h,x,y),g=new T.ShapeGeometry(recess,16)
-  g.translate(0,0,z);add(g,fill,false)
+  if(fill!==null){g.translate(0,0,z);add(g,fill,false)}else g.dispose()
   const surround=archPath(w+trim*2,h+trim*1.6,x,y-trim*.25)
   surround.holes.push(new T.Path(recess.getPoints(18)))
-  const bg=new T.ShapeGeometry(surround,18);bg.translate(0,0,z-.035);add(bg,mint)
+  const bg=new T.ShapeGeometry(surround,18);bg.translate(0,0,z-.035);add(bg,trimColor)
   const inner=archPath(w+trim*.55,h+trim*.5,x,y)
   inner.holes.push(new T.Path(recess.getPoints(18)))
   const ig=new T.ShapeGeometry(inner,18);ig.translate(0,0,z-.051);add(ig,lightWhite)
+ }
+ // Extruded masonry with real openings in the facade, not painted dark
+ // panels stuck to a box. Positions are wall-local X/Y. Rotation places
+ // the same construction on the north side (local x=-width/2).
+ function piercedWall(w,h,openings,at=[0,0,0],angle=0,th=.22,col=white,rim=shadowWhite){
+  const face=new T.Shape();face.moveTo(-w/2,0);face.lineTo(w/2,0);face.lineTo(w/2,h);face.lineTo(-w/2,h);face.closePath()
+  const translate=g=>g.rotateY(angle).translate(...at)
+  for(const [x,y,aw,ah] of openings){
+   const opening=archPath(aw,ah,x,y);face.holes.push(new T.Path(opening.getPoints(16).reverse()))
+   const surround=archPath(aw+.15,ah+.12,x,y-.035)
+   surround.holes.push(new T.Path(opening.getPoints(16).reverse()))
+   const r=new T.ShapeGeometry(surround,12);r.translate(0,0,-.012);add(translate(r),rim)
+  }
+  const g=new T.ExtrudeGeometry(face,{depth:th,bevelEnabled:false,curveSegments:12});add(translate(g),col)
  }
  // Building crown courses and a slotted ornamental parapet. All bay
  // repetition/count and dimensions are approximate visual interpretation.
@@ -171,71 +204,128 @@ function model(scene,record,name,decorate){
   cyl(x,y+s*1.35,z,.025*s,s*.075,.33*s,color,12)
   if(withCrescent)crescent(x,y+s*1.73,z,.30*s,color)
  }
- decorate({f,base,box,cyl,sphere,torus,line3,arch,crown,dome,finial,add})
- for(const {color,cast,list} of pieces.values()){
+ decorate({f,base,frame,box,cyl,sphere,torus,line3,arch,piercedWall,crown,dome,finial,add})
+ for(const {color,cast,texture,list} of pieces.values()){
   const converted=list.map(g=>g.index?g.toNonIndexed():g)
   const g=mergeGeometries(converted)
   if(!g)throw Error('Bilal mesh merge failed')
-  const mesh=new T.Mesh(g,new T.MeshLambertMaterial({color,side:T.DoubleSide}))
+  const mesh=new T.Mesh(g,new T.MeshLambertMaterial({color,side:T.DoubleSide,...(texture?{map:texture}:{})}))
   mesh.castShadow=cast;mesh.receiveShadow=true;frame.add(mesh)
   for(const old of new Set([...list,...converted]))old.dispose()
  }
  scene.add(frame);return frame
 }
 function mosque(scene,record){
- return model(scene,record,'Bilal Masjid · white mosque',({f,base,box,cyl,torus,line3,arch,crown,dome,finial,add})=>{
+ return model(scene,record,'Bilal Masjid · white mosque',({f,base,frame,box,cyl,sphere,torus,line3,arch,piercedWall,crown,dome,finial,add})=>{
   const w=f.width,d=f.depth,h=record.height_m
-  // Two-storey, white panelled elevation with pale mint horizontal
-  // courses (direct Jan 2023 exterior observation). Side arch counts are
-  // corroborated: two per side on EACH storey, eight in total.
-  box(0,h*.5,d/2,w,h,d,white)
-  box(0,.27,d/2,w+.15,.54,d+.10,ivory)
-  box(0,h*.47,-.035,w,.15,.15,mintDeep)
-  box(0,h*.50,-.047,w,.21,.18,mint)
-  box(0,h*.93,d/2,w+.16,.22,d+.16,mint)
-  box(0,h*.97,d/2,w+.28,.17,d+.26,mintDeep)
-  box(0,h,d/2,w,.23,d,lightWhite)
-  crown(w,d,h+.10,white,.75,true)
-  for(const side of [-1,1]){
-   box(side*(w/2-.24),h/2,-.035,.35,h,.14,mint)
-   for(const j of [1,2]){
-    const x=side*w*(.245+(j-1)*.135)
-    for(const floor of [0,1])arch(x,floor?h*.56:.61,-.065,w*.10,h*.33,.12)
-   }
+  // January 2023 frontal and canal-side views: open arcaded two-storey
+  // exterior, pale white walls, narrow mint courses, deep shadowed
+  // verandas. Ground and roof retain the independent source rectangle.
+  box(0,.19,d/2,w+.15,.38,d+.10,ivory)
+  box(0,h*.50,d/2,w,.20,d,ivory)
+  box(0,h-.10,d/2,w,.22,d,lightWhite)
+  box(0,h*.54,d-.14,w,.98*h,.28,white) // unseen west remains neutral
+  box(w/2-.13,h*.52,d/2,.26,h,d,white) // south partly screened by adjoining roofs
+  // Shadowed inner walls approximately one bay behind the actual
+  // street-facing arches. No furnished or invented prayer interior.
+  box(0,2.0,2.0,w-.5,3.35,.16,0x989b91)
+  box(0,h*.74,2.0,w-.50,h*.43,.16,0x989b91)
+  box(-w/2+1.7,h*.51,d/2,.15,h*.96,d-.4,0x989b91)
+  const pw=w*.305,doorW=pw*.76,openings=[]
+  for(const side of [-1,1])for(const j of [0,1]){
+   const x=side*w*(.242+j*.143)
+   openings.push([x,.44,w*.10,h*.344],[x,h*.548,w*.10,h*.275])
   }
-  // Centered tall rectangular portal extending nearly to parapet.
-  // Grey pointed arch, rich brown double doors, pale/teal panels and
-  // arched glazing above; non-text geometric header rather than invented
-  // script or copied sacred calligraphy.
-  const pw=w*.257,doorW=pw*.63
-  box(0,h*.515,-.13,pw+.55,h*.99,.38,white)
-  for(const side of [-1,1])box(side*(pw/2+.10),h*.51,-.34,.18,h*.95,.16,mint)
-  box(0,h-.12,-.25,pw+.44,.25,.50,mintDeep)
-  arch(0,.40,-.39,pw*.83,h*.83,.20,0x58645e)
-  box(0,1.93,-.435,doorW,3.04,.13,0x744630)
+  openings.push([0,.36,pw*.83,h*.81])
+  piercedWall(w,h,openings,[0,0,0],0,.24,white,shadowWhite)
+  box(0,h*.48,-.045,w,.105,.18,mint)
+  box(0,h*.51,-.056,w,.12,.17,shadowWhite)
+  box(0,h*.97,d/2,w+.24,.16,d+.22,mintDeep)
+  box(0,h+.04,d/2,w+.38,.13,d+.30,lightWhite)
+  crown(w,d,h+.10,white,.75,true)
+  // Single tall recessed pointed portal, pale trim and layered masonry.
+  // The wood-and-glass door is inset behind the arch rather than painted
+  // on the front plane. Non-text gold decoration approximates the
+  // visible architectural plaque without reproducing sacred lettering.
+  const portal=[0,.38,pw*.83,h*.80]
+  piercedWall(pw+.40,h*.98,[portal],[0,.02,-.36],0,.35,white,shadowWhite)
+  for(const side of [-1,1])box(side*(pw/2+.10),h*.50,-.38,.13,h*.96,.14,mint)
+  box(0,h-.07,-.27,pw+.44,.22,.50,lightWhite)
+  box(0,.37,.70,doorW+.38,.16,1.45,0x6c6b60)
+  box(0,.23,-.54,doorW+.72,.16,.72,shadowWhite)
+  arch(0,.49,.82,doorW,h*.70,.12,0x705141,shadowWhite)
+  box(0,2.15,.77,doorW,3.30,.17,0x744630)
   for(const side of [-1,1]){
    const x=side*doorW/4
-   box(x,1.92,-.52,doorW/2-.035,2.96,.06,0x9a6642)
+   box(x,2.12,.665,doorW/2-.04,3.2,.055,0xa16b45)
    for(let k=0;k<3;k++){
-    box(x,.86+k*.88,-.558,doorW*.36,.65,.035,0x795036)
-    box(x,.86+k*.88,-.58,doorW*.32,.55,.03,0xad7750)
+    box(x,1.13+k*.90,.605,doorW*.38,.73,.035,0x795036)
+    box(x,1.13+k*.90,.577,doorW*.33,.63,.027,0xb58259)
    }
-   box(side*.1,1.84,-.62,.045,.21,.08,gold)
+   box(side*.10,2.05,.55,.055,.24,.08,gold)
   }
-  arch(0,3.43,-.437,doorW,2.92,.105,0x507f7b)
+  arch(0,3.65,.73,doorW,h*.32,.095,0x46706c,shadowWhite)
   for(let j=0;j<3;j++)for(let k=0;k<2;k++){
-   const x=(j-1)*doorW*.30,y=3.85+k*.64
-   box(x,y,-.49,doorW*.265,.55,.055,(j+k)%2?0xb8d1bd:0x6ca19a)
+   const x=(j-1)*doorW*.30,y=3.98+k*.62
+   box(x,y,.665,doorW*.27,.53,.05,(j+k)%2?0xc0d4bc:0x82a89b)
   }
-  for(const x of [-doorW*.166,doorW*.166])box(x,4.23,-.53,.075,1.72,.045,white)
-  box(0,4.16,-.53,doorW*.94,.07,.04,white)
-  box(0,h-.54,-.44,pw*.91,.40,.15,0x39463f)
-  for(let j=0;j<7;j++)box((j-3)*pw*.116,h-.54,-.542,.115,.115,.05,gold,Math.PI/4)
-  const r=Math.min(w*.285,d*.235),drumY=h+.32,dc=d*.47
+  for(const x of [-doorW*.167,doorW*.167])box(x,4.32,.61,.075,1.73,.045,0x875d42)
+  box(0,4.30,.61,doorW*.94,.07,.04,0x875d42)
+  box(0,h-.48,-.407,pw*.95,.44,.10,0x35443d)
+  for(let j=0;j<13;j++){
+   const x=(j-6)*pw*.067
+   box(x,h-.48,-.469,.105,.11,.04,gold,Math.PI/4)
+   box(x+.10,h-.42,-.47,.022,.17,.035,gold)
+  }
+
+  // North (canal) Jan 2023 side elevation: a broad two-level arcade,
+  // long upper balcony, patterned cream balustrade, scalloped overhangs
+  // and thin green edge courses. Repetition count visually approximate.
+  const northOpen=[],upperN=10,lowerN=8,nSpan=d-.8
+  for(let i=0;i<lowerN;i++)northOpen.push([-nSpan/2+nSpan*(i+.5)/lowerN,.47,nSpan/lowerN*.67,h*.345])
+  for(let i=0;i<upperN;i++)northOpen.push([-nSpan/2+nSpan*(i+.5)/upperN,h*.56,nSpan/upperN*.62,h*.26])
+  piercedWall(d,h,northOpen,[-w/2,0,d/2],Math.PI/2,.22,white,shadowWhite)
+  const balconyX=-w/2-.59,ledgeY=h*.50
+  box(-w/2-.48,ledgeY,d/2,1.12,.15,d-.12,white)
+  box(-w/2-.98,ledgeY+.05,d/2,.19,.20,d-.16,mintDeep)
+  box(balconyX,ledgeY+.11,d/2,.12,.15,d-.15,mint)
+  const railX=-w/2-.93,railBase=ledgeY+.17
+  box(railX,railBase+.06,d/2,.12,.12,d-.14,white)
+  box(railX,railBase+.77,d/2,.15,.12,d-.14,white)
+  for(let i=0;i<=upperN;i++){
+   const z=.12+(d-.24)*i/upperN
+   box(railX,railBase+.46,z,.20,.83,.20,ivory)
+   sphere(railX,railBase+.88,z,.13,lightWhite,.85)
+  }
+  for(let i=0;i<upperN;i++){
+   const z=.12+(d-.24)*(i+.5)/upperN,bay=(d-.24)/upperN
+   // Sparse repeated diamond lattice reads as the photographed decorative
+   // screen yet batches with the rest of the limestone geometry.
+   for(let k=-2;k<=2;k++){
+    const q=z+k*bay*.15
+    line3([railX,railBase+.20,q-.11],[railX,railBase+.68,q+.11],.034,ivory,5)
+    line3([railX,railBase+.20,q+.11],[railX,railBase+.68,q-.11],.034,ivory,5)
+   }
+   // Cream shallow scalloped fascia under the projected roof slab.
+   const a=bay*.48,shape=new T.Shape()
+   shape.moveTo(-a,.0);shape.quadraticCurveTo(0,.43,a,0);shape.lineTo(a,.55);shape.lineTo(-a,.55);shape.closePath()
+   const g=new T.ExtrudeGeometry(shape,{depth:.10,bevelEnabled:false,curveSegments:7})
+   g.rotateY(Math.PI/2).translate(-w/2-.63,h-.65,z);add(g,ivory)
+  }
+  box(-w/2-.43,h-.03,d/2,1.10,.14,d-.08,lightWhite)
+  box(-w/2-.92,h+.04,d/2,.15,.10,d-.08,mintDeep)
+  // Secondary small pale circular rooftop feature near west end is
+  // visible in the aerial and canal-side silhouettes. Use a neutral cap
+  // rather than asserting it is a religious dome/entrance.
+  const rearR=Math.min(w*.11,d*.09),rearZ=d*.82
+  cyl(0,h+.35,rearZ,rearR*.77,rearR*.81,.50,white,32)
+  dome(0,h+.60,rearZ,rearR,rearR*.67,lightWhite,null,0)
+  finial(0,h+.60+rearR*.67,rearZ,.34,silver)
+  const r=Math.min(w*.176,d*.148),drumY=h+.32,dc=d*.23
   cyl(0,drumY+.33,dc,r*.70,r*.74,.66,white,64)
   torus(0,drumY+.18,dc,r*.73,.075,mintDeep)
   torus(0,drumY+.62,dc,r*.71,.06,mint)
-  dome(0,drumY+.66,dc,r,r*1.2,lightWhite,ivory,32,false,9,.73)
+  dome(0,drumY+.66,dc,r,r*1.18,lightWhite,ivory,32,false,9,.73)
   torus(0,drumY+.66+r*1.2*.83,dc,r*.37,.046,mintDeep)
   finial(0,drumY+.66+r*1.2,dc,1.0,silver,true)
   // The only visible large minaret was at the south-east corner. A solid
@@ -243,12 +333,13 @@ function mosque(scene,record){
   // an open column gallery below a ribbed white onion cap.
   const x=w/2-2.0,z=1.9,rr=1.33,sh=h+7.40
   cyl(x,.35,z,rr+.19,rr+.27,.70,ivory,32)
-  cyl(x,sh/2+.32,z,rr*.91,rr,sh,white,32)
-  for(let y=.76;y<sh-.1;y+=.47)torus(x,y,z,rr*(1-.09*y/sh)+.005,.026,shadowWhite)
+  const texturedShaft=new T.CylinderGeometry(rr*.91,rr,sh,40);texturedShaft.translate(x,sh/2+.32,z);add(texturedShaft,0xffffff,true,minaretTile())
+  // Narrow pale masonry rings, not heavy green stripes.
+  for(const y of [h*.40,h*.72,h+1.8,h+4.7])torus(x,y,z,rr*(1-.09*y/sh)+.015,.044,shadowWhite)
   for(const y of [h-.65,h+7.22]){
    cyl(x,y,z,rr*1.43,rr*.99,.37,white,40)
-   cyl(x,y+.25,z,rr*1.48,rr*1.48,.17,mint,40)
-   torus(x,y+.39,z,rr*1.40,.065,mintDeep)
+   cyl(x,y+.25,z,rr*1.48,rr*1.48,.17,lightWhite,40)
+   torus(x,y+.39,z,rr*1.40,.055,mint)
    for(let j=0;j<18;j++){
     const a=j*Math.PI/9,b=(j+1)*Math.PI/9
     cyl(x+rr*1.39*Math.cos(a),y+.53,z+rr*1.39*Math.sin(a),.055,.055,.46,lightWhite,8)
@@ -256,12 +347,12 @@ function mosque(scene,record){
    }
   }
   // Three mint rings below the high open gallery.
-  for(const y of [h*.42,h*.71,h+1.65,h+4.45])cyl(x,y,z,rr*.98,rr*.98,.19,mint,32)
+  for(const y of [h*.42,h*.71,h+1.65,h+4.45])cyl(x,y,z,rr*(1-.09*y/sh)*1.035,rr*(1-.09*y/sh)*1.035,.13,shadowWhite,32)
   const galleryY=h+7.67
   for(let j=0;j<8;j++){const a=j*Math.PI/4
    cyl(x+rr*.82*Math.cos(a),galleryY+1.0,z+rr*.82*Math.sin(a),.12,.12,2.0,lightWhite,10)
   }
-  cyl(x,galleryY+2.05,z,rr*1.21,rr*1.13,.29,mint)
+  cyl(x,galleryY+2.05,z,rr*1.21,rr*1.13,.29,lightWhite)
   for(let j=0;j<8;j++){const a=(j+.5)*Math.PI/4
    const g=new T.SphereGeometry(.10,10,8);g.translate(x+rr*1.17*Math.cos(a),galleryY+1.98,z+rr*1.17*Math.sin(a));add(g,greenDark)
   }
@@ -274,36 +365,102 @@ function mosque(scene,record){
   // cadastral boundary.
   const {left,right,depth:gateD,gateHalf}=bilalCourtyard
   const level=(u,d)=>grade(...f.local(u,d))-base
-  const pos=[],uv=[]
+  // Contoured dusty forecourt, broken up by muted tonal variation rather
+  // than a shiny solid tile. It uses the same corrected ground as the game.
+  const patches=[[],[],[]]
   for(let u=left;u<right;u+=1.0)for(let d=gateD;d<0;d+=1){
-   const a=[u,level(u,d)+.025,d],u1=Math.min(right,u+1),d1=Math.min(0,d+1)
-   const b=[u1,level(u1,d)+.025,d],c=[u1,level(u1,d1)+.025,d1],e=[u,level(u,d1)+.025,d1]
-   pos.push(...a,...b,...c,...a,...c,...e);uv.push(0,0,1,0,1,1,0,0,1,1,0,1)
+   const p=patches[(Math.abs(Math.floor(u)*37+Math.floor(d)*13))%3],u1=Math.min(right,u+1),d1=Math.min(0,d+1)
+   const a=[u,level(u,d)+.025,d],b=[u1,level(u1,d)+.025,d],c=[u1,level(u1,d1)+.025,d1],e=[u,level(u,d1)+.025,d1]
+   p.push(...a,...b,...c,...a,...c,...e)
   }
-  const floor=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(pos,3)).setAttribute('uv',new T.Float32BufferAttribute(uv,2));floor.computeVertexNormals();add(floor,0xc9b794,false)
+  for(const [i,pos] of patches.entries()){
+   const floor=new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(pos,3)).setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(pos.length/3*2),2))
+   floor.computeVertexNormals();add(floor,[0xbba280,0xbfa887,0xbfa887][i],false)
+  }
+  // The 2023 front photo shows white low panel walls and sand-coloured
+  // pyramid pier caps. Partition into short courses to follow the grade.
+  function cap(x,y,z,w,h){
+   const g=new T.CylinderGeometry(0,w*.72,h,4);g.rotateY(Math.PI/4);g.translate(x,y+h*.5,z);add(g,0xcab898)
+  }
+  function pier(x,z,wide=.67,height=1.62){
+   const y=level(x,z)
+   box(x,y+height*.5,z,wide,height,wide,white)
+   box(x,y+height,z,wide+.09,.10,wide+.09,ivory)
+   cap(x,y+height+.06,z,wide+.09,.27)
+  }
   for(const [a,b] of [[left,-gateHalf],[gateHalf,right]]){
-   const u=(a+b)/2,y=level(u,gateD)
-   box(u,y+.53,gateD,b-a,1.06,.38,white)
-   box(u,y+1.09,gateD,b-a+.025,.14,.47,ivory)
+   const n=Math.ceil((b-a)/1.70)
+   for(let i=0;i<n;i++){
+    const u=a+(b-a)*(i+.5)/n,len=(b-a)/n,y=level(u,gateD)
+    box(u,y+.53,gateD,len+.012,1.06,.38,white)
+    box(u,y+1.08,gateD,len+.025,.115,.47,ivory)
+    // Individual horizontal panel seams and pale coping visible on facade.
+    for(const yy of [.28,.64])box(u,y+yy,gateD-.194,len-.06,.025,.012,shadowWhite)
+   }
+   pier(a,gateD,.58,1.45)
+   pier(b,gateD,.58,1.45)
   }
-  // Both leaves are open inside the courtyard. A simple curved medallion
-  // and fine vertical bars approximate the observed ornamental ironwork.
-  for(const side of [-1,1]){
-   const u=side*gateHalf,y=level(u,gateD)
-   box(u,y+.83,gateD,.67,1.66,.67,white)
-   box(u,y+1.71,gateD,.78,.14,.78,ivory)
-   const leafD=gateD+1.49
-   for(const yy of [.24,.35,1.68])box(u,y+yy,leafD,.06,.065,2.5,0x46554b)
-   for(let i=0;i<=10;i++)box(u,y+.98,gateD+.25+i*.25,.052,1.4,.045,0x46554b)
-   for(const d of [leafD-.72,leafD+.72]){
-    const g=new T.TorusGeometry(.27,.035,8,20);g.rotateY(Math.PI/2);g.translate(u,y+.79,d);add(g,0x46554b)
+  // Side boundary: low masonry and dark narrow metal fence, returning
+  // toward the mosque. Ground-level rail/collision only within the
+  // visible open forecourt envelope (not a cadastral boundary).
+  for(const u of [left,right]){
+   const n=Math.ceil((-gateD-2)/1.45)
+   for(let i=0;i<n;i++){
+    const d=gateD+(-2-gateD)*(i+.5)/n,len=(-2-gateD)/n,y=level(u,d)
+    box(u,y+.30,d,.22,.60,len+.015,white)
+    box(u,y+.61,d,.26,.08,len+.02,ivory)
+    for(const yy of [.73,1.22])box(u,y+yy,d,.055,.055,len+.01,0x485347)
+    for(let k=0;k<5;k++){
+     const z=d+(k-2)*len/5
+     box(u,y+1.04,z,.040,.66,.04,0x485347)
+     cyl(u,y+1.39,z,0,.052,.12,0x485347,5)
+    }
    }
   }
+  // Both gate leaves remain open, silver-gray lower panels and gold
+  // ornament above visible in the Jan 2023 photograph. They do not
+  // occupy the central 4.9-m clear passage.
+  for(const side of [-1,1]){
+   const u=side*gateHalf,y=level(u,gateD),leafD=gateD+1.36
+   box(u,y+.35,leafD,.07,.60,2.48,silver)
+   for(const yy of [.11,.66,1.40])box(u,y+yy,leafD,.06,.065,2.48,0x46554b)
+   for(let i=0;i<=11;i++){
+    const z=gateD+.18+i*.226,yy=1.56+.26*Math.sin(Math.PI*i/11)
+    box(u,y+(yy+.68)/2,z,.043,yy-.68,.043,0x46554b)
+    cyl(u,y+yy,z,0,.052,.13,gold,5)
+    if(i<11){
+     const nz=gateD+.18+(i+1)*.226,ny=1.56+.26*Math.sin(Math.PI*(i+1)/11)
+     line3([u,y+yy,z],[u,y+ny,nz],.027,0x46554b,6)
+    }
+    if(i>0&&i<11){
+     const r=.072,g=new T.TorusGeometry(r,.022,5,12);g.rotateY(Math.PI/2);g.translate(u,y+1.12,z);add(g,gold)
+    }
+   }
+  }
+  // A tall two-head light mast is visible south of the entrance, not a
+  // precise surveyed installation. Fit it outside the open gate axis.
+  const lampU=5.0,lampD=-14.9,lampY=level(lampU,lampD)
+  cyl(lampU,lampY+3.95,lampD,.085,.125,7.9,0x858781,12)
+  box(lampU,lampY+.22,lampD,.35,.44,.35,shadowWhite)
+  box(lampU,lampY+7.76,lampD,1.58,.075,.09,0x858781)
+  for(const j of [-1,1]){
+   const g=new T.CylinderGeometry(.27,.30,.16,22);g.rotateX(Math.PI*.28);g.translate(lampU+j*.66,lampY+7.93,lampD-.15);add(g,0x485347)
+   const l=new T.CylinderGeometry(.245,.245,.032,22);l.rotateX(Math.PI*.28);l.translate(lampU+j*.66,lampY+7.865,lampD-.08);add(l,ivory)
+  }
+  // Two simple, already-provided game motorcycle instances along the
+  // side walls, outside the door and central gate axis. Observed parked
+  // bikes support the category; quantity and placement are illustrative.
+  const bike=motorcycle(true),parked=new T.InstancedMesh(bike.geometry,bike.material,2)
+  for(const [i,u,d] of [[0,left+1.65,-3.5],[1,right-1.25,-4.7]]){
+   const m=new T.Matrix4(),q=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),i?-.6:.75)
+   m.compose(new T.Vector3(u,level(u,d)+.025,d),q,new T.Vector3(.93,.93,.93));parked.setMatrixAt(i,m)
+  }
+  parked.computeBoundingBox();parked.computeBoundingSphere();parked.castShadow=true;parked.receiveShadow=true;frame.add(parked)
 
  })
 }
-function shrine(scene,record){
- return model(scene,record,'Bilal Masjid · adjacent green-domed dargah',({f,box,cyl,torus,dome,finial})=>{
+function shrine(scene,record,veranda){
+ return model(scene,record,'Bilal Masjid · adjacent green-domed dargah',({f,base,box,cyl,torus,dome,finial,add})=>{
   const w=f.width,d=f.depth,h=record.height_m
   // Qualitative exterior is partly obscured by nearby shops. The visible
   // pale screened veranda and corrugated brown eave are modelled only on
@@ -325,11 +482,11 @@ function shrine(scene,record){
   box(0,3.25,.03,w,.12,.82,0x867966)
   for(let x=-w/2+.09;x<w/2;x+=.24)box(x,3.33,.03,.055,.055,.81,0xa99a80)
 
-  const r=Math.min(w*.32,d*.36),dc=d*.51,y=h+.31
+  const r=Math.min(w*.23,d*.30),dc=d*.39,y=h+.31
   cyl(0,y+.21,dc,r*.7,r*.77,.42,mint)
   torus(0,y+.10,dc,r*.77,.055,ivory)
   dome(0,y+.4,dc,r,r*1.05,green,greenTop,0,true)
-  finial(0,y+.4+r*1.05,dc,.80,gold)
+  finial(0,y+.4+r*1.05,dc,.67,silver)
   // Two observed slender front minarets, contrasting pale mint shafts,
   // cream/gold bands and dark green pointed tips. Unseen rear omitted.
   for(const x of [-w/2+1.0,w/2-1.0]){
@@ -343,13 +500,62 @@ function shrine(scene,record){
    cyl(x,sy+1.02,z,.075,r*.94,.61,greenDark)
    finial(x,sy+1.33,z,.27,silver)
   }
+  // A third lower green-tipped shaft is visible behind the main dome in
+  // the 123 Tippu Sultan Road panorama. Exact position is not measured.
+  const rx=-w*.20,rz=d*.76,ry=h+2.55
+  cyl(rx,ry*.5,rz,.25,.32,ry,mint,16)
+  for(const yy of [h+.2,h+1.25,ry-.19])cyl(rx,yy,rz,.36,.34,.16,ivory,16)
+  cyl(rx,ry+.30,rz,.04,.33,.57,greenDark,16);finial(rx,ry+.61,rz,.18,silver)
+  // Repeating narrow eave trim/ventilators on the otherwise neutral
+  // side elevations. No speculative rear doors or interior tombs.
+  for(const side of [-1,1]){
+   box(side*(w/2-.06),h-.30,d/2,.12,.21,d+.05,mintDeep)
+   box(side*(w/2+.01),.34,d/2,.10,.39,d,shadowWhite)
+   for(let i=0;i<3;i++){
+    const z=d*(i+.9)/3.6
+    box(side*(w/2+.03),h*.74,z,.05,.50,.80,shadowWhite)
+    for(let k=0;k<4;k++)box(side*(w/2+.055),h*.74-.16+k*.10,z,.025,.032,.73,dark)
+   }
+  }
+  // The visually corroborated lower screened annex lies between the
+  // independent dargah and shop roofs. Preserve the review-only source
+  // ring; do not imply its exact function, interior or surveyed height.
+  if(veranda?.ring){
+   const vf=bilalFrame(veranda),a=vf.front.map((v,i)=>v-f.front[i])
+   const tx=a[0]*f.across[0]+a[1]*f.across[1],tz=a[0]*f.inward[0]+a[1]*f.inward[1]
+   const theta=vf.angle-f.angle,dy=grade(...vf.local(0,vf.depth/2))-base
+   const vw=vf.width,vd=vf.depth,vh=veranda.render_height_m
+   const vb=(x,y,z,ww,hh,dd,col)=>{
+    const g=new T.BoxGeometry(ww,hh,dd);g.translate(x,y,z).rotateY(theta).translate(tx,dy,tz);add(g,col)
+   }
+   vb(0,.13,vd/2,vw,.26,vd,ivory)
+   vb(0,vh*.47,vd-.10,vw,vh*.94,.20,ivory)
+   vb(0,.43,.06,vw,.86,.12,ivory)
+   vb(0,vh-.20,vd/2,vw,.17,vd,0x867966)
+   vb(0,vh-.08,vd/2,vw,.08,vd,0xa99a80)
+   for(let x=-vw/2+.08;x<vw/2;x+=.32)vb(x,vh-.020,vd/2,.04,.04,vd,0x867966)
+   const bays=6,span=vw/bays
+   for(let i=0;i<bays;i++){
+    const x=-vw/2+(i+.5)*span
+    vb(x,1.80,.08,span-.08,1.80,.035,0x9ea298)
+    vb(x,.89,.015,span-.10,.10,.075,white)
+    vb(x,2.68,.015,span-.10,.10,.075,white)
+    for(let k=0;k<=5;k++)vb(x-span*.43+k*span*.86/5,1.80,.015,.038,1.76,.045,white)
+    for(let k=0;k<=4;k++)vb(x,1.02+k*.38,.015,span-.13,.035,.043,white)
+    vb(x-span*.49,1.50,.025,.13,2.81,.14,white)
+   }
+   for(const side of [-1,1]){
+    vb(side*(vw/2-.09),.48,vd/2,.16,.96,vd,ivory)
+    for(let k=0;k<=5;k++)vb(side*(vw/2-.09),vh*.53,vd*k/5,.12,vh*.80,.12,white)
+   }
+  }
  })
 }
 export function bilalLandmark(scene,layout){
  if(!layout?.landmarks?.mosque||!layout?.landmarks?.dargah)throw Error('Bilal layout is absent')
  const group=new T.Group();group.name='Khaki Shah Mohalla · Bilal mosque and dargah'
  mosque(group,layout.landmarks.mosque)
- shrine(group,layout.landmarks.dargah)
+ shrine(group,layout.landmarks.dargah,layout.contextFeatures?.screenedVeranda)
  scene.add(group);return group
 }
 export function bilalCollisions(p,layout,collision){
@@ -361,6 +567,15 @@ export function bilalCollisions(p,layout,collision){
  }
  for(const side of [-1,1]){
   const [x,z]=f.local(side*gateHalf,d);collision.box(x,grade(x,z)+.83,z,.67,1.66,.67,f.angle)
-  const [lx,lz]=f.local(side*gateHalf,d+1.49);collision.box(lx,grade(lx,lz)+.98,lz,.06,1.50,2.5,f.angle)
+  const [lx,lz]=f.local(side*gateHalf,d+1.36);collision.box(lx,grade(lx,lz)+.98,lz,.08,1.70,2.5,f.angle)
  }
+ for(const u of [left,right]){
+  const n=Math.ceil((-d-2)/1.45)
+  for(let i=0;i<n;i++){
+   const len=(-d-2)/n,z0=d+len*(i+.5),[x,z]=f.local(u,z0)
+   collision.box(x,grade(x,z)+.69,z,.26,1.38,len+.03,f.angle)
+  }
+ }
+ const lamp=f.local(5,-14.9);collision.box(lamp[0],grade(...lamp)+.6,lamp[1],.35,1.2,.35,0)
+ if(layout.contextFeatures?.screenedVeranda?.ring)collision.outline(layout.contextFeatures.screenedVeranda.ring)
 }

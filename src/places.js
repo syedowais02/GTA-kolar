@@ -1,4 +1,5 @@
 import {gangammaCenter,gangammaRoad} from './gangamma-temple.js'
+import {jamiaCenter,jamiaRoad} from './jamia-barline.js'
 import {bilalRoad,bilalTarget} from './bilal.js'
 import {amarapeteTempleCenter,amarapeteTempleRoad} from './amarapete-temple.js'
 import {bankFace} from './bank.js'
@@ -47,7 +48,9 @@ export const sites=[
  ['Kalamma Temple Street · shops',[392.8,-513.3],[445.5,-504.8]],
  ['Amarapete · left turn downhill',[551.6,-509.9],[553.3,-573.2]],
  ['Sri Kalikamba · gold shrine',amarapeteTempleRoad,amarapeteTempleCenter],
- ['Shree Gangamma Temple · probable',gangammaRoad,gangammaCenter],
+ ['Shree Gangamma Temple',gangammaRoad,gangammaCenter],
+ ['Jamia Barline Masjid',jamiaRoad,jamiaCenter],
+ ['Gangamma Temple & Barline shops',[749.7,-876.1],[751,-866.6]],
  ['Ammavaripet · market',[699.8,-782.6],[720.3,-869.9]],
  ['Bamboo Bazar · timber shops',[742.2,-1040.6],[754.8,-1144]],
  ['Bilal Masjid · white mosque',[756,-1153.3],[713,-1154]],

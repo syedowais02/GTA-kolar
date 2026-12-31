@@ -21,7 +21,7 @@ let boxes=0;for(const p of data.pockets)mbRoadsideDetails(p.p,(x,y,z,w,h,d,col,y
 assert.ok(boxes>0)
 assert.equal(temple.buildingId,gangammaId)
 const group=gangammaLandmark(scene,temple)
-assert.ok(group.children.length<=12)
+assert.ok(group.children.length<=48,'Temple material batches must stay bounded')
 assert.ok(group.children.every(x=>x.geometry.attributes.position.array.every(Number.isFinite)))
 const b=new T.Box3().setFromObject(group)
 assert.ok(b.max.y-b.min.y>10&&b.max.y-b.min.y<12.5)

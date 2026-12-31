@@ -13,6 +13,7 @@ import {onStadiumHardscape} from '../src/stadium.js'
 import {stadiumContextBuildings} from '../src/stadium-frontage.js'
 import {yardBuildings,yardCanopy} from '../src/tankyard.js'
 import {gangammaRoad} from '../src/gangamma-temple.js'
+import {jamiaRoad} from '../src/jamia-barline.js'
 import {bilalRoad} from '../src/bilal.js'
 import {amarapeteTempleRoad} from '../src/amarapete-temple.js'
 const load=p=>JSON.parse(fs.readFileSync('public/'+p))
@@ -31,12 +32,12 @@ mission.fronts=detail.fronts.filter(f=>f.ref!=='SHOP-024');mission.styles=detail
 mission.route=detail.route;mission.corridorWidth=detail.corridorWidth
 mission.buildings=mission.buildings.concat(load('mission1/street-detail-roofs.json').buildings)
 const antar=load('landmarks/antaragange-context.json'),amara=load('landmarks/amarapete-context.json')
-mission.antar={...antar,median:[],billboards:[],tileScale:.5};mission.amara={...amara,median:[],billboards:[],tileScale:.5,pavedAprons:true}
+const rearIds=new Set(mission.gangamma.jamia.rearSections.map(s=>s.id)),amaraBuildings=amara.buildings.filter(b=>!rearIds.has(b[0]));mission.antar={...antar,median:[],billboards:[],tileScale:.5};mission.amara={...amara,buildings:amaraBuildings.concat(mission.gangamma.context),fronts:amara.fronts.filter(f=>!rearIds.has(f.building)).concat(mission.gangamma.contextFronts||[]),styles:{...amara.styles,...mission.gangamma.contextStyles},median:[],billboards:[],tileScale:.5,pavedAprons:true}
 const bilal=mission.bilal=load('landmarks/bilal-layout.json');mission.temple=load('landmarks/amarapete-temple.json')
 const removed=new Set([...antar.replaceOuter,...amara.replaceOuter,...bilal.replaceOuter])
 const outer=buildings.filter((_,i)=>!removed.has(i))
 const bilalBuildings=bilal.buildings.map(([id,h,r])=>[id,bilal.renderOverrides?.[id]?.height_m??h,r]).concat((bilal.visuallyCorroborated||[]).map(b=>[b.id,b.render_height_m,[b.ring]]))
-const roofs=yardBuildings(pilot.concat(mission.buildings,stadiumContextBuildings(load('landmarks/stadium-context.json')),antar.buildings,amara.buildings,bilalBuildings))
+const roofs=yardBuildings(pilot.concat(mission.buildings,stadiumContextBuildings(load('landmarks/stadium-context.json')),antar.buildings,amaraBuildings,bilalBuildings,mission.gangamma.context))
 const trees=canopy.filter((p,i)=>!conflicts.has(i)&&yardCanopy(p)).concat(load('landmarks/eidgah-canopy.json'),load('landmarks/stadium-canopy.json').filter(p=>!onStadiumHardscape(p)),load('landmarks/stadium-context-canopy.json').filter(p=>!onStadiumHardscape(p,.5)),load('landmarks/kuvempu-canopy.json'),load('mission1/street-detail-canopy.json'),antar.canopy,amara.canopy,bilal.canopy)
 let renders=0,size,verifiedShader=false
 const rendererFactory=options=>({domElement:options.canvas,shadowMap:{},info:{render:{calls:0,triangles:0},memory:{geometries:0,textures:0}},setPixelRatio(){},setSize(w,h){size=[w,h]},render(scene,camera){renders++;assert.ok(scene instanceof T.Scene&&camera instanceof T.PerspectiveCamera);assert.ok(camera.position.toArray().every(Number.isFinite));scene.updateMatrixWorld(true)
@@ -50,9 +51,9 @@ const t=performance.now(),draw=world(places,features,outer,new Int16Array(lots.b
 const d=new Driver();draw(d,0);const first=performance.now()-t
 assert.equal(renders,1);assert.ok(verifiedShader);assert.ok(draw.metrics().landmarks.resident<6)
 draw.skipIntro();draw.setQuality('phone');assert.ok(size[0]<1000&&!draw.metrics().shadows)
-for(const p of [[234,-546],[-305.1,-465.7],amarapeteTempleRoad,gangammaRoad,bilalRoad,[-29.6,9.1]]){
+for(const p of [[234,-546],[-305.1,-465.7],amarapeteTempleRoad,gangammaRoad,jamiaRoad,bilalRoad,[-29.6,9.1]]){
  const e=new Driver();e.p=p;e.height=grade(...p);draw(e,1/60)
  assert.ok(draw.metrics().terrain.resident<=draw.metrics().terrain.total)
 }
-assert.equal(renders,7);assert.ok(draw.metrics().landmarks.evictions>0)
-console.log('Full CPU world smoke: first frame submission',Math.round(first),'ms; six teleports, intro skip, quality switch and evictions passed (no GPU).')
+assert.equal(renders,8);assert.ok(draw.metrics().landmarks.evictions>0)
+console.log('Full CPU world smoke: first frame submission',Math.round(first),'ms; seven teleports, intro skip, quality switch and evictions passed (no GPU).')

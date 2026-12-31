@@ -89,12 +89,14 @@ async function start(){
  mission.route=detailFronts.route;mission.corridorWidth=detailFronts.corridorWidth
  mission.buildings=mission.buildings.concat(detailRoofs.buildings)
  mission.antar={...antarDetail,median:[],billboards:[],tileScale:.5}
- mission.amara={...amarapeteDetail,median:[],billboards:[],tileScale:.5,pavedAprons:true}
+ const customRear=new Set(gangammaLayout.jamia?.rearSections?.map(r=>r.id)||[])
+ const amaraBuildings=amarapeteDetail.buildings.filter(b=>!customRear.has(b[0]))
+ mission.amara={...amarapeteDetail,buildings:amaraBuildings.concat(gangammaLayout.context||[]),fronts:amarapeteDetail.fronts.filter(f=>!customRear.has(f.building)).concat(gangammaLayout.contextFronts||[]),styles:{...amarapeteDetail.styles,...gangammaLayout.contextStyles},median:[],billboards:[],tileScale:.5,pavedAprons:true}
  mission.bilal=bilalLayout;mission.temple=templeLayout;mission.gangamma=gangammaLayout
  const replaced=new Set([...antarDetail.replaceOuter,...amarapeteDetail.replaceOuter,...bilalLayout.replaceOuter,...gangammaLayout.replaceOuter])
  const outerBuildings=buildings.filter((_,i)=>!replaced.has(i))
  const bilalBuildings=bilalLayout.buildings.map(([id,h,r])=>[id,bilalLayout.renderOverrides?.[id]?.height_m??h,r]).concat((bilalLayout.visuallyCorroborated||[]).map(b=>[b.id,b.render_height_m,[b.ring]]))
- const streetBuildings=yardBuildings(pilotBuildings.concat(mission.buildings,stadiumContextBuildings(stadiumContext),antarDetail.buildings,amarapeteDetail.buildings,bilalBuildings,gangammaLayout.context))
+ const streetBuildings=yardBuildings(pilotBuildings.concat(mission.buildings,stadiumContextBuildings(stadiumContext),antarDetail.buildings,amaraBuildings,bilalBuildings,gangammaLayout.context))
  init(roads)
  const conflicts=new Set(hidden),canopy=samples.filter((sample,i)=>!conflicts.has(i)&&yardCanopy(sample)).concat(eidgahCanopy,stadiumCanopy.filter(p=>!onStadiumHardscape(p)),stadiumContextCanopy.filter(p=>!onStadiumHardscape(p,.5)),parkCanopy,detailCanopy,antarDetail.canopy,amarapeteDetail.canopy,bilalLayout.canopy)
  phase('Preparing your starting neighbourhood…',70);await yieldFrame()
@@ -145,6 +147,7 @@ async function start(){
  }
  el('reset').onclick=reset
  const landmarkMapBuildings=Object.values(bilalLayout.landmarks).map(b=>[b.id,b.height_m,[b.ring]]).concat([[templeLayout.buildingId,templeLayout.heightEstimateM,[templeLayout.ring]],[gangammaLayout.buildingId,gangammaLayout.heightEstimateM,[gangammaLayout.ring]]])
+ for(const j of [gangammaLayout.jamia,gangammaLayout.market,...(gangammaLayout.jamia?.rearSections||[]),...(gangammaLayout.marketInfill||[])])if(j?.ring)landmarkMapBuildings.push([j.buildingId||j.id,j.heightEstimateM,[j.ring]])
  setupMap(roads,features,streetBuildings.concat(landmarkMapBuildings),pins,canopy,city,data,outerBuildings,()=>d,([name,p,target])=>{
   d=new Driver();d.p=p;d.r=Math.atan2(p[0]-target[0],p[1]-target[1])
   if(p===fork||p===signalTurn){
@@ -258,5 +261,5 @@ async function start(){
 }
 const study=new URLSearchParams(location.search).get('study')
 if(study==='dargah')preview()
-else if(['bilal','kalikamba','gangamma'].includes(study))landmarkStudy(study).catch(e=>{console.error(e);document.querySelector('#study').textContent='Unable to load the landmark model.'})
+else if(['bilal','kalikamba','gangamma','jamia','gangamma-street'].includes(study))landmarkStudy(study).catch(e=>{console.error(e);document.querySelector('#study').textContent='Unable to load the landmark model.'})
 else start().catch(e=>{console.error(e);failure(e.message||'Check connection and WebGL 2 support')})

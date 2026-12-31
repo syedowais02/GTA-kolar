@@ -1,4 +1,7 @@
 import {gangammaLandmark,gangammaCenter} from './gangamma-temple.js'
+import {gangammaMarketLandmark,gangammaMarketRing,barlineMedianLandmark,barlineMedianLine} from './gangamma-market.js'
+import {jamiaLandmark,jamiaRing} from './jamia-barline.js'
+import {barlineStreetLandmark} from './barline-street.js'
 import {bilalLandmark,bilalBounds} from './bilal.js'
 import {amarapeteTempleLandmark,amarapeteTempleCenter} from './amarapete-temple.js'
 import {busStandLandmark,busStandCenter} from './busstand.js'
@@ -23,6 +26,10 @@ export function landmarkStreaming(scene,stadiumLayout,busLayout,mission,textures
  ]
  if(mission.bilal)entries.push({key:'bilal',bounds:[bilalBounds[0],bilalBounds[2],bilalBounds[1],bilalBounds[3]],build:()=>bilalLandmark(scene,mission.bilal)})
  if(mission.temple)entries.push({key:'temple',bounds:around(amarapeteTempleCenter,11),build:()=>amarapeteTempleLandmark(scene,mission.temple)})
- if(mission.gangamma)entries.push({key:'gangamma',bounds:around(gangammaCenter,9),build:()=>gangammaLandmark(scene,mission.gangamma)})
+ if(mission.gangamma){
+  entries.push({key:'gangamma',bounds:around(gangammaCenter,9),build:()=>gangammaLandmark(scene,mission.gangamma)})
+  if(mission.gangamma.market)entries.push({key:'gangamma-market',bounds:bounds(gangammaMarketRing),build:()=>gangammaMarketLandmark(scene)})
+  if(mission.gangamma.jamia){entries.push({key:'jamia-barline',bounds:bounds(jamiaRing.concat(...(mission.gangamma.jamia.rearSections||[]).map(s=>s.ring))),build:()=>jamiaLandmark(scene,mission.gangamma.jamia)});entries.push({key:'barline-divider',bounds:bounds(barlineMedianLine),build:()=>barlineMedianLandmark(scene)});entries.push({key:'barline-street',bounds:bounds(jamiaRing),build:()=>barlineStreetLandmark(scene,mission.gangamma)})}
+ }
  return createStreamer(scene,entries.map(e=>({...e,build:()=>finishLandmark(e.build(),textures)})),{loadRadius:320,keepRadius:540})
 }

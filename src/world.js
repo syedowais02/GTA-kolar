@@ -39,6 +39,8 @@ import {crossing,deck,elevation} from './bridge.js'
 import {street,footprints} from './street.js'
 import {rickshaw} from './rickshaw.js'
 import {water} from './water.js'
+import {bilalDrainCollisions} from './bilal-drain.js'
+import {drainReserved} from './bilal-drain-plan.js'
 import {delta} from './drive.js'
 import * as T from 'three'
 import {landmarkStreaming} from './landmark-streaming.js'
@@ -121,7 +123,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  const baseStreetMask=missionStreet(scene,{...mission,tileScale:quality.shadows?1:.5},{streamed:true,art})
  const antarMask=mission.antar?missionStreet(scene,mission.antar,{streamed:true,art}):()=>false
  const amaraMask=mission.amara?missionStreet(scene,mission.amara,{streamed:true,art}):()=>false
- const populate=street(scene,lots,box,lines,canopy.filter(clearFrontages),districts(scene,areas),(x,z)=>baseStreetMask(x,z)||antarMask(x,z)||amaraMask(x,z)||bilalMask(x,z)||!!mission.bilalApartment&&bilalApartmentReserved(x,z)||amarapeteTempleReserved(x,z)||gangammaReserved(x,z)||!!mission.gangamma?.market&&gangammaMarketReserved(x,z)||!!mission.gangamma?.jamia&&(jamiaReserved(x,z)||barlineInfillReserved(x,z)),{high:quality.shadows})
+ const populate=street(scene,lots,box,lines,canopy.filter(q=>clearFrontages(q)&&!drainReserved(q[0],q[1])&&(!mission.bilalApartment||!bilalApartmentReserved(q[0],q[1]))),districts(scene,areas),(x,z)=>baseStreetMask(x,z)||antarMask(x,z)||amaraMask(x,z)||bilalMask(x,z)||drainReserved(x,z)||!!mission.bilalApartment&&bilalApartmentReserved(x,z)||amarapeteTempleReserved(x,z)||gangammaReserved(x,z)||!!mission.gangamma?.market&&gangammaMarketReserved(x,z)||!!mission.gangamma?.jamia&&(jamiaReserved(x,z)||barlineInfillReserved(x,z)),{high:quality.shadows})
  const light=daylight(scene,renderer,city,mat,groundPatch.material,fieldSurface(scene),textures)
  mbRoadsideSurface(scene,mission.mbRoadside,textures)
  const drawRoads=roadSurface(scene,textures,()=>new Worker(new URL('./road-worker.js',import.meta.url),{type:'module'}),streetShade(pilotBuildings,canopy.concat(shadeTrees)))
@@ -160,7 +162,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  yield
  stadiumCollisions(p,stadiumLayout,scenery)
  parkCollisions(p,scenery)
- if(mission.bilal)bilalCollisions(p,mission.bilal,scenery)
+ if(mission.bilal){bilalCollisions(p,mission.bilal,scenery);bilalDrainCollisions(p,scenery)}
  if(mission.bilalApartment)bilalApartmentCollisions(p,scenery)
  if(mission.temple)amarapeteTempleCollisions(p,scenery)
  if(mission.gangamma){

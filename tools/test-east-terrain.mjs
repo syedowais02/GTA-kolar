@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import * as T from 'three'
 import {init,dist,mix,nearby,gap} from '../src/roads.js'
-import {grade,slopeGround,slopeRegions} from '../src/antaragange.js'
+import {grade,visualGround,slopeGround,slopeRegions} from '../src/antaragange.js'
 
 import {eastSource,eastTerrainOffset,gangammaBilalCorrection,gangammaBilalPath,gangammaBilalPoint,gangammaBilalTarget,gangammaBilalLength} from '../src/east-terrain.js'
 import {elevation} from '../src/bridge.js'
@@ -87,7 +87,7 @@ for(let i=0;i<slopeRegions.length;i++){
   assert.ok(Math.min(b,f)<=Math.max(a,e)||Math.min(d,l)<=Math.max(c,k),'terrain region overlap')
  }
  for(let j=0;j<g.count;j+=43){
-  assert.ok(Math.abs(g.getY(j)-grade(g.getX(j),g.getZ(j))+.045)<.0002,'ground surface not shared grade')
+  assert.ok(Math.abs(g.getY(j)-visualGround(g.getX(j),g.getZ(j))+.045)<.0002,'ground surface not shared grade')
  }
 }
 const patch=tunnelGround(new T.Scene())

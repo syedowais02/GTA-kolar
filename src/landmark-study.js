@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
-import {grade} from './antaragange.js'
+import {grade,visualGround} from './antaragange.js'
 import {gangammaLandmark,gangammaCenter} from './gangamma-temple.js'
 import {gangammaMarketLandmark,barlineMedianLandmark} from './gangamma-market.js'
 import {barlineStreetLandmark} from './barline-street.js'
@@ -8,6 +8,7 @@ import {buildRoadSurface} from './road-surface.js'
 import {init,nearby,gap} from './roads.js'
 import {jamiaLandmark,jamiaCenter} from './jamia-barline.js'
 import {bilalLandmark,bilalTarget} from './bilal.js'
+import {bilalDrainLandmark} from './bilal-drain.js'
 import {bilalApartmentLandmark,bilalApartmentCenter} from './bilal-route-apartments.js'
 import {amarapeteTempleLandmark,amarapeteTempleCenter} from './amarapete-temple.js'
 
@@ -15,7 +16,7 @@ import {amarapeteTempleLandmark,amarapeteTempleCenter} from './amarapete-temple.
 // used in the game. Surrounding streets/other roofs are deliberately
 // hidden only in this inspect mode so the user can examine both domes.
 export async function landmarkStudy(kind){
- const apartment=kind==='bilal-apartment',gangamma=kind==='gangamma',jamia=kind==='jamia',street=kind==='gangamma-street',isTemple=kind==='kalikamba'||gangamma,barline=jamia||street
+ const apartment=kind==='bilal-apartment',gangamma=kind==='gangamma',jamia=kind==='jamia',street=kind==='gangamma-street',isTemple=kind==='kalikamba'||gangamma,barline=jamia||street,bilalStudy=!apartment&&!isTemple&&!barline
  const canvas=document.querySelector('#view'),ui=document.querySelector('#study')
  document.querySelector('main').hidden=true;ui.hidden=false
  ui.replaceChildren()
@@ -24,7 +25,7 @@ export async function landmarkStudy(kind){
  headline.textContent=apartment?'White mixed-use building opposite Bilal · approximate':street?'Gangamma Temple & Jamia Barline Masjid':jamia?'Jamia Barline Masjid':gangamma?'Shree Gangamma Temple':isTemple?'Kalikamba · Kalamma Gudi':'Bilal Masjid & adjacent dargah'
  ui.append(headline,document.createElement('br'))
  const sub=document.createElement('small');sub.textContent='Source-anchored exterior model · Kolar';ui.append(sub)
- const tip=document.createElement('span');tip.textContent=street?'Drag to orbit · scroll or pinch to zoom · approximate architecture · local road model':'Drag to orbit · scroll or pinch to zoom · approximate architecture · surroundings hidden in study';ui.append(tip)
+ const tip=document.createElement('span');tip.textContent=street||bilalStudy?'Drag to orbit · scroll or pinch to zoom · approximate architecture · local road and surroundings':'Drag to orbit · scroll or pinch to zoom · approximate architecture · surroundings hidden in study';ui.append(tip)
  const layout=apartment?{}:await fetch(gangamma||barline?'./landmarks/gangamma-temple.json':isTemple?'./landmarks/amarapete-temple.json':'./landmarks/bilal-layout.json').then(r=>{if(!r.ok)throw Error('Could not load landmark');return r.json()})
  const renderer=new T.WebGLRenderer({canvas,antialias:true})
  renderer.setPixelRatio(Math.min(1.6,window.devicePixelRatio||1))
@@ -44,11 +45,21 @@ export async function landmarkStudy(kind){
    const context=nearby([x,z],2).filter(s=>gap([x,z],s)<100)
    const surfaces=buildRoadSurface(context.filter(s=>gap([x,z],s)<51),context)
    for(const [kind,geometry] of Object.entries(surfaces))if(geometry.attributes.position.count){const mesh=new T.Mesh(geometry,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));mesh.name=kind;mesh.receiveShadow=true;origin.add(mesh)}
- }else if(jamia)jamiaLandmark(origin,layout.jamia);else if(gangamma)gangammaLandmark(origin,layout);else if(isTemple)amarapeteTempleLandmark(origin,layout);else bilalLandmark(origin,layout)
- const side=isTemple?65:135
- const floorGeo=new T.PlaneGeometry(side,side,Math.ceil(side/2.5),Math.ceil(side/2.5));floorGeo.rotateX(-Math.PI/2).translate(x,0,z)
+ }else if(jamia)jamiaLandmark(origin,layout.jamia);else if(gangamma)gangammaLandmark(origin,layout);else if(isTemple)amarapeteTempleLandmark(origin,layout);else {
+  bilalLandmark(origin,layout)
+  // The Bilal orbit study must show the same bridge, channel, forecourt and
+  // mapped street alignment, not imply the mosque sits in an empty plot.
+  const [roads]=await fetch('./kolar.json').then(r=>{if(!r.ok)throw Error('Could not load Bilal roads');return r.json()})
+  init(roads)
+  bilalDrainLandmark(origin,{start:646,end:730,bridge:false});bilalDrainLandmark(origin,{start:730,end:790,bridge:true})
+  const context=nearby([x,z],2).filter(s=>gap([x,z],s)<92)
+  const shown=context.filter(s=>gap([x,z],s)<72&&[s.a,s.b].every(p=>Math.abs(p[0]-x)<82&&Math.abs(p[1]-z)<82))
+  for(const [kind,geometry] of Object.entries(buildRoadSurface(shown,context)))if(geometry.attributes.position.count){const mesh=new T.Mesh(geometry,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));mesh.name=kind;mesh.receiveShadow=true;origin.add(mesh)}
+ }
+ const side=isTemple?65:bilalStudy?166:135,step=bilalStudy?1.25:2.5
+ const floorGeo=new T.PlaneGeometry(side,side,Math.ceil(side/step),Math.ceil(side/step));floorGeo.rotateX(-Math.PI/2).translate(x,0,z)
  const pos=floorGeo.attributes.position
- for(let i=0;i<pos.count;i++)pos.setY(i,grade(pos.getX(i),pos.getZ(i))-.04)
+ for(let i=0;i<pos.count;i++)pos.setY(i,(bilalStudy?visualGround:grade)(pos.getX(i),pos.getZ(i))-.04)
  floorGeo.computeVertexNormals()
  const floor=new T.Mesh(floorGeo,new T.MeshLambertMaterial({color:0xc9b49b}));floor.receiveShadow=true;origin.add(floor)
  const sun=new T.DirectionalLight(0xfff2db,2.7);sun.position.set(35,60,25);sun.castShadow=true
@@ -57,7 +68,7 @@ export async function landmarkStudy(kind){
  sun.shadow.normalBias=.07;sun.shadow.bias=-.00015
  scene.add(sun,new T.HemisphereLight(0xe7f3ff,0xe8d5b6,1.6))
  const controls=new OrbitControls(camera,canvas)
- controls.target.set(apartment||barline?0:isTemple?0:7,gangamma?5.7:barline||apartment?6.2:isTemple?3.5:6.2,0)
+ controls.target.set(apartment||barline?0:isTemple?0:14,gangamma?5.7:barline||apartment?6.2:isTemple?3.5:6.2,0)
  controls.minDistance=isTemple?8:17;controls.maxDistance=isTemple?57:155
  controls.maxPolarAngle=Math.PI*.48
  controls.enablePan=false;controls.rotateSpeed=.72;controls.zoomSpeed=.85

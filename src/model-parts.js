@@ -31,5 +31,5 @@ export function modelParts(){
   const geometry=mergeGeometries(parts.splice(0))
   return new T.Mesh(geometry,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}))
  }
- return {add,box,oval,rod,mesh}
+ return {add,box,oval,rod,mesh,count:()=>parts.length}
 }

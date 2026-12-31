@@ -3,6 +3,7 @@ import {createStreamer} from './streaming.js'
 import {terrainBase,terrainBounds} from './mb-terrain.js'
 import {campusOffset,campusBounds} from './campus-terrain.js'
 import {eastTerrainOffset,eastTerrainRegions} from './east-terrain.js'
+import {drainBounds,drainGroundOffset} from './bilal-drain-plan.js'
 export {terrainBase}
 import {dist,gap,mix,nearby,route} from './roads.js'
 
@@ -38,18 +39,19 @@ export function splitLevelOffset(x,z){
  return -lower*ease((x-64)/95)*(1-ease((north-10.7)/3.2))||0
 }
 export function grade(x,z){return terrainBase(x,z)+splitLevelOffset(x,z)+campusOffset(x,z)+eastTerrainOffset(x,z)}
+export function visualGround(x,z){return grade(x,z)+drainGroundOffset(x,z)}
 export function slopeGround(scene,material,{streamed=false}={}){
  function mesh(a,b,c,d,nx,nz){
   const g=new T.PlaneGeometry(b-a,d-c,nx,nz)
   g.rotateX(-Math.PI/2).translate((a+b)/2,0,(c+d)/2)
   const pos=g.attributes.position
-  for(let i=0;i<pos.count;i++)pos.setY(i,grade(pos.getX(i),pos.getZ(i))-.045)
+  for(let i=0;i<pos.count;i++)pos.setY(i,visualGround(pos.getX(i),pos.getZ(i))-.045)
   g.computeVertexNormals()
   // Analytic finite-difference gradients avoid a normal seam where two
   // independently generated tiles share an otherwise identical grid edge.
   if(streamed){const normals=g.attributes.normal,v=new T.Vector3();for(let i=0;i<pos.count;i++){
    const x=pos.getX(i),z=pos.getZ(i),h=.25
-   v.set(grade(x-h,z)-grade(x+h,z),2*h,grade(x,z-h)-grade(x,z+h)).normalize()
+   v.set(visualGround(x-h,z)-visualGround(x+h,z),2*h,visualGround(x,z-h)-visualGround(x,z+h)).normalize()
    normals.setXYZ(i,v.x,v.y,v.z)
   }}
   const surface=new T.Mesh(g,material);surface.receiveShadow=true;return surface
@@ -63,7 +65,9 @@ export function slopeGround(scene,material,{streamed=false}={}){
    // Finer triangles along the steep embankment prevent soil crossing
    // the service road. Limit extra geometry to the affected tiles.
    const bank=i===0&&r>175&&l<260&&k> -430&&t< -260
-   const parts=bank?2:1
+   const [dl,dr,dt,db]=drainBounds
+   const drain=r>dl&&l<dr&&k>dt&&t<db
+   const parts=bank||drain?2:1
    for(let j=0;j<parts;j++)for(let q=0;q<parts;q++){
     const x0=l+j*(r-l)/parts,x1=l+(j+1)*(r-l)/parts
     const z0=t+q*(k-t)/parts,z1=t+(q+1)*(k-t)/parts

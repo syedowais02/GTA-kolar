@@ -8,7 +8,10 @@ import {sites} from './places.js'
 import {project,landColor} from './city.js'
 import {crossing} from './bridge.js'
 import {nearby,gap} from './roads.js'
-export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,paths,edits],rail,outer,driver,visit){
+import {bilalCourtRing} from './bilal.js'
+import {drainPlanRing,bridgePlanRing,bridgeCenter,drainReserved} from './bilal-drain-plan.js'
+import {bilalApartmentReserved} from './bilal-route-apartments.js'
+export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,paths,edits],rail,outer,driver,visit,bilalLayout=null){
  const jump=document.querySelector('#jump')
  buildings=buildings.concat(outer.filter(([ring])=>ring.every(pt=>Math.hypot(...pt)>500)).map(([ring])=>['osm:outer',null,[ring]]))
  const names=areas.filter(([,kind,name])=>name&&kind!=='railway').map(([,,name,[ring]])=>[name,ring[0]])
@@ -57,10 +60,14 @@ export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,path
    ctx.fillStyle='#548a50'
    ctx.beginPath()
    for(const [x,z,,r] of canopy){
+    if(bilalLayout&&(drainReserved(x,z)||bilalApartmentReserved(x,z)))continue
     if(Math.abs(x-center[0])>w/(2*scale)+r||Math.abs(z-center[1])>h/(2*scale)+r)continue
     ctx.moveTo(x+r,z);ctx.arc(x,z,r,0,2*Math.PI)
    }
    ctx.fill()
+   if(bilalLayout?.landmarks?.mosque){
+    trace(bilalCourtRing(bilalLayout.landmarks.mosque));ctx.closePath();ctx.fillStyle='#9f805a';ctx.fill();ctx.strokeStyle='#e3d4a4';ctx.lineWidth=.75/scale;ctx.stroke()
+   }
    ctx.fillStyle='#b99965';ctx.strokeStyle='#b99965';ctx.lineWidth=.85/scale
    for(const [id,height,[ring]] of buildings){
     trace(ring);ctx.closePath()
@@ -76,6 +83,13 @@ export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,path
    trace(pts);ctx.fillStyle=ctx.strokeStyle='#42c8ed';ctx.lineWidth=Math.max(3,1/scale)
    if(kind==='water')ctx.fill()
    else ctx.stroke()
+  }
+  if(detail&&bilalLayout?.landmarks?.mosque){
+   // The detailed reach is no longer represented as a single blue line.
+   // Same bank/water/bridge plan as the streamed 3D geometry.
+   trace(drainPlanRing('bank'));ctx.closePath();ctx.fillStyle='#63765a';ctx.fill()
+   trace(drainPlanRing('water'));ctx.closePath();ctx.fillStyle='#43766d';ctx.fill()
+   trace(bridgePlanRing);ctx.closePath();ctx.fillStyle='#b8a78e';ctx.fill();ctx.strokeStyle='#d3c7ae';ctx.lineWidth=.55/scale;ctx.stroke()
   }
   if(detail){
    ctx.setLineDash([3/scale,3/scale]);ctx.strokeStyle='#bfac87';ctx.lineWidth=1/scale
@@ -119,6 +133,7 @@ export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,path
   label('Shahi Eidgah · approx.',eidgahPoint,'#ffe1a0')
   label('Visvesvaraya Stadium',stadiumCenter,'#ffe1a0')
   label('Antaragange underpass',tunnelCenter,'#ffe1a0')
+  if(detail&&bilalLayout?.landmarks){label('Bilal Masjid',bilalLayout.landmarks.mosque.ring[0],'#ffe1a0');label('Drain bridge',bridgeCenter,'#c6e8cc')}
   if(city)for(const [name,pt,kind] of labels)if(kind==='suburb'||name==='Tamaka')label(name,pt)
   for(const [k,pts,name] of features)if(k==='water'&&name)label(name,pts[0],'#83ebff')
   for(const [name,pt] of names)label(name,pt,'#ffe1a0')

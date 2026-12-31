@@ -4,6 +4,7 @@ import {jamiaLandmark,jamiaRing} from './jamia-barline.js'
 import {barlineStreetLandmark} from './barline-street.js'
 import {bilalLandmark,bilalBounds} from './bilal.js'
 import {bilalRouteEntries} from './bilal-route-street.js'
+import {bilalDrainEntries} from './bilal-drain.js'
 import {bilalApartmentLandmark,bilalApartmentRing,bilalApartmentApronRing} from './bilal-route-apartments.js'
 import {amarapeteTempleLandmark,amarapeteTempleCenter} from './amarapete-temple.js'
 import {busStandLandmark,busStandCenter} from './busstand.js'
@@ -26,7 +27,7 @@ export function landmarkStreaming(scene,stadiumLayout,busLayout,mission,textures
   {key:'park',bounds:bounds(parkBoundary),build:()=>parkLandmark(scene)},
   {key:'ksrtc',bounds:around(busStandCenter,116),build:()=>busStandLandmark(scene,busLayout)}
  ]
- if(mission.bilal)entries.push({key:'bilal',bounds:[bilalBounds[0],bilalBounds[2],bilalBounds[1],bilalBounds[3]],build:()=>bilalLandmark(scene,mission.bilal)})
+ if(mission.bilal)entries.push({key:'bilal',bounds:[bilalBounds[0],bilalBounds[2],bilalBounds[1],bilalBounds[3]],build:()=>bilalLandmark(scene,mission.bilal)},...bilalDrainEntries(scene))
  if(mission.bilalRoute)entries.push(...bilalRouteEntries(scene,mission.bilalRoute))
  if(mission.bilalApartment)entries.push({key:'bilal-apartment',bounds:bounds(bilalApartmentRing.concat(bilalApartmentApronRing)),build:()=>bilalApartmentLandmark(scene)})
  if(mission.temple)entries.push({key:'temple',bounds:around(amarapeteTempleCenter,11),build:()=>amarapeteTempleLandmark(scene,mission.temple)})

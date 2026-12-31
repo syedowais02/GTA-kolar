@@ -62,6 +62,8 @@ export const sites=[
  ['White commercial apartments · opposite Bilal',bilalApartmentRoad,bilalApartmentCenter],
  ['Khaki Shah dargah · green dome',[751.6,-1124.4],[713,-1130]],
  ['Bilal Masjid & Khaki Shah dargah',bilalRoad,bilalTarget],
+ ['Bilal sewage channel · bridge',[750.8,-1180.3],[709,-1174]],
+ ['Tippu Sultan Road · after bridge',[749.8,-1191.8],[738.1,-1218.4]],
  ['Kolar railway station',[710.3,908.5],[694,918]],
  ['Someshwara Temple',[1264.5,-630.3],[1287,-616]],
  ['Kolaramma Temple',[1327,-676.5],[1339,-693]],

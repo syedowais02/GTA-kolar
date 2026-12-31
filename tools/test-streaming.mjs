@@ -11,7 +11,7 @@ import {parkLandmark} from '../src/kuvempu-park.js'
 import {eidgahLandmark} from '../src/eidgah.js'
 import {bilalLandmark,bilalRoad} from '../src/bilal.js'
 import {amarapeteTempleCenter,amarapeteTempleLandmark,amarapeteTempleCollisions} from '../src/amarapete-temple.js'
-import {slopeGround,grade} from '../src/antaragange.js'
+import {slopeGround,grade,visualGround} from '../src/antaragange.js'
 import {missionStreet} from '../src/mission1.js'
 import {footprints} from '../src/street.js'
 import {init,route} from '../src/roads.js'
@@ -59,7 +59,7 @@ assert.ok(scene.children.some(o=>o.name.includes('Bilal mosque')),'Bilal landmar
 assert.ok(lm.stats().evictions>0)
 for(const o of scene.children)if(o.isMesh&&o.material===mat&&o.visible){
  const a=o.geometry.attributes.position
- for(let i=0;i<a.count;i+=Math.max(1,Math.floor(a.count/100)))assert.ok(Math.abs(a.getY(i)-grade(a.getX(i),a.getZ(i))+.045)<1e-4)
+ for(let i=0;i<a.count;i+=Math.max(1,Math.floor(a.count/100)))assert.ok(Math.abs(a.getY(i)-visualGround(a.getX(i),a.getZ(i))+.045)<1e-4)
 }
 update([-32,32]);assert.equal(streets[2].stream.stats().resident,0,'distant textures should be evicted')
 assert.ok(!scene.children.some(o=>o.name.includes('Bilal mosque')),'distant landmark was retained after teleport')

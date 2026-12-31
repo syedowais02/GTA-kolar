@@ -9,6 +9,7 @@ import {rise,elevation} from './bridge.js'
 import {crossing,destination} from './bridge.js'
 import {Driver,home,station} from './drive.js'
 import {setupMap} from './map.js'
+import {bilalContextRoofs} from './bilal.js'
 import {init,nearby,gap,cell} from './roads.js'
 import {world} from './world.js'
 import {loadCityArt} from './city-art.js'
@@ -103,7 +104,7 @@ async function start(){
  mission.bilal=bilalLayout;mission.temple=templeLayout;mission.gangamma=gangammaLayout
  const replaced=new Set([...antarDetail.replaceOuter,...amarapeteDetail.replaceOuter,...bilalLayout.replaceOuter,...gangammaLayout.replaceOuter,...(mission.bilalRoute?.replaceOuter||[]),...(mission.bilalApartment?.replaceOuter||[])])
  const outerBuildings=buildings.filter((_,i)=>!replaced.has(i))
- const bilalBuildings=bilalLayout.buildings.filter(isGenericRoof).map(([id,h,r])=>[id,bilalLayout.renderOverrides?.[id]?.height_m??h,r]).concat((bilalLayout.visuallyCorroborated||[]).filter(b=>!apartmentReplacements.has(b.id)).map(b=>[b.id,b.render_height_m,[b.ring]]))
+ const bilalBuildings=bilalContextRoofs(bilalLayout).filter(isGenericRoof).map(([id,h,r])=>[id,bilalLayout.renderOverrides?.[id]?.height_m??h,r]).concat((bilalLayout.visuallyCorroborated||[]).filter(b=>!apartmentReplacements.has(b.id)).map(b=>[b.id,b.render_height_m,[b.ring]]))
  const streetBuildings=yardBuildings(pilotBuildings.concat(mission.buildings,stadiumContextBuildings(stadiumContext),antarDetail.buildings,amaraBuildings,bilalBuildings,gangammaLayout.context,routeReview))
  init(roads)
  const conflicts=new Set(hidden),canopy=samples.filter((sample,i)=>!conflicts.has(i)&&yardCanopy(sample)).concat(eidgahCanopy,stadiumCanopy.filter(p=>!onStadiumHardscape(p)),stadiumContextCanopy.filter(p=>!onStadiumHardscape(p,.5)),parkCanopy,detailCanopy,antarDetail.canopy,amarapeteDetail.canopy,bilalLayout.canopy)
@@ -174,7 +175,7 @@ async function start(){
   d.height=crossing.has(road.id)?rise(p):elevation(p,0)
   d.site={name,p,heading:forward+(Math.cos(forward-d.r)<0&&!road.oneway?Math.PI:0)}
   el('roam').click()
- })
+ },bilalLayout)
  el('mode').onclick=()=>{
   d.assist=!d.assist
   if(d.assist&&!waiting)d.plan(d.goal)

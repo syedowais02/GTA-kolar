@@ -14,7 +14,8 @@ import {stadiumContextBuildings} from '../src/stadium-frontage.js'
 import {yardBuildings,yardCanopy} from '../src/tankyard.js'
 import {gangammaRoad} from '../src/gangamma-temple.js'
 import {jamiaRoad} from '../src/jamia-barline.js'
-import {bilalRoad} from '../src/bilal.js'
+import {bilalRoad,bilalContextRoofs} from '../src/bilal.js'
+import {bridgeCenter} from '../src/bilal-drain-plan.js'
 import {bilalApartmentRoad} from '../src/bilal-route-apartments.js'
 import {gangammaBilalPoint,gangammaBilalLength} from '../src/east-terrain.js'
 import {amarapeteTempleRoad} from '../src/amarapete-temple.js'
@@ -44,7 +45,7 @@ mission.amara={...amara,buildings:amaraBuildings.concat(mission.gangamma.context
 const bilal=mission.bilal=load('landmarks/bilal-layout.json');mission.temple=load('landmarks/amarapete-temple.json')
 const removed=new Set([...antar.replaceOuter,...amara.replaceOuter,...bilal.replaceOuter,...mission.gangamma.replaceOuter,...(mission.bilalRoute.replaceOuter||[]),...(mission.bilalApartment.replaceOuter||[])])
 const outer=buildings.filter((_,i)=>!removed.has(i))
-const bilalBuildings=bilal.buildings.filter(generic).map(([id,h,r])=>[id,bilal.renderOverrides?.[id]?.height_m??h,r]).concat((bilal.visuallyCorroborated||[]).filter(b=>!replacements.has(b.id)).map(b=>[b.id,b.render_height_m,[b.ring]]))
+const bilalBuildings=bilalContextRoofs(bilal).filter(generic).map(([id,h,r])=>[id,bilal.renderOverrides?.[id]?.height_m??h,r]).concat((bilal.visuallyCorroborated||[]).filter(b=>!replacements.has(b.id)).map(b=>[b.id,b.render_height_m,[b.ring]]))
 const roofs=yardBuildings(pilot.concat(mission.buildings,stadiumContextBuildings(load('landmarks/stadium-context.json')),antar.buildings,amaraBuildings,bilalBuildings,mission.gangamma.context,routeReview))
 const trees=canopy.filter((p,i)=>!conflicts.has(i)&&yardCanopy(p)).concat(load('landmarks/eidgah-canopy.json'),load('landmarks/stadium-canopy.json').filter(p=>!onStadiumHardscape(p)),load('landmarks/stadium-context-canopy.json').filter(p=>!onStadiumHardscape(p,.5)),load('landmarks/kuvempu-canopy.json'),load('mission1/street-detail-canopy.json'),antar.canopy,amara.canopy,bilal.canopy)
 let renders=0,size,verifiedShader=false
@@ -59,9 +60,9 @@ const t=performance.now(),draw=world(places,features,outer,new Int16Array(lots.b
 const d=new Driver();draw(d,0);const first=performance.now()-t
 assert.equal(renders,1);assert.ok(verifiedShader);assert.ok(draw.metrics().landmarks.resident<6)
 draw.skipIntro();draw.setQuality('phone');assert.ok(size[0]<1000&&!draw.metrics().shadows)
-for(const p of [[234,-546],[-305.1,-465.7],amarapeteTempleRoad,gangammaRoad,jamiaRoad,gangammaBilalPoint(65),gangammaBilalPoint(gangammaBilalLength/2),bilalApartmentRoad,bilalRoad,[-29.6,9.1]]){
+for(const p of [[234,-546],[-305.1,-465.7],amarapeteTempleRoad,gangammaRoad,jamiaRoad,gangammaBilalPoint(65),gangammaBilalPoint(gangammaBilalLength/2),bilalApartmentRoad,bilalRoad,bridgeCenter,[749.8,-1191.8],[-29.6,9.1]]){
  const e=new Driver();e.p=p;e.height=grade(...p);draw(e,1/60)
  assert.ok(draw.metrics().terrain.resident<=draw.metrics().terrain.total)
 }
-assert.equal(renders,11);assert.ok(draw.metrics().landmarks.evictions>0)
-console.log('Full CPU world smoke: first frame submission',Math.round(first),'ms; ten teleports, intro skip, quality switch and evictions passed (no GPU).')
+assert.equal(renders,13);assert.ok(draw.metrics().landmarks.evictions>0)
+console.log('Full CPU world smoke: first frame submission',Math.round(first),'ms; twelve teleports, intro skip, quality switch and evictions passed (no GPU).')

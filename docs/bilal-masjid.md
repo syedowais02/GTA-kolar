@@ -189,3 +189,24 @@ logos or proprietary source footprints are copied. `test_bilal.mjs`
 checks merged-model budget, open gate axis, collision and 1,592 mapped
 public-road samples. The drive, terrain, minimap and orbit studies use
 the same updated geometry.
+
+### Mosque, drain and road alignment correction
+
+Resident feedback identified the apparent separation between the mosque and
+its north drainage bank and the orientation of the front enclosure from the
+street. Cross-checked the Jan 2023 frontal and northern street panoramas
+and the satellite view at 13.14278, 78.13328. The source Overture roof of the
+main mosque is retained: its north edge `[698.41,-1166.93]` to
+`[726.97,-1164.58]` is used to align the excavated south bank, leaving a
+1.65m illustrative surface margin and no modeled excavation beneath the
+roof. The north-east low roof (existing accepted Overture ID
+`18010abd-f4b3-44b0-af2d-68ad6faaec52`) is now modeled as a weathered pale
+low annex with a blue-grey roof, in its source polygon, rather than a
+separate generic house. Exact building use and openings are not verified.
+The forecourt's angled street-facing boundary now follows the mapped road
+bend with a 7.8m illustrative centreline setback, and the central gate is
+6.4m wide, aligned to the mosque door. All court geometry and collisions
+use the same local transform. The in-game map shows the actual rendered
+bank, water and bridge footprint and the court shape. The Bilal orbit view
+now includes the matching drainage and nearby mapped roadway. No roof or
+source road coordinates were moved and no photos were used as textures.

@@ -11,7 +11,16 @@ import {motorcycle} from './traffic.js'
 export const bilalRoad=[754.8,-1144]
 export const bilalTarget=[711,-1144]
 export const bilalBounds=[610,-1250,800,-1040]
-export const bilalCourtyard=Object.freeze({left:-10.9,right:5.5,depth:-19.5,gateHalf:2.45})
+export const bilalCourtyard=Object.freeze({left:-10.9,right:5.5,depth:-22.0,gateHalf:3.20})
+export const bilalNorthAnnexId='overture:18010abd-f4b3-44b0-af2d-68ad6faaec52'
+// Front wall is set out against the mapped bent road rather than being an
+// arbitrary rectangle parallel to the mosque roof. Keep a dusty apron
+// (7.8m from the estimated road centre) before the actual traffic lanes.
+const frontRoad=[[751.6,-1124.4],[754.8,-1144],[756,-1153.3],[752.4,-1168.6]]
+function roadX(z){for(let i=1;i<frontRoad.length;i++){const [a,b]=[frontRoad[i-1],frontRoad[i]];if(z>=b[1])return a[0]+(b[0]-a[0])*(z-a[1])/(b[1]-a[1])}return frontRoad.at(-1)[0]}
+export function bilalGateDepth(f,u){let d=bilalCourtyard.depth;for(let i=0;i<4;i++){const [x,z]=f.local(u,d);d+=(roadX(z)-7.8-x)/f.inward[0]}return d}
+export function bilalCourtRing(record){const f=bilalFrame(record),{left,right}=bilalCourtyard,n=12;return [f.local(left,0),...Array.from({length:n+1},(_,i)=>{const u=left+(right-left)*i/n;return f.local(u,bilalGateDepth(f,u))}),f.local(right,0)]}
+export function bilalContextRoofs(layout){return layout.buildings.filter(b=>b[0]!==layout.contextFeatures?.northAnnex?.id)}
 export const bilalMask=(x,z)=>x>=bilalBounds[0]&&x<=bilalBounds[2]&&z>=bilalBounds[1]&&z<=bilalBounds[3]
 export const bilalLandmarkIds=new Set([
  'overture:63a33e64-e70a-48bf-b4b5-93a655886f48',
@@ -363,14 +372,15 @@ function mosque(scene,record){
   // of the central portal. Width/depth approximate, fitted between the
   // two source roofs and short of the mapped carriageway, not a traced
   // cadastral boundary.
-  const {left,right,depth:gateD,gateHalf}=bilalCourtyard
+  const {left,right,gateHalf}=bilalCourtyard
+  const gateDepth=u=>bilalGateDepth(f,u),gateD=gateDepth(0)
   const level=(u,d)=>grade(...f.local(u,d))-base
   // Contoured dusty forecourt, broken up by muted tonal variation rather
   // than a shiny solid tile. It uses the same corrected ground as the game.
   const patches=[[],[],[]]
-  for(let u=left;u<right;u+=1.0)for(let d=gateD;d<0;d+=1){
-   const p=patches[(Math.abs(Math.floor(u)*37+Math.floor(d)*13))%3],u1=Math.min(right,u+1),d1=Math.min(0,d+1)
-   const a=[u,level(u,d)+.025,d],b=[u1,level(u1,d)+.025,d],c=[u1,level(u1,d1)+.025,d1],e=[u,level(u,d1)+.025,d1]
+  for(let u=left;u<right;u+=1.0)for(let i=0;i<22;i++){
+   const p=patches[(Math.abs(Math.floor(u)*37+i*13))%3],u1=Math.min(right,u+1),d=(1-i/22)*gateDepth(u),d0=(1-i/22)*gateDepth(u1),d1=(1-(i+1)/22)*gateDepth(u1),d2=(1-(i+1)/22)*gateDepth(u)
+   const a=[u,level(u,d)+.025,d],b=[u1,level(u1,d0)+.025,d0],c=[u1,level(u1,d1)+.025,d1],e=[u,level(u,d2)+.025,d2]
    p.push(...a,...b,...c,...a,...c,...e)
   }
   for(const [i,pos] of patches.entries()){
@@ -391,20 +401,20 @@ function mosque(scene,record){
   for(const [a,b] of [[left,-gateHalf],[gateHalf,right]]){
    const n=Math.ceil((b-a)/1.70)
    for(let i=0;i<n;i++){
-    const u=a+(b-a)*(i+.5)/n,len=(b-a)/n,y=level(u,gateD)
-    box(u,y+.53,gateD,len+.012,1.06,.38,white)
-    box(u,y+1.08,gateD,len+.025,.115,.47,ivory)
-    // Individual horizontal panel seams and pale coping visible on facade.
-    for(const yy of [.28,.64])box(u,y+yy,gateD-.194,len-.06,.025,.012,shadowWhite)
+    const u0=a+(b-a)*i/n,u1=a+(b-a)*(i+1)/n,u=(u0+u1)/2,d0=gateDepth(u0),d1=gateDepth(u1),d=(d0+d1)/2,len=Math.hypot(u1-u0,d1-d0),y=level(u,d),theta=-Math.atan2(d1-d0,u1-u0)
+    const panel=(hh,ww,dep,c,v=0,extra=0)=>add(new T.BoxGeometry(ww,hh,dep).rotateY(theta).translate(u,y+v,d+extra),c)
+    panel(1.06,len+.012,.38,white,.53)
+    panel(.115,len+.025,.47,ivory,1.08)
+    for(const yy of [.28,.64])panel(.025,len-.06,.012,shadowWhite,yy,-.204)
    }
-   pier(a,gateD,.58,1.45)
-   pier(b,gateD,.58,1.45)
+   pier(a,gateDepth(a),.58,1.45)
+   pier(b,gateDepth(b),.58,1.45)
   }
   // Side boundary: low masonry and dark narrow metal fence, returning
   // toward the mosque. Ground-level rail/collision only within the
   // visible open forecourt envelope (not a cadastral boundary).
   for(const u of [left,right]){
-   const n=Math.ceil((-gateD-2)/1.45)
+   const gateD=gateDepth(u),n=Math.ceil((-gateD-2)/1.45)
    for(let i=0;i<n;i++){
     const d=gateD+(-2-gateD)*(i+.5)/n,len=(-2-gateD)/n,y=level(u,d)
     box(u,y+.30,d,.22,.60,len+.015,white)
@@ -419,17 +429,17 @@ function mosque(scene,record){
   }
   // Both gate leaves remain open, silver-gray lower panels and gold
   // ornament above visible in the Jan 2023 photograph. They do not
-  // occupy the central 4.9-m clear passage.
+  // occupy the central 6.4-m clear passage.
   for(const side of [-1,1]){
-   const u=side*gateHalf,y=level(u,gateD),leafD=gateD+1.36
-   box(u,y+.35,leafD,.07,.60,2.48,silver)
-   for(const yy of [.11,.66,1.40])box(u,y+yy,leafD,.06,.065,2.48,0x46554b)
+   const u=side*gateHalf,gateD=gateDepth(u),y=level(u,gateD),leafD=gateD+1.60
+   box(u,y+.35,leafD,.07,.60,3.0,silver)
+   for(const yy of [.11,.66,1.40])box(u,y+yy,leafD,.06,.065,3.0,0x46554b)
    for(let i=0;i<=11;i++){
-    const z=gateD+.18+i*.226,yy=1.56+.26*Math.sin(Math.PI*i/11)
+    const z=gateD+.18+i*.265,yy=1.56+.26*Math.sin(Math.PI*i/11)
     box(u,y+(yy+.68)/2,z,.043,yy-.68,.043,0x46554b)
     cyl(u,y+yy,z,0,.052,.13,gold,5)
     if(i<11){
-     const nz=gateD+.18+(i+1)*.226,ny=1.56+.26*Math.sin(Math.PI*(i+1)/11)
+     const nz=gateD+.18+(i+1)*.265,ny=1.56+.26*Math.sin(Math.PI*(i+1)/11)
      line3([u,y+yy,z],[u,y+ny,nz],.027,0x46554b,6)
     }
     if(i>0&&i<11){
@@ -551,31 +561,48 @@ function shrine(scene,record,veranda){
   }
  })
 }
+function northAnnex(scene,record){
+ return model(scene,record,'Bilal north forecourt · canal-side low roof',({f,box,add})=>{
+  const w=f.width,d=f.depth,h=record.render_height_m??record.height_m
+  box(0,h*.45,d/2,w,h*.9,d,0xe0d6bd)
+  box(0,.16,d/2,w+.05,.32,d+.04,0x918578)
+  box(0,h*.9,d/2,w+.28,.12,d+.29,0x718e9f)
+  for(let x=-w/2;x<=w/2;x+=.20)box(x,h*.9+.075,d/2,.065,.085,d+.31,0x9aadb7)
+  // Anonymous low service frontage, actual use and door placement unknown.
+  box(0,1.33,-.025,1.4,2.28,.06,0x625b4d)
+  box(0,2.52,-.042,1.59,.14,.1,0xb9ab91)
+  box(-w*.29,1.67,-.042,1.02,.83,.06,0x747a70)
+  box(-w*.29,1.67,-.08,.045,.81,.045,0xb1ab97)
+  for(let k=0;k<11;k++)box(-w/2+.27+k*(w-.55)/10,.42,-.033,.10,.16,.035,0x9a8a72)
+ })
+}
 export function bilalLandmark(scene,layout){
  if(!layout?.landmarks?.mosque||!layout?.landmarks?.dargah)throw Error('Bilal layout is absent')
  const group=new T.Group();group.name='Khaki Shah Mohalla · Bilal mosque and dargah'
  mosque(group,layout.landmarks.mosque)
  shrine(group,layout.landmarks.dargah,layout.contextFeatures?.screenedVeranda)
+ if(layout.contextFeatures?.northAnnex)northAnnex(group,layout.contextFeatures.northAnnex)
  scene.add(group);return group
 }
 export function bilalCollisions(p,layout,collision){
  if(dist(p,bilalTarget)>300||!layout?.landmarks)return
  for(const b of Object.values(layout.landmarks))collision.outline(b.ring)
- const f=bilalFrame(layout.landmarks.mosque),{left,right,depth:d,gateHalf}=bilalCourtyard
+ const f=bilalFrame(layout.landmarks.mosque),{left,right,gateHalf}=bilalCourtyard
  for(const [a,b] of [[left,-gateHalf],[gateHalf,right]]){
-  const [x,z]=f.local((a+b)/2,d);collision.box(x,grade(x,z)+.53,z,b-a,1.06,.38,f.angle)
+  const n=Math.ceil((b-a)/1.70)
+  for(let i=0;i<n;i++){const u0=a+(b-a)*i/n,u1=a+(b-a)*(i+1)/n,p0=f.local(u0,bilalGateDepth(f,u0)),p1=f.local(u1,bilalGateDepth(f,u1)),[x,z]=[(p0[0]+p1[0])/2,(p0[1]+p1[1])/2],angle=-Math.atan2(p1[1]-p0[1],p1[0]-p0[0]);collision.box(x,grade(x,z)+.53,z,dist(p0,p1),1.06,.38,angle)}
  }
  for(const side of [-1,1]){
-  const [x,z]=f.local(side*gateHalf,d);collision.box(x,grade(x,z)+.83,z,.67,1.66,.67,f.angle)
-  const [lx,lz]=f.local(side*gateHalf,d+1.36);collision.box(lx,grade(lx,lz)+.98,lz,.08,1.70,2.5,f.angle)
+  const u=side*gateHalf,d=bilalGateDepth(f,u),[x,z]=f.local(u,d);collision.box(x,grade(x,z)+.83,z,.67,1.66,.67,f.angle)
+  const [lx,lz]=f.local(u,d+1.60);collision.box(lx,grade(lx,lz)+.98,lz,.08,1.70,3.0,f.angle)
  }
  for(const u of [left,right]){
-  const n=Math.ceil((-d-2)/1.45)
+  const d=bilalGateDepth(f,u),n=Math.ceil((-d-2)/1.45)
   for(let i=0;i<n;i++){
    const len=(-d-2)/n,z0=d+len*(i+.5),[x,z]=f.local(u,z0)
    collision.box(x,grade(x,z)+.69,z,.26,1.38,len+.03,f.angle)
   }
  }
  const lamp=f.local(5,-14.9);collision.box(lamp[0],grade(...lamp)+.6,lamp[1],.35,1.2,.35,0)
- if(layout.contextFeatures?.screenedVeranda?.ring)collision.outline(layout.contextFeatures.screenedVeranda.ring)
+ for(const b of Object.values(layout.contextFeatures||{}))if(b?.ring)collision.outline(b.ring)
 }

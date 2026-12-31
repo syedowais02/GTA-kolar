@@ -82,6 +82,13 @@ export function eastTerrainOffset(x,z){
  // Crossfade the prior MB patch into the same unwindowed DSM sample.
  // Replacing its artificial feather rather than summing two elevations
  // produces one smooth, continuous broad grade into the new corridor.
- const weight=smooth((x-350)/150)*smooth((b-x)/250)*smooth((z-c)/250)*smooth((d-z)/190)
+ const normalWeight=smooth((x-350)/150)*smooth((b-x)/250)*smooth((z-c)/250)*smooth((d-z)/190)
+ // North of the Bilal crossing, the original 250m boundary feathering
+ // artificially climbed toward the zero datum although the same DSM
+ // falls ~2.7m. Jan 2023 north-facing Street View and resident corroborate
+ // the downhill road. Hold the actual source along the nearby districts,
+ // then blend outside the requested study (no claims of a surveyed grade).
+ const northFocus=smooth((-z-1155)/19)*(1-smooth((-z-1300)/110))*smooth((x-610)/75)*(1-smooth((x-815)/75))
+ const weight=normalWeight+(1-normalWeight)*northFocus
  return (eastSource(x,z)-terrainBase(x,z))*weight+gangammaBilalCorrection(x,z)
 }

@@ -73,3 +73,23 @@ Explore → Visvesvaraya Stadium shows the real stadium plot, fitted red oval ru
 
 ## Stadium perimeter, railway underpass, KSRTC and mountain skyline
 Explore → Visvesvaraya Stadium (including west stand viewpoint), Antaragange railway underpass or KSRTC bus stand. Stadium perimeter follows OSM, with provisional north gate and photo-informed stone terraces. The underpass is a real mapped grade-separated crossing; approach elevation and clearance are illustrative. KSRTC terminal uses mapped footprint anchors and current photo references, with open platforms, blue roofs, cream walls, real access roads and local bus livery. The western mountains are a real DEM-derived distant skyline; driving terrain remains flat. Sources and limitations: [landmarks.md](docs/landmarks.md), [mountains.md](docs/mountains.md).
+
+### January 2 — MB Road frontage and Barline exterior pass
+See [MB Road frontage audit](docs/mb-streetwall-revision.md),
+[Barline housing and Shathashrunga Police Bhavana](docs/barline-quarters.md),
+and [burial-ground evidence](docs/burial-ground-evidence.md). Existing road
+coordinates and terrain remain unchanged. Outdoor streetscape instances are
+now spatially culled using 64 m tiles instead of a fixed global box limit.
+
+- [BMS school exterior and neighbourhood](docs/bms-school.md)
+
+- [Immaculate Heart of Mary Church](docs/immaculate-church.md)
+
+- [Mini Vidhana Soudha](docs/mini-vidhana.md)
+
+- [Baldwin School neighbourhood](docs/baldwin-school.md)
+
+- [T. Channaiah Rangamandira](docs/rangamandira.md)
+
+- [Mekke Circle neighbourhood, roadside shops and median](docs/mekke-context.md)
+- [Old Bus Stand and flower market](docs/old-bus-stand.md)

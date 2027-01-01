@@ -62,7 +62,7 @@ export function pilot(scene,buildings,shops=new Set(),styles={},art=null){
   function vertex([x,z],y,u=.1,v=.65,shade=1){
    pos.push(x,y===0?grade(x,z)-.08:base+y,z);uv.push(u,v);rgb.push(tint.r*shade,tint.g*shade,tint.b*shade)
   }
-  if(style&&!school&&!mother&&h>4.4&&ring.length>=4){
+  if(style&&!style.customStreetFacade&&!school&&!mother&&h>4.4&&ring.length>=4){
    const cross=([x,z])=>{let odd=false;for(let i=0;i<ring.length;i++){const [a,b]=ring[i],[c,d]=ring[(i+1)%ring.length];if((b>z)!==(d>z)&&x<a+(c-a)*(z-b)/(d-b))odd=!odd}return odd}
    if([[-.8,-.8],[.8,-.8],[.8,.8],[-.8,.8]].every(([x,z])=>cross([center[0]+x,center[1]+z])))roofDetails.push({center,h:base+h,style})
   }
@@ -114,6 +114,7 @@ export function* trim(p,box){
  for(const [x,z,h,w,r,isShop,campus,base,style,school,mother,mainSchool] of walls){
   if((x-p[0])**2+(z-p[1])**2>(campus||mother||school?245:135)**2)continue
   if(++visible%90===0)yield
+  if(style?.customStreetFacade)continue // dedicated photo-based facade supplies all relief
   const c=Math.cos(r),s=Math.sin(r)
   function beam(u,y,v,width,height,depth,color,solid=true){
    box(x+c*u+s*v,y+base,z-s*u+c*v,width,height,depth,color,r,0,solid)

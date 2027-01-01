@@ -112,3 +112,27 @@ Reproduction: replace the earlier small raster crop south bound with
 The generator now uses GDAL XYZ for the bounded crop instead of requiring
 rasterio. A contemporary ground photo or licensed boundary survey is
 needed to confirm gate positions and appearance.
+
+## January 2 follow-up: more substantial perimeter
+
+The resident said the existing graveyard border was too small. Rechecked
+the [place listing, satellite image and Street View coverage](https://www.google.com/maps/place/Muslim+Burial+Ground/@13.1414256,78.1303614,272m/data=!3m1!1e3!4m6!3m5!1s0x3badf0925c0c2dc3:0xed355e13da676c84!8m2!3d13.1414256!4d78.1303614!16s%2Fg%2F11cs0vz3sr)
+on January 2, 2027. The wooded wedge adjacent to the mapped road and roof
+context is corroborated; no highlighted regular Street View coverage was
+visible along the cemetery-adjacent road. The only tagged exterior photo
+showed an unrelated A.S. Garage (May 2022). It is not evidence of wall
+height or finish; the interior photo still only confirms low grave
+surrounds. No independently measured wall dimensions are available.
+
+Accordingly the old 1.12 m model is replaced by a plausible, resident-
+informed **2.05 m compound wall** with a weathered mineral plinth,
+plastered panels, coping and intermittent pilasters. Gate leaves are
+raised to 1.99 m with 2.30 m piers. These are modeled dimensions and
+materials, not verified existing measurements; the actual surface
+colour and exact gates need a local photo. The original 287 wall
+centerlines, all three indicative entrances and their existing 1.02 m
+pedestrian gaps, burial polygon, road IDs, and internal walking path
+are unchanged. A shared visual/collision plan verifies each span,
+including widened coping, in half-metre steps against mapped roads.
+The merged scene remains under its existing 35,000-triangle budget,
+with no new network assets or materials loaded per wall panel.

@@ -170,7 +170,7 @@ function groundCover(record){
   if(!safe(p,ring,.30,holes)||!away(p)||record.walkway?.points.slice(1).some((b,j)=>lineDist(p,record.walkway.points[j],b)<1.15))continue
   const edge=edgeDist(p,ring),under=canopy.some(t=>Math.hypot(x-t[0],z-t[1])<(t[3]||3)*1.2),r=hash(i,29,43)
   // Dry leaf litter/grit, tufts near shaded trees and natural patch edges.
-  // No artificial fence: the source does not establish a boundary wall.
+  // No new boundary routing: the exact built edge remains unverified.
   if(r<.68&&(under||edge<2.0||r<.22)){
    const size=.025+.115*hash(i,9,75),angle=hash(i,8,75)*Math.PI*2,cs=Math.cos(angle),sn=Math.sin(angle),y=grade(x,z)+.065
    const a=[x-cs*size,y,z-sn*size],b=[x+sn*size*.44,y+.007,z-cs*size*.44],c=[x+cs*size,y+.018,z+sn*size],d=[x-sn*size*.35,y+.006,z+cs*size*.35]
@@ -222,19 +222,30 @@ function borderEdge(record){
  const o=m.mesh(new T.MeshLambertMaterial({vertexColors:true,map:materialTexture(false),side:T.DoubleSide}),'Indicative weathered road shoulder edging · not surveyed wall')
  o.receiveShadow=true;return o
 }
-// Resident describes a built perimeter and about three entrances. These
-// are independent illustrative wall/gate meshes, not measured architecture.
+// Resident feedback: former 1.12 m wall was too small. A roughly person-
+// height rendered compound boundary is an interpretation, not a surveyed
+// height/material. Preserve every existing wall centerline and gate opening.
+export const cemeteryBoundaryHeights=Object.freeze({wall:2.05,body:1.93,plinth:.27,gate:1.99,pier:2.30,pilaster:2.13})
 const roadSafe=p=>nearby(p).every(s=>gap(p,s)>s.w*.5+.10)
 function spanCorners(a,b,w){
  const l=dist(a,b);if(l<.005)return []
  const x=(b[1]-a[1])*w/(2*l),z=(a[0]-b[0])*w/(2*l)
  return [[a[0]+x,a[1]+z],[b[0]+x,b[1]+z],[b[0]-x,b[1]-z],[a[0]-x,a[1]-z]]
 }
+function spanSafe(a,b,w){
+ const q=spanCorners(a,b,w)
+ if(q.length!==4)return false
+ // Sample the entire wall width and length, not merely end points.
+ const n=Math.max(1,Math.ceil(dist(a,b)/.5))
+ for(let i=0;i<=n;i++)for(const [a,b] of [[q[0],q[1]],[q[3],q[2]]])
+  if(!roadSafe(along(a,b,i/n)))return false
+ return true
+}
 function along(a,b,t){return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}
-function prism(m,a,b,w,base,top,color){
- const ring=spanCorners(a,b,w);if(!ring.length||!ring.every(roadSafe))return false
+function prism(m,a,b,w,base,top,color,cap=true){
+ const ring=spanCorners(a,b,w);if(!spanSafe(a,b,w))return false
  const lower=ring.map(p=>[p[0],grade(...p)+base,p[1]]),upper=ring.map(p=>[p[0],grade(...p)+top,p[1]])
- m.quad(...upper,color,.10)
+ if(cap)m.quad(...upper,color,.10)
  for(let i=0;i<4;i++){const j=(i+1)%4;m.quad(lower[i],lower[j],upper[j],upper[i],color,.13,true)}
  return true
 }
@@ -245,40 +256,62 @@ function gateLeaves(gate){
 const boundaryCache=new WeakMap()
 export function cemeteryBoundaryPlan(record){
  if(boundaryCache.has(record))return boundaryCache.get(record)
- // Share visual and physical boundary positions. Limit collision sizes
- // to the actual gate/low wall segments, protecting the carriageways.
- const out=[]
- for(const [a,b] of record.wallSegments||[])if(spanCorners(a,b,.25).every(roadSafe))out.push({a,b,width:.25,height:1.12})
+ const H=cemeteryBoundaryHeights,out=[]
+ const add=(kind,a,b,width,height)=>{
+  if(!spanSafe(a,b,width))return
+  out.push({kind,a,b,width,height})
+ }
+ // A shared conservative physical/visual plan includes the widest coping,
+ // pilasters and gate piers. No geometry outside mapped road clearance.
+ for(const [i,[a,b]] of (record.wallSegments||[]).entries()){
+  // Keep base wall where the original width fit, but don't let the wider cap
+  // overhang a road. The narrowest pinch points still retain a full-height wall.
+  const width=spanSafe(a,b,.36)?.36:.25
+  if(!spanSafe(a,b,width))continue
+  add('wall',a,b,width,H.wall)
+  const length=dist(a,b)
+  if(i%3===0&&length>.65){
+   const t=.46/length/2
+   add('pilaster',along(a,b,.5-t),along(a,b,.5+t),.43,H.pilaster)
+  }
+ }
  for(const gate of record.gates||[]){
-  for(const [a,b] of gateLeaves(gate))if(spanCorners(a,b,.13).every(roadSafe))out.push({a,b,width:.13,height:1.32})
+  for(const p of [gate.a,gate.b])
+   add('pier',[p[0]-.26,p[1]],[p[0]+.26,p[1]],.52,H.pier)
+  // Same 1.02 m clear pedestrian gap as the existing layout.
+  for(const [a,b] of gateLeaves(gate))add('gate',a,b,.13,H.gate)
  }
  boundaryCache.set(record,out)
  return out
 }
 function residentBoundary(record){
- const stone=builder(),metal=builder()
- for(const [i,{a,b,width,height}] of cemeteryBoundaryPlan(record).filter(s=>s.height===1.12).entries()){
-  const color=[0xb1aa90,0xb6b09b,0xa9a58c][i%3]
-  prism(stone,a,b,width,.025,1.02,color)
-  prism(stone,a,b,width+.06,1.02,height,0xc9c2ad)
-  // Sparse modest vertical pilasters emphasize old masonry near roads.
-  if(i%3===0){const c=along(a,b,.55),v=[c[0]-.18,c[1]],q=[c[0]+.18,c[1]];prism(stone,v,q,.35,.01,1.24,0xaaa899)}
- }
- for(const gate of record.gates||[]){
-  for(const p of [gate.a,gate.b]){
-   prism(stone,[p[0]-.23,p[1]],[p[0]+.23,p[1]],.46,.01,1.48,0xbdb8a1)
-   prism(stone,[p[0]-.26,p[1]],[p[0]+.26,p[1]],.52,1.48,1.55,0xd0c7ad)
-  }
-  for(const [a,b] of gateLeaves(gate)){
-   if(!spanCorners(a,b,.10).every(roadSafe))continue
-   for(const yy of [.18,1.25])prism(metal,a,b,.09,yy,yy+.065,0x374a43)
-   for(let i=0;i<=Math.ceil(dist(a,b)/.17);i++){
-    const p=along(a,b,i/Math.ceil(dist(a,b)/.17));prism(metal,[p[0]-.018,p[1]],[p[0]+.018,p[1]],.035,.18,1.31,0x40564b)
+ const H=cemeteryBoundaryHeights,stone=builder(),metal=builder()
+ for(const [i,{kind,a,b,width,height}] of cemeteryBoundaryPlan(record).entries()){
+  if(kind==='wall'){
+   const color=[0xb7b09b,0xb3ad99,0xb5af9a][i%3],bodyWidth=Math.min(.30,width-.035)
+   // A dark weathered mineral plinth, taller plastered panel and contrasting
+   // coping silhouette. Batched, local original materials; no copied images.
+   prism(stone,a,b,bodyWidth,-.035,H.plinth,0x928c7b,false)
+   prism(stone,a,b,bodyWidth,H.plinth,H.body,color,false)
+   prism(stone,a,b,width,H.body,height,0xc9c3ad)
+  }else if(kind==='pilaster'||kind==='pier'){
+   const d=kind==='pier'?.11:.08
+   prism(stone,a,b,width-.04,-.025,height-d,kind==='pier'?0xbdb8a1:0xa9a493,false)
+   prism(stone,a,b,width,height-d,height,0xd2cbb5)
+  }else if(kind==='gate'){
+   // Open central pedestrian gap remains visible and walkable. Taller,
+   // restrained metal bars between masonry piers, not a barricaded road.
+   for(const y of [.14,.98,H.gate-.065])prism(metal,a,b,.09,y,y+.065,0x374a43)
+   const n=Math.max(1,Math.ceil(dist(a,b)/.18))
+   for(let i=0;i<=n;i++){
+    const p=along(a,b,i/n);prism(metal,[p[0]-.018,p[1]],[p[0]+.018,p[1]],.035,.14,H.gate,0x40564b)
    }
   }
  }
- return [stone.mesh(new T.MeshLambertMaterial({vertexColors:true,map:materialTexture(false),side:T.DoubleSide}),'Resident-informed perimeter wall · approximate gates'),
- metal.mesh(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),'Three illustrative metal access gates')]
+ const wall=stone.mesh(new T.MeshLambertMaterial({vertexColors:true,map:materialTexture(false),side:T.DoubleSide}),'Raised resident-informed perimeter wall · approximate gates')
+ const gates=metal.mesh(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),'Three illustrative full-height metal access gates')
+ wall.castShadow=wall.receiveShadow=gates.castShadow=gates.receiveShadow=true
+ return [wall,gates]
 }
 function walkingPath(record){
  if(!record.walkway)return null

@@ -1,3 +1,11 @@
+import {oldStandEntries} from './old-bus-stand.js'
+import {mekkeEntries} from './mekke-context.js'
+import {rangaEntries} from './rangamandira.js'
+import {baldwinEntries} from './baldwin-school.js'
+import {miniVidhanaEntries} from './mini-vidhana.js'
+import {immaculateEntries} from './immaculate-church.js'
+import {bmsEntries} from './bms-school.js'
+import {quartersEntries} from './barline-quarters.js'
 import {marketEntries} from './market-corridor.js'
 import {gangammaLandmark,gangammaCenter} from './gangamma-temple.js'
 import {gangammaMarketLandmark,gangammaMarketRing,barlineMedianLandmark,barlineMedianLine} from './gangamma-market.js'
@@ -32,6 +40,14 @@ export function landmarkStreaming(scene,stadiumLayout,busLayout,mission,textures
  if(mission.bilalRoute)entries.push(...bilalRouteEntries(scene,mission.bilalRoute))
  if(mission.bilalApartment)entries.push({key:'bilal-apartment',bounds:bounds(bilalApartmentRing.concat(bilalApartmentApronRing)),build:()=>bilalApartmentLandmark(scene)})
  if(mission.market)entries.push(...marketEntries(scene,mission.market,roofRecords,{high}))
+ if(mission.policeQuarters)entries.push(...quartersEntries(mission.policeQuarters,{high}))
+ if(mission.bms)entries.push(...bmsEntries(mission.bms,{high}))
+ if(mission.immaculateChurch)entries.push(...immaculateEntries(mission.immaculateChurch,{high}))
+ if(mission.oldStand)entries.push(...oldStandEntries(mission.oldStand,{high}))
+ if(mission.mekke)entries.push(...mekkeEntries(mission.mekke,{high}))
+ if(mission.rangamandira)entries.push(...rangaEntries(mission.rangamandira,{high}))
+ if(mission.baldwin)entries.push(...baldwinEntries(mission.baldwin,{high}))
+ if(mission.miniVidhana)entries.push(...miniVidhanaEntries(mission.miniVidhana,{high}))
  if(mission.temple)entries.push({key:'temple',bounds:around(amarapeteTempleCenter,11),build:()=>amarapeteTempleLandmark(scene,mission.temple)})
  if(mission.gangamma){
   entries.push({key:'gangamma',bounds:around(gangammaCenter,9),build:()=>gangammaLandmark(scene,mission.gangamma)})

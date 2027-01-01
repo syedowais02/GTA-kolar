@@ -1,3 +1,12 @@
+import {oldStandReserved,oldStandCollisions,oldStandCanopyClear} from './old-bus-stand.js'
+import {mekkeReserved,mekkeCollisions,mekkeCanopyClear,mekkeStyles} from './mekke-context.js'
+import {rangaReserved,rangaCollisions,rangaCanopyClear} from './rangamandira.js'
+import {baldwinReserved,baldwinCollisions,baldwinCanopyClear} from './baldwin-school.js'
+import {miniVidhanaReserved,miniVidhanaCollisions,miniVidhanaCanopyClear} from './mini-vidhana.js'
+import {immaculateReserved,immaculateCollisions,immaculateCanopyClear} from './immaculate-church.js'
+import {bmsReserved,bmsCollisions,bmsCanopyClear} from './bms-school.js'
+import {quartersReserved,quartersCollisions,quartersCanopyClear} from './barline-quarters.js'
+import {boxTiles} from './box-tiles.js'
 import {marketCollisions,theatreReserved,burialGroundReserved} from './market-corridor.js'
 import {rightFrontages,roofSigns} from './right-frontage.js'
 import {leftFrontages,leftRoadside} from './left-frontage.js'
@@ -88,7 +97,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  const marketFacing=new Map()
  for(const f of mission.market?.fronts||[]){if(!marketFacing.has(f.building))marketFacing.set(f.building,[]);marketFacing.get(f.building).push(f)}
  const shopIds=new Set([showroom,...mission.fronts.map(f=>f.building),...(mission.antar?.fronts||[]).map(f=>f.building),...(mission.amara?.fronts||[]).map(f=>f.building),...routeFacadeIds,...(mission.market?.fronts||[]).map(f=>f.building)])
- pilot(scene,pilotBuildings,shopIds,{...mission.styles,...mission.antar?.styles,...mission.amara?.styles,...mission.market?.styles},art)
+ pilot(scene,pilotBuildings,shopIds,{...mission.styles,...mission.antar?.styles,...mission.amara?.styles,...mission.market?.styles,...mekkeStyles(mission.mekke)},art)
  const facadeStream=facadeStreaming(scene,pilotBuildings.filter(b=>!routeFacadeIds.has(b[0])),shopIds,{high:quality.shadows,streetFacing:marketFacing})
  scene.add(cam)
  const interior=cab(cam)
@@ -99,37 +108,28 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  renderer.setSize(...quality.size(innerWidth,innerHeight),false)
  }
  resize();window.addEventListener('resize',resize)
- const cube=new T.BoxGeometry(),mat=new T.MeshLambertMaterial()
- const city=new T.InstancedMesh(cube,mat,16000),auto=new T.Group()
- // Negative values mark dirt, positive values give asphalt width in metres.
- const surface=new T.InstancedBufferAttribute(new Float32Array(city.instanceMatrix.count),1)
- cube.setAttribute('surfaceWidth',surface)
- city.frustumCulled=false;scene.add(city,auto)
+ const mat=new T.MeshLambertMaterial(),auto=new T.Group()
+ const tiles=boxTiles(scene,mat);const city=tiles.group;scene.add(auto)
  const obj=new T.Object3D(),color=new T.Color()
  // Stage the next neighbourhood off-screen. Its geometry and contacts
  // become active together, so an unfinished build never blocks the auto.
- let scenery=createCollisionIndex(),count=0
- const matrices=new Float32Array(city.instanceMatrix.array.length)
- const colors=new Float32Array(city.count*3),widths=new Float32Array(city.count)
- city.setColorAt(0,color)
+ let scenery=createCollisionIndex()
  function box(x,y,z,w,h,l,c,a=0,pitch=0,solid=true,roadWidth=0,roll=0){
- if(count>=widths.length)return
  if(solid)scenery.box(x,y,z,w,h,l,a)
  obj.position.set(x,y,z);obj.rotation.set(pitch,a,roll,"YXZ");obj.scale.set(w,h,l);obj.updateMatrix()
- widths[count]=roadWidth
- obj.matrix.toArray(matrices,count*16);color.set(c).toArray(colors,count*3);count++
+ tiles.add(x,z,obj.matrix,color.set(c),roadWidth)
  }
  const sy=bodyHeight/2.06
  const {shadow,wheels,lamps,mudguard}=rickshaw(auto,scene)
  const fronts=rightFrontages(leftFrontages(mission.fronts,mission.route),trafficRoads)
  mission={...mission,fronts,billboards:[...(mission.billboards??[]),...roofSigns(fronts)]}
  const roadside=leftRoadside(scene,mission.route,fronts)
- canopy=canopy.concat(roadside.trees,mission.market?.burialGround?.canopy||[]).filter(marketInfillCanopyClear(mission.market))
+ canopy=canopy.concat(roadside.trees,mission.market?.burialGround?.canopy||[],mission.mekke?.contextTrees||[]).filter(marketInfillCanopyClear(mission.market)).filter(quartersCanopyClear(mission.policeQuarters)).filter(bmsCanopyClear(mission.bms)).filter(immaculateCanopyClear(mission.immaculateChurch)).filter(oldStandCanopyClear(mission.oldStand)).filter(mekkeCanopyClear(mission.mekke)).filter(rangaCanopyClear(mission.rangamandira)).filter(baldwinCanopyClear(mission.baldwin)).filter(miniVidhanaCanopyClear(mission.miniVidhana))
  const baseStreetMask=missionStreet(scene,{...mission,tileScale:quality.shadows?1:.5},{streamed:true,art})
  const antarMask=mission.antar?missionStreet(scene,mission.antar,{streamed:true,art}):()=>false
  const amaraMask=mission.amara?missionStreet(scene,mission.amara,{streamed:true,art}):()=>false
  const marketMask=mission.market?missionStreet(scene,{...mission.market,fronts:[]},{streamed:true,art}):()=>false
- const populate=street(scene,lots,box,lines,canopy.filter(q=>clearFrontages(q)&&!drainReserved(q[0],q[1])&&(!mission.market||!theatreReserved(q[0],q[1]))&&(!mission.bilalApartment||!bilalApartmentReserved(q[0],q[1]))),districts(scene,areas),(x,z)=>baseStreetMask(x,z)||antarMask(x,z)||amaraMask(x,z)||bilalMask(x,z)||marketMask(x,z)||burialGroundReserved(x,z,mission.market?.burialGround)||!!mission.market&&theatreReserved(x,z)||drainReserved(x,z)||!!mission.bilalApartment&&bilalApartmentReserved(x,z)||amarapeteTempleReserved(x,z)||gangammaReserved(x,z)||!!mission.gangamma?.market&&gangammaMarketReserved(x,z)||!!mission.gangamma?.jamia&&(jamiaReserved(x,z)||barlineInfillReserved(x,z)),{high:quality.shadows})
+ const populate=street(scene,lots,box,lines,canopy.filter(q=>clearFrontages(q)&&!drainReserved(q[0],q[1])&&(!mission.market||!theatreReserved(q[0],q[1]))&&(!mission.bilalApartment||!bilalApartmentReserved(q[0],q[1]))),districts(scene,areas),(x,z)=>baseStreetMask(x,z)||antarMask(x,z)||amaraMask(x,z)||bilalMask(x,z)||marketMask(x,z)||burialGroundReserved(x,z,mission.market?.burialGround)||!!mission.market&&theatreReserved(x,z)||drainReserved(x,z)||!!mission.bilalApartment&&bilalApartmentReserved(x,z)||amarapeteTempleReserved(x,z)||gangammaReserved(x,z)||quartersReserved(x,z,mission.policeQuarters)||bmsReserved(x,z,mission.bms)||immaculateReserved(x,z,mission.immaculateChurch)||oldStandReserved(x,z,mission.oldStand)||mekkeReserved(x,z,mission.mekke)||rangaReserved(x,z,mission.rangamandira)||baldwinReserved(x,z,mission.baldwin)||miniVidhanaReserved(x,z,mission.miniVidhana)||!!mission.gangamma?.market&&gangammaMarketReserved(x,z)||!!mission.gangamma?.jamia&&(jamiaReserved(x,z)||barlineInfillReserved(x,z)),{high:quality.shadows})
  const light=daylight(scene,renderer,city,mat,groundPatch.material,fieldSurface(scene),textures)
  mbRoadsideSurface(scene,mission.mbRoadside,textures)
  const drawRoads=roadSurface(scene,textures,()=>new Worker(new URL('./road-worker.js',import.meta.url),{type:'module'}),streetShade(pilotBuildings,canopy.concat(shadeTrees)))
@@ -142,7 +142,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  for(const stream of [landmarks,outerStream,terrainStream,facadeStream,baseStreetMask.stream,antarMask.stream,amaraMask.stream,marketMask.stream]){
   if(stream)yield* stream.batches(p)
  }
- count=0
+ tiles.begin()
  scenery.clear()
  const patch={}
  buildGround(p,box,patch)
@@ -177,6 +177,14 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
   if(mission.gangamma.jamia){jamiaCollisions(p,scenery,mission.gangamma.jamia);barlineMedianCollisions(p,scenery);barlineInfillCollisions(p,scenery)}
  }
  if(mission.market)marketCollisions(p,mission.market,scenery)
+ quartersCollisions(p,scenery,mission.policeQuarters)
+ bmsCollisions(p,scenery,mission.bms)
+ immaculateCollisions(p,scenery,mission.immaculateChurch)
+ oldStandCollisions(p,scenery,mission.oldStand)
+ mekkeCollisions(p,scenery,mission.mekke)
+ rangaCollisions(p,scenery,mission.rangamandira)
+ baldwinCollisions(p,scenery,mission.baldwin)
+ miniVidhanaCollisions(p,scenery,mission.miniVidhana)
  busStandCollisions(p,scenery)
  buildUnderpass(p,box)
  yield
@@ -218,15 +226,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  if(Math.hypot(...p)<165)tower(box)
  scenery=publishScenery(scenery)
  groundPatch.visible=patch.visible
- city.count=count
- surface.array.set(widths.subarray(0,count))
- city.instanceMatrix.array.set(matrices.subarray(0,count*16))
- city.instanceColor.array.set(colors.subarray(0,count*3))
- for(const attr of [surface,city.instanceMatrix,city.instanceColor]){
-  attr.clearUpdateRanges()
-  attr.addUpdateRange(0,count*attr.itemSize)
-  attr.needsUpdate=true
- }
+ tiles.publish()
  }
  let cameraYaw,previous,sway=0
  let introTime=matchMedia('(prefers-reduced-motion: reduce)').matches?0:2.4
@@ -306,6 +306,6 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  }
  draw.skipIntro=()=>{introTime=0}
  draw.setQuality=mode=>{quality.change(mode);if(baseStreetMask.setTileScale(quality.shadows?1:.5)){centre=null;pending=null};resize()}
- draw.metrics=()=>({quality:quality.mode,resolution:quality.scale,shadows:quality.shadows,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,landmarks:landmarks.stats(),facades:facadeStream.stats(),outer:outerStream.stats(),terrain:terrainStream.stats(),streets:[baseStreetMask.stream,antarMask.stream,amaraMask.stream,marketMask.stream].filter(Boolean).map(s=>s.stats())})
+ draw.metrics=()=>({quality:quality.mode,resolution:quality.scale,shadows:quality.shadows,drawCalls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,boxTiles:tiles.stats(cam),landmarks:landmarks.stats(),facades:facadeStream.stats(),outer:outerStream.stats(),terrain:terrainStream.stats(),streets:[baseStreetMask.stream,antarMask.stream,amaraMask.stream,marketMask.stream].filter(Boolean).map(s=>s.stats())})
  return draw
 }

@@ -15,13 +15,13 @@ assert.ok(old.every(b=>!ids.has(b[0])),'No duplicate source ID from existing wor
 const bilal=load('landmarks/bilal-layout.json'),stadium=load('landmarks/stadium-context.json')
 assert.ok(bilal.buildings.every(b=>!ids.has(b[0]))&&bilal.visuallyCorroborated.every(b=>!ids.has(b.id))&&stadium.buildings.every(b=>!ids.has(b.id)))
 assert.ok(ix.confidence_candidate_ids.every(id=>!layout.corroborated.includes(id)))
-const canopy=load('mission1/street-detail-canopy.json'),canopyClear=marketInfillCanopyClear(layout)
+const canopy=load('mission1/street-detail-canopy.json'),canopyClear=marketInfillCanopyClear({...layout,streetwallPass:null})
 const conflicts=canopy.filter(p=>!canopyClear(p))
 assert.equal(conflicts.length,3)
 assert.ok(conflicts.every(p=>p[0]>380&&p[0]<400&&p[1]>-570&&p[1]<-550))
 
 const fronts=layout.fronts.filter(f=>ids.has(f.building))
-assert.ok(fronts.length>20&&fronts.every(f=>f.unlabelled===true&&f.name===''),'No invented business identity')
+assert.ok(fronts.length>20&&fronts.every(f=>f.unlabelled===true&&f.name===''||f.streetwallNamed===true&&f.evidence),'No invented business identity')
 for(const [id,h,[r]] of added){
  const s=layout.sources[id];assert.ok(s.source&&s.license)
  assert.ok(h>=2&&r.length>=3&&r.every(p=>nearby(p).every(w=>gap(p,w)>w.w*.5+.33)),'road-border clearance '+id)
@@ -34,7 +34,7 @@ function meets(a,b,c,d){return cross(a,b,c)*cross(a,b,d)<0&&cross(c,d,a)*cross(c
 function intersects(a,b,r){return inside(a,r)||inside(b,r)||r.some((p,i)=>meets(a,b,p,r[(i+1)%r.length]))}
 function linePoint(path,s){for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],l=dist(a,b);if(s<=l||i===path.length-1){const t=Math.max(0,Math.min(1,s/l));return [a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])]}s-=l}return path[0]}
 function nearest(p,path){let result,d=Infinity;for(let i=1;i<path.length;i++){const a=path[i-1],b=path[i],x=b[0]-a[0],z=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*x+(p[1]-a[1])*z)/(x*x+z*z))),q=[a[0]+x*t,a[1]+z*t],l=dist(p,q);if(l<d){d=l;result=q}}return result}
-const ranges=[layout.route,layout.opposite],oldRings=old.concat(layout.buildings.filter(b=>!ids.has(b[0]))).map(b=>layout.sources[b[0]]?.priorRenderRing??b[2][0]).filter(r=>r.some(p=>p[0]>260&&p[0]<570&&p[1]>-980&&p[1]<-455)),newRings=added.map(b=>b[2][0])
+const ranges=[layout.route,layout.opposite],oldRings=old.concat(layout.buildings.filter(b=>!ids.has(b[0])&&!(layout.streetwallPass?.addedIds||[]).includes(b[0]))).map(b=>layout.sources[b[0]]?.priorRenderRing??b[2][0]).filter(r=>r.some(p=>p[0]>260&&p[0]<570&&p[1]>-980&&p[1]<-455)),newRings=added.map(b=>b[2][0])
 const coverage=[]
 for(const depth of [12,20,30])for(let side=0;side<2;side++){
  let before=0,after=0

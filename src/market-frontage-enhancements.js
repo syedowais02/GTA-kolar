@@ -59,6 +59,11 @@ function palette(f){
  // Public business names are preserved as plain-text identifiers.
  // Colour combinations below are illustrative where not observed.
  if(/POORVIKA/i.test(f.name)){q.wall='#e4ddd1';q.trim='#dbd1c2';q.dark='#a1998a';q.sign='#e56923';q.ink='#fff7eb'}
+ else if(f.name==='SANGEETHA GADGETS'){q.wall='#e1e1db';q.trim='#b5bcc0';q.sign='#244c8d';q.ink='#fff'}
+ else if(f.name==='PHONORANGE'){q.wall='#dedad2';q.trim='#9b938a';q.sign='#d35c2a';q.ink='#fff'}
+ else if(f.name==='SARA MOBILES'){q.wall='#d5d9d9';q.trim='#a8aeb0';q.sign='#232f41';q.ink='#fff'}
+ else if(f.name==='APOLLO PHARMACY'){q.wall='#dee1d7';q.sign='#197970';q.ink='#f6fff2'}
+ else if(f.name==='ROYAL FURNITURES'){q.wall='#b6534b';q.trim='#8b4247';q.sign='#962c34';q.ink='#fff'}
  else if(f.name==='MEDPLUS'){q.sign='#9c3834';q.ink='#f9f4e5'}
  else if(f.name==='AIRTEL STORE'){q.sign='#ae4238';q.ink='#fff5e9'}
  else if(f.name==='SATHYA'){q.wall='#bf302c';q.trim='#9d2926';q.dark='#592a2b';q.sign='#bc2428';q.ink='#fff5e7';q.steel='#a89e9a'}
@@ -89,8 +94,50 @@ function design(f,map){
 // Coordinates in metres map to a full-height wall; sign + window glass
 // textures are generated in the same atlas page. The underlying city
 // envelope stays unchanged so the model does not invent upper floor plans.
+function drawReddyFacade(ctx,d,W,P){
+ const {f,H}=d,w=f.width,Y=y=>P-y/H*P
+ const rect=(x,y,a,b,col)=>{ctx.fillStyle=col;ctx.fillRect(x*W,Y(y*H+b*H),a*W,b*P)}
+ const text=(word,x,y,h,max,col='#fff7eb')=>{ctx.fillStyle=col;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold '+Math.round(h*P)+'px sans-serif';ctx.fillText(word,x*W,Y(y*H),max*W)}
+ // Jan 2026 photo: pale piers, dark glass floor, red fascia, large warm
+ // billboard with small product panels; corrugated metal above.
+ rect(0,0,1,1,'#ded9c9')
+ rect(.025,.035,.95,.26,'#333c3b')
+ for(let j=0;j<5;j++){
+  const x=.055+j*.185
+  rect(x,.05,.16,.245,j%2?'#495653':'#354340')
+  rect(x+.008,.068,.143,.10,'#999a8f')
+  if(j===0||j===4){
+   for(let k=0;k<3;k++){rect(x+.012+k*.046,.075,.039,.065,['#c4c8bf','#e4ddd3','#858e8d'][k]);rect(x+.015+k*.046,.127,.033,.007,'#6c706d')}
+  }else{rect(x+.02,.07,.12,.055,'#b0a897');rect(x+.035,.145,.09,.071,'#6e8b91');rect(x+.04,.149,.08,.061,'#26383d')}
+  rect(x-.016,.035,.009,.265,'#b0b2ab')
+ }
+ for(const x of [.03,.315,.677,.96])rect(x,.034,.018,.27,'#d8d7cd')
+ rect(.01,.01,.98,.035,'#8a8c84')
+ rect(0,.315,1,.094,'#b93834');rect(0,.311,1,.008,'#722d28')
+ text('REDDY',.37,.362,.048,.62);text('ELECTRONICS & HOME APPLIANCES',.72,.359,.022,.52)
+ rect(.02,.418,.96,.37,'#d4c8b7');rect(.195,.427,.63,.351,'#c88066')
+ text('REDDY',.51,.56,.065,.58);text('ELECTRONICS & HOME APPLIANCES',.51,.495,.025,.60);text('ಎಲೆಕ್ಟ್ರಾನಿಕ್ಸ್',.51,.687,.040,.55)
+ const labels=['TV','HOME AUDIO','REFRIGERATORS','WASHERS','MOBILES','LAPTOPS','KITCHEN','COOLERS']
+ for(let side=0;side<2;side++)for(let j=0;j<8;j++){
+  const x=side?.845:.037,y=.447+j*.039
+  rect(x,y,.119,.031,j%2?'#e7e3d9':'#f0eee8')
+  text(labels[j],x+.0595,y+.015,.014,.114,j%3?'#304e64':'#b04d3d')
+ }
+ rect(.058,.795,.884,.194,'#51575a')
+ for(let j=0;j<44;j++){
+  const x=.065+j*.0197;rect(x,.812,.018,.165,j%8<4?'#a2a9a7':'#505a60')
+  rect(x,.812,.003,.165,'#cdcfca')
+ }
+ rect(.05,.784,.9,.022,'#8a4033');rect(.05,.978,.9,.018,'#8a4033')
+ // Shop posters, original generic product shapes, not copied ads/logos.
+ for(const x of [.315,.628]){
+  rect(x,.063,.049,.231,'#e2a628');text('OFFER',x+.024,.27,.018,.047,'#7d221c')
+  for(let k=0;k<3;k++){rect(x+.009,.084+k*.052,.031,.035,['#c1c6c5','#7a8790','#e9e9d6'][k]);rect(x+.010,.113+k*.052,.028,.006,'#454747')}
+ }
+}
 function drawFacade(ctx,d,W,P){
  const {f,H,floor,k,q,seed}=d,rnd=random(seed),w=f.width
+ if(f.feature==='reddy'){drawReddyFacade(ctx,d,W,P);return}
  const xs=W/w,ys=P/H,Y=y=>P-y*ys
  const r=(x,y,width,height,c)=>{ctx.fillStyle=c;ctx.fillRect(x*xs,Y(y+height),width*xs,height*ys)}
  const text=(word,y,size,color,bold=true)=>{ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=(bold?'bold ':'')+Math.max(8,Math.round(size*ys))+'px '+(/[\u0C80-\u0CFF]/.test(word)?'KolarKannada, "Noto Sans Kannada", sans-serif':'sans-serif');ctx.fillText(word,W*.5,Y(y),W*.91)}
@@ -322,6 +369,22 @@ function frontageRelief(root,records,source){
   function rod(a,b,r,col,n=6){
    const aa=[...local(f,a[0],a[2])],bb=[...local(f,b[0],b[2])]
    m.rod([aa[0],base+a[1],aa[1]],[bb[0],base+b[1],bb[1]],r,col,r,n)
+  }
+  if(f.feature==='reddy'){
+   // Large original showroom frontage (billboard, roof cladding, wide
+   // entrance). Same roof/road alignment; no additional parking assumption.
+   const glassTop=.30*H
+   for(const u of [-.46,-.19,.19,.46])part(u*w,glassTop*.50,.16,.17,glassTop,.21,0xd3d3c8)
+   for(let j=0;j<6;j++)part(-w*.45+j*w*.18,glassTop*.50,.136,.043,glassTop-.20,.08,0x9ba5a2)
+   part(0,.317*H,.23,w-.06,.08,.25,0x7a332b)
+   // Keep painted atlas in front of solid backing; model only shallow
+   // support ribs outside the painted area to avoid z-fighting.
+   for(const u of [-w*.45,w*.45])part(u,.888*H,.153,.075,.19*H,.11,0x8a4033)
+   for(const y of [.79*H,.988*H])part(0,y,.155,w*.90,.09,.13,0x8a4033)
+   for(let j=0;j<3;j++){
+    const v=.22+j*.25;part(0,.13-j*.032,v,w*.95,.22-j*.06,.25,0x97958b)
+   }
+   continue
   }
   const trim=hex(q.trim),wall=hex(q.wall),dark=hex(q.dark),sign=hex(q.sign),metal=k==='shutter'?0x83887d:0xb3b0a2
   const signH=clamp(floor*.22,.52,.84),signY=floor-signH-.1

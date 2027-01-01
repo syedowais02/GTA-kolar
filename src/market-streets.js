@@ -180,15 +180,21 @@ export function marketMedianPlan(pieces){
 // Date-stamped road reference shows parked motorcycles and utility poles
 // beside the shops. Exact vehicle counts and individual locations are
 // transient; this is sparse illustrative roadside activity, not an inventory.
-function activityPlan(layout,roofs,edges){
+export function activityPlan(layout,roofs,edges){
  const rings=roofs.map(b=>b?.[2]?.[0]).filter(r=>r?.length>2)
  const bikes=[],poles=[],roofNear=roofIndex(rings)
  const safe=(p,pad=.35)=>clear(p,pad)&&!roofNear(p)
  for(const [i,f] of layout.fronts.entries()){
-  if(i%3!==0||f.signature||!f.projection_clear)continue
-  const s=Math.sin(f.yaw),c=Math.cos(f.yaw),p=[f.p[0]+s*2.75,f.p[1]+c*2.75],yaw=f.yaw+Math.PI*.43
-  const corners=[[-.45,-.98],[-.45,.98],[.45,-.98],[.45,.98]].map(([u,v])=>[p[0]+Math.cos(yaw)*u+Math.sin(yaw)*v,p[1]-Math.sin(yaw)*u+Math.cos(yaw)*v])
-  if(corners.every(q=>safe(q,.45))&&bikes.every(b=>dist(b.p,p)>2.8))bikes.push({p,yaw})
+  const dense=f.p[1]>-900&&f.p[1]<-510&&f.p[0]<490&&!!layout.streetwallPass
+  if(i%(dense?2:3)!==0||f.signature||!f.projection_clear)continue
+  const s=Math.sin(f.yaw),c=Math.cos(f.yaw),yaw=f.yaw+Math.PI*.43
+  // Observed dense parking along the commercial blocks. Use actual
+  // frontage setback and leave the walking strip and all traffic clear.
+  for(const [u,v] of dense&&f.width>6?[[0,2.75],[-f.width*.29,2.75],[f.width*.29,3.18]]:[[0,2.75]]){
+   const p=[f.p[0]+c*u+s*v,f.p[1]-s*u+c*v]
+   const corners=[[-.45,-.98],[-.45,.98],[.45,-.98],[.45,.98]].map(([x,z])=>[p[0]+Math.cos(yaw)*x+Math.sin(yaw)*z,p[1]-Math.sin(yaw)*x+Math.cos(yaw)*z])
+   if(corners.every(q=>safe(q,.45))&&bikes.every(b=>dist(b.p,p)>(dense?2.35:2.8)))bikes.push({p,yaw})
+  }
  }
  for(const [i,e] of edges.entries()){
   const p=add(mix(e.a,e.b,.5),e.n,e.offset+e.width+.2)

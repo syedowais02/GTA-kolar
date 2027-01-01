@@ -26,7 +26,7 @@ function roofLookup(roofs,layout){
  // Remove only canopy centers physically inside the 16 new roof polygons;
  // do not cull nearby crowns or change the historical source files.
 export function marketInfillCanopyClear(layout){
- const ids=new Set(layout?.ksrtcRitiInfill?.added_source_ids||[])
+ const ids=new Set([...(layout?.ksrtcRitiInfill?.added_source_ids||[]),...(layout?.streetwallPass?.addedIds||[])])
  const rings=(layout?.buildings||[]).filter(b=>ids.has(b[0])).map(b=>b[2][0])
  const bounds=rings.map(r=>{const x=r.map(p=>p[0]),z=r.map(p=>p[1]);return [r,Math.min(...x),Math.max(...x),Math.min(...z),Math.max(...z)]})
  return p=>!bounds.some(([r,l,h,t,b])=>p[0]>=l&&p[0]<=h&&p[1]>=t&&p[1]<=b&&inside(p,r))

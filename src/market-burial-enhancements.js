@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {grade} from './antaragange.js'
-import {gap,nearby} from './roads.js'
+import {gap,nearby,dist} from './roads.js'
 
 // A respectful exterior interpretation of the recorded burial-ground area.
 // The ring is an approximate *scene* envelope, not a surveyed compound.
@@ -90,7 +90,7 @@ function gradeSoil(record){
  const out=[]
  function refine(a,b,c,depth=0){
   const ab=Math.hypot(a[0]-b[0],a[1]-b[1]),bc=Math.hypot(b[0]-c[0],b[1]-c[1]),ca=Math.hypot(c[0]-a[0],c[1]-a[1]),L=Math.max(ab,bc,ca)
-  if(L<(record.source?.area_m2>4500?3.6:1.8)||depth>=16){out.push([a,b,c]);return}
+  if(L<(record.source?.area_m2>4500?4.55:1.8)||depth>=16){out.push([a,b,c]);return}
   const mid=(v,w)=>[(v[0]+w[0])/2,(v[1]+w[1])/2]
   if(ab===L){const p=mid(a,b);refine(a,p,c,depth+1);refine(p,b,c,depth+1)}
   else if(bc===L){const p=mid(b,c);refine(b,p,a,depth+1);refine(p,c,a,depth+1)}
@@ -167,7 +167,7 @@ function groundCover(record){
  const away=p=>!graves.some(g=>Math.abs(p[0]-g[0])<.72&&Math.abs(p[1]-g[1])<1.43)
  for(let i=0;i<(record.source?.area_m2>4500?2000:950);i++){
   const x=xmin+(xmax-xmin)*hash(i,9,43),z=zmin+(zmax-zmin)*hash(i,16,43),p=[x,z]
-  if(!safe(p,ring,.30,holes)||!away(p))continue
+  if(!safe(p,ring,.30,holes)||!away(p)||record.walkway?.points.slice(1).some((b,j)=>lineDist(p,record.walkway.points[j],b)<1.15))continue
   const edge=edgeDist(p,ring),under=canopy.some(t=>Math.hypot(x-t[0],z-t[1])<(t[3]||3)*1.2),r=hash(i,29,43)
   // Dry leaf litter/grit, tufts near shaded trees and natural patch edges.
   // No artificial fence: the source does not establish a boundary wall.
@@ -222,10 +222,95 @@ function borderEdge(record){
  const o=m.mesh(new T.MeshLambertMaterial({vertexColors:true,map:materialTexture(false),side:T.DoubleSide}),'Indicative weathered road shoulder edging · not surveyed wall')
  o.receiveShadow=true;return o
 }
+// Resident describes a built perimeter and about three entrances. These
+// are independent illustrative wall/gate meshes, not measured architecture.
+const roadSafe=p=>nearby(p).every(s=>gap(p,s)>s.w*.5+.10)
+function spanCorners(a,b,w){
+ const l=dist(a,b);if(l<.005)return []
+ const x=(b[1]-a[1])*w/(2*l),z=(a[0]-b[0])*w/(2*l)
+ return [[a[0]+x,a[1]+z],[b[0]+x,b[1]+z],[b[0]-x,b[1]-z],[a[0]-x,a[1]-z]]
+}
+function along(a,b,t){return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}
+function prism(m,a,b,w,base,top,color){
+ const ring=spanCorners(a,b,w);if(!ring.length||!ring.every(roadSafe))return false
+ const lower=ring.map(p=>[p[0],grade(...p)+base,p[1]]),upper=ring.map(p=>[p[0],grade(...p)+top,p[1]])
+ m.quad(...upper,color,.10)
+ for(let i=0;i<4;i++){const j=(i+1)%4;m.quad(lower[i],lower[j],upper[j],upper[i],color,.13,true)}
+ return true
+}
+function gateLeaves(gate){
+ const {a,b}=gate,l=dist(a,b),leaf=Math.max(0,(l-1.02)/2/l)
+ return [[a,along(a,b,leaf)],[along(a,b,1-leaf),b]]
+}
+const boundaryCache=new WeakMap()
+export function cemeteryBoundaryPlan(record){
+ if(boundaryCache.has(record))return boundaryCache.get(record)
+ // Share visual and physical boundary positions. Limit collision sizes
+ // to the actual gate/low wall segments, protecting the carriageways.
+ const out=[]
+ for(const [a,b] of record.wallSegments||[])if(spanCorners(a,b,.25).every(roadSafe))out.push({a,b,width:.25,height:1.12})
+ for(const gate of record.gates||[]){
+  for(const [a,b] of gateLeaves(gate))if(spanCorners(a,b,.13).every(roadSafe))out.push({a,b,width:.13,height:1.32})
+ }
+ boundaryCache.set(record,out)
+ return out
+}
+function residentBoundary(record){
+ const stone=builder(),metal=builder()
+ for(const [i,{a,b,width,height}] of cemeteryBoundaryPlan(record).filter(s=>s.height===1.12).entries()){
+  const color=[0xb1aa90,0xb6b09b,0xa9a58c][i%3]
+  prism(stone,a,b,width,.025,1.02,color)
+  prism(stone,a,b,width+.06,1.02,height,0xc9c2ad)
+  // Sparse modest vertical pilasters emphasize old masonry near roads.
+  if(i%3===0){const c=along(a,b,.55),v=[c[0]-.18,c[1]],q=[c[0]+.18,c[1]];prism(stone,v,q,.35,.01,1.24,0xaaa899)}
+ }
+ for(const gate of record.gates||[]){
+  for(const p of [gate.a,gate.b]){
+   prism(stone,[p[0]-.23,p[1]],[p[0]+.23,p[1]],.46,.01,1.48,0xbdb8a1)
+   prism(stone,[p[0]-.26,p[1]],[p[0]+.26,p[1]],.52,1.48,1.55,0xd0c7ad)
+  }
+  for(const [a,b] of gateLeaves(gate)){
+   if(!spanCorners(a,b,.10).every(roadSafe))continue
+   for(const yy of [.18,1.25])prism(metal,a,b,.09,yy,yy+.065,0x374a43)
+   for(let i=0;i<=Math.ceil(dist(a,b)/.17);i++){
+    const p=along(a,b,i/Math.ceil(dist(a,b)/.17));prism(metal,[p[0]-.018,p[1]],[p[0]+.018,p[1]],.035,.18,1.31,0x40564b)
+   }
+  }
+ }
+ return [stone.mesh(new T.MeshLambertMaterial({vertexColors:true,map:materialTexture(false),side:T.DoubleSide}),'Resident-informed perimeter wall · approximate gates'),
+ metal.mesh(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),'Three illustrative metal access gates')]
+}
+function walkingPath(record){
+ if(!record.walkway)return null
+ const path=record.walkway.points,m=builder(),w=record.walkway.width
+ // Low compacted earth track, not road asphalt. Grade from the same
+ // terrain function; avoid any public carriageway and source roof holes.
+ for(let i=1;i<path.length;i++){
+  const a=path[i-1],b=path[i],n=Math.ceil(dist(a,b)/1.4)
+  for(let j=0;j<n;j++){
+   const q=spanCorners(along(a,b,j/n),along(a,b,(j+1)/n),w)
+   if(q.length!==4||!q.every(roadSafe)||q.some(p=>(record.holes||[]).some(h=>inside(p,h))))continue
+   m.quad(...q.map(p=>[p[0],grade(...p)+.075,p[1]]),0xb9aa8b,.16)
+  }
+ }
+ const mesh=m.mesh(new T.MeshLambertMaterial({vertexColors:true,map:materialTexture(true),side:T.DoubleSide}),'Internal cemetery pedestrian path · no vehicle route');mesh.receiveShadow=true;return mesh
+}
+function utilityJunction(record){
+ if(!record.utilityJunction)return null
+ const [x,z]=record.utilityJunction.p,m=builder()
+ // Generic non-functional visual landmark based on resident report,
+ // not a reconstruction of the local equipment or measured dimensions.
+ prism(m,[x-1.05,z],[x+1.05,z],1.60,.015,.15,0x9b9787)
+ prism(m,[x-.58,z],[x+.58,z],.78,.15,1.10,0x777f78)
+ prism(m,[x-.63,z],[x+.63,z],.85,1.1,1.19,0x5d665f)
+ for(const u of [-.75,.75])prism(m,[x+u-.075,z-.25],[x+u+.075,z-.25],.15,.07,2.1,0xb1afa1)
+ return m.mesh(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),'Approximate resident-reported utility junction')
+}
 export function burialGroundLandmark(scene,record){
  const g=new T.Group();g.name='Muslim burial ground · road-and-roof aligned exterior; parcel boundary unverified'
  g.add(gradeSoil(record),...graveFrames(record))
  const cover=groundCover(record);if(cover)g.add(cover)
- const edging=borderEdge(record);if(edging)g.add(edging)
+ if(record.wallSegments?.length){g.add(...residentBoundary(record));const path=walkingPath(record);if(path)g.add(path);const utility=utilityJunction(record);if(utility)g.add(utility)}
+ else {const edging=borderEdge(record);if(edging)g.add(edging)}
  scene.add(g);return g
 }

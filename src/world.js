@@ -15,6 +15,7 @@ import {bankSign,bankStreet,underBank} from './bank.js'
 import {tankYard,yardCollisions,showroom} from './tankyard.js'
 import {grade,slopeGround,terminalEdge,plantedMedian,additionalMedian} from './antaragange.js'
 import {missionStreet,detailBatches} from './mission1.js'
+import {marketInfillCanopyClear} from './market-street-life.js'
 import {fieldCenter,fieldView,schoolGround,campusSign,fieldSurface} from './alameen.js'
 import {prayerSites} from './shrine.js'
 import {mountains} from './mountains.js'
@@ -48,7 +49,7 @@ import {landmarkStreaming} from './landmark-streaming.js'
 import {makeGraphicsPolicy} from './graphics.js'
 import {surfaceTextures} from './city-art.js'
 import {facadeStreaming} from './facade-kit.js'
-import {nearby,gap,dist,mix} from './roads.js'
+import {nearby,gap,dist,mix,isVehicleRoad} from './roads.js'
 export function world(places,features,buildings,lots,data,pilotBuildings,canopy,[areas,,paths],stadiumLayout,busLayout,mountainData,mission,{roads:trafficRoads=[],mode='auto',onPhase=()=>{},context=null,art=null,rendererFactory=options=>new T.WebGLRenderer(options)}={}){
  const device={memory:globalThis.navigator?.deviceMemory??8,cores:globalThis.navigator?.hardwareConcurrency??8,mobile:matchMedia('(pointer: coarse)').matches||!!globalThis.navigator?.maxTouchPoints}
  const quality=makeGraphicsPolicy(mode,device)
@@ -73,6 +74,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  const lines=prepare(data)
  skyline(scene)
  const drawMountains=mountains(scene,mountainData)
+ trafficRoads=trafficRoads.filter(isVehicleRoad)
  const landmarks=landmarkStreaming(scene,stadiumLayout,busLayout,mission,textures,pilotBuildings.concat(buildings.map(([ring,h],i)=>['outer-market:'+i,h,[ring]])),{high:quality.shadows})
  circle(scene)
  clockStreet(scene)
@@ -122,7 +124,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  const fronts=rightFrontages(leftFrontages(mission.fronts,mission.route),trafficRoads)
  mission={...mission,fronts,billboards:[...(mission.billboards??[]),...roofSigns(fronts)]}
  const roadside=leftRoadside(scene,mission.route,fronts)
- canopy=canopy.concat(roadside.trees,mission.market?.burialGround?.canopy||[])
+ canopy=canopy.concat(roadside.trees,mission.market?.burialGround?.canopy||[]).filter(marketInfillCanopyClear(mission.market))
  const baseStreetMask=missionStreet(scene,{...mission,tileScale:quality.shadows?1:.5},{streamed:true,art})
  const antarMask=mission.antar?missionStreet(scene,mission.antar,{streamed:true,art}):()=>false
  const amaraMask=mission.amara?missionStreet(scene,mission.amara,{streamed:true,art}):()=>false

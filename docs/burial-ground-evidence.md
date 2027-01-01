@@ -67,3 +67,48 @@ node tools/test-burial-site.mjs
 ```
 
 No runtime network calls; actual meshes stream only in nearby cells.
+
+## Resident follow-up, January 1 evening: V-cross, gates and walking path
+
+The resident clarified that the cemetery begins in the triangular space
+at the V-cross beside Jawa, not farther north after a row of houses.
+[The satellite view](https://www.google.com/maps/@13.1408907,78.130498,136m/data=!3m1!1e3)
+qualitatively corroborates the wooded wedge continuing south between
+the two mapped roads, alongside the rear building. Google Maps indicated
+that the 3D Earth view was unavailable; the satellite view is not a
+survey or 3D scan. The new indicative polygon begins at the first
+road-safe portion immediately after the fork (southern extent near game
+z = -926 instead of -993). It uses the same existing licensed road
+vertices, source-roof exclusions and a new bounded 2019 canopy crop.
+No actual roads or licensed house footprints are displaced. The
+previous lack of a cemetery mask allowed visually inappropriate scenery
+in the southern area. Its corrected estimated extent is 13,320 m²;
+one retained roof exclusion remains, 161 historical canopy samples and
+280 anonymous representative graves (not a real count) are rendered.
+
+The resident also clarified that mapped service spur 792961353 is an
+internal gated footway. The original OSM coordinates remain in
+`public/kolar.json` and the cemetery provenance record, but the game
+excludes this ID from the vehicle road geometry, navigation graph,
+traffic and map road styling. Its 46.7 m interior portion is rendered as
+a dirt walking path with a distinct non-driving map representation. No
+new pedestrian control mode is implied. The two public roads at the
+V-cross and their terrain/collision heights remain unchanged.
+
+The resident recalled approximately three gates and a power junction
+inside the cemetery near the fork. A grade-conforming masonry wall,
+three representative metal entrances (one aligned with the path) and a
+generic visual utility junction were added. Gate count, layout, heights,
+colors, exact electrical infrastructure and parcel edges are not
+independently confirmed. The pedestrian openings do not admit the auto;
+all public lanes stay clear. No real utility configuration, wiring,
+individual grave locations or copied satellite pixels are represented.
+The source-check regression tests the larger outline, holes, roof/road
+clearance, path exclusion from vehicle routing, gate obstruction and
+streamed geometry budget.
+
+Reproduction: replace the earlier small raster crop south bound with
+`-te 78.12925 13.14035 78.13095 13.14245` in the same `gdalwarp` command.
+The generator now uses GDAL XYZ for the bounded crop instead of requiring
+rasterio. A contemporary ground photo or licensed boundary survey is
+needed to confirm gate positions and appearance.

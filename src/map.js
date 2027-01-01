@@ -7,7 +7,7 @@ import {median} from './median.js'
 import {sites} from './places.js'
 import {project,landColor} from './city.js'
 import {crossing} from './bridge.js'
-import {nearby,gap} from './roads.js'
+import {nearby,gap,isVehicleRoad,dist} from './roads.js'
 import {roadClass,roadClassLabel,pavedWidth,roadMapColor} from './road-hierarchy.js'
 import {bilalCourtRing} from './bilal.js'
 import {drainPlanRing,bridgePlanRing,bridgeCenter,drainReserved} from './bilal-drain-plan.js'
@@ -18,7 +18,7 @@ export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,path
  const names=areas.filter(([,kind,name])=>name&&kind!=='railway').map(([,,name,[ring]])=>[name,ring[0]])
  const tracks=Object.values(rail).filter(([kind])=>kind==='rail')
  const roadOrder={service:0,local:1,collector:2,arterial:3}
- const mapRoads=[...roads].sort((a,b)=>roadOrder[roadClass({type:a[0]})]-roadOrder[roadClass({type:b[0]})])
+ const mapRoads=roads.filter(isVehicleRoad).sort((a,b)=>roadOrder[roadClass({type:a[0]})]-roadOrder[roadClass({type:b[0]})])
  const canvas=document.querySelector('#overview'),ctx=canvas.getContext('2d')
  const info=document.querySelector('#info'),dialog=document.querySelector('dialog')
  const select=document.querySelector('#visit')
@@ -107,7 +107,11 @@ export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,path
   }
   if(detail){trace(median);ctx.strokeStyle="#e2b15e";ctx.lineWidth=Math.max(1,1/scale);ctx.stroke()}
   if(detail&&marketLayout){
-   if(marketLayout.burialGround){ctx.beginPath();for(const ring of [marketLayout.burialGround.ring,...(marketLayout.burialGround.holes||[])]){ctx.moveTo(...ring[0]);for(const q of ring)ctx.lineTo(...q);ctx.closePath()}ctx.fillStyle='#70815d';ctx.fill('evenodd');ctx.strokeStyle='#b1b99a';ctx.setLineDash([3/scale,2/scale]);ctx.lineWidth=.7/scale;ctx.stroke();ctx.setLineDash([])}
+   if(marketLayout.burialGround){ctx.beginPath();for(const ring of [marketLayout.burialGround.ring,...(marketLayout.burialGround.holes||[])]){ctx.moveTo(...ring[0]);for(const q of ring)ctx.lineTo(...q);ctx.closePath()}ctx.fillStyle='#70815d';ctx.fill('evenodd');ctx.strokeStyle='#b1b99a';ctx.setLineDash([3/scale,2/scale]);ctx.lineWidth=.7/scale;ctx.stroke();ctx.setLineDash([])
+    const cemetery=marketLayout.burialGround
+    if(cemetery.walkway){trace(cemetery.walkway.points);ctx.lineWidth=Math.max(cemetery.walkway.width,.9/scale);ctx.strokeStyle='#d6c3a0';ctx.setLineDash([3/scale,2/scale]);ctx.stroke();ctx.setLineDash([])}
+    if(cemetery.gates?.length){ctx.fillStyle='#ead7a3';for(const gate of cemetery.gates){ctx.beginPath();ctx.arc(...gate.center,2/scale,0,Math.PI*2);ctx.fill()}}
+   }
    ctx.beginPath();for(const [a,b] of marketLayout.medianPieces){ctx.moveTo(...a);ctx.lineTo(...b)}
    ctx.strokeStyle='#d1a24b';ctx.lineWidth=Math.max(.48,1/scale);ctx.stroke()
   }
@@ -154,7 +158,7 @@ export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,path
   for(const [k,pts,name] of features)if(k==='water'&&name)label(name,pts[0],'#83ebff')
   for(const [name,pt] of names)label(name,pt,'#ffe1a0')
   for(const [name,pt] of labels)label(name,pt)
-  if(!city)for(const [,pts,,,id,name] of roads)if(name&&pts.length>1)label(name,pts[Math.floor(pts.length/2)],'#cddcde')
+  if(!city)for(const [,pts,,,id,name] of mapRoads)if(name&&pts.length>1)label(name,pts[Math.floor(pts.length/2)],'#cddcde')
   if(detail)for(const [,pt,,id] of pins){
    ctx.beginPath();ctx.arc(...pt,(all?3:5)/scale,0,2*Math.PI)
    if(pinNotes[id]&&!all&&!region){
@@ -178,6 +182,10 @@ export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,path
   if(regional){render(false,false,p);return}
   if(wide){if(Math.hypot(...p)<=505)render(false,false,p);return}
   if(detail){
+   const path=marketLayout?.burialGround?.walkway
+   if(path?.points?.slice(1).some((b,i)=>gap(p,{a:path.points[i],b,length:dist(path.points[i],b)})<Math.max(2,3/scale))){
+    info.textContent='Cemetery pedestrian path · gated internal walking path, not a vehicle route.';return
+   }
    const shop=marketLayout?.named.find(item=>Math.hypot(item.p[0]-p[0],item.p[1]-p[1])*scale<8)
    if(shop){info.textContent=shop.name+' · Approximate storefront association; not a surveyed tenant position.';return}
    const pin=pins.find(([,pt])=>Math.hypot(pt[0]-p[0],pt[1]-p[1])*scale<9)

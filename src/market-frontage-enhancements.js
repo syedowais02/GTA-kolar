@@ -194,7 +194,7 @@ function drawFacade(ctx,d,W,P){
  // logos. Border moulding and hand-painted imperfections.
  r(.035,signY,w-.07,signH,q.sign);r(.07,signY+.035,w-.14,.035,'rgba(241,227,201,.52)')
  r(.07,signY+signH-.07,w-.14,.03,'rgba(0,0,0,.25)')
- const word=f.name==='SHUTTERED UNIT'?'':f.name||f.label
+ const word=f.unlabelled||f.name==='SHUTTERED UNIT'?'':f.name||f.label
  if(word){
   const actual=f.name!==f.label
   const localName=kannada[f.label]

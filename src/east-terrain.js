@@ -52,7 +52,14 @@ function hermite(y0,y1,m0,m1,L,s){
 }
 export function gangammaBilalTarget(chainage){
  const s=clamp(chainage,0,gangammaBilalLength)
- return s<=half?hermite(hStart,hHalf,mStart,mHalf,half,s):hermite(hHalf,hEnd,mHalf,mEnd,gangammaBilalLength-half,s-half)
+ if(s>=half)return hermite(hHalf,hEnd,mHalf,mEnd,gangammaBilalLength-half,s-half)
+ // Resident follow-up (Jan 1): the middle and end already feel right,
+ // but the road needs to descend more immediately after the turning.
+ // Redistribute the first-half drop, not the endpoint elevations.
+ // This smoothly vanishes with zero derivative at the junction and
+ // halfway point, avoiding a lip in the cross street or a sudden step.
+ const t=s/half
+ return hermite(hStart,hHalf,mStart,mHalf,half,s)-26*t*t*(1-t)**3
 }
 const endpointRawSlope=(rawRoad(gangammaBilalLength+3)-hEnd)/3
 function longitudinalCorrection(s){
@@ -94,6 +101,20 @@ export function ritiTerrainWeight(x,z){
  }
  return smooth((-z-890)/19)*(1-smooth((min-7)/68))*smooth((x-270)/16)*(1-smooth((-z-1205)/120))
 }
+// Resident follow-up: the short Riti/Jawa side-road entrance drops
+// more abruptly than the long DSM feather. Front-load its existing
+// 1.54m decline while leaving the V-cross and beyond untouched.
+// A zero-height, zero-slope correction at each end and lateral blend
+// avoids a speed bump, vertical step, or independent vehicle height.
+export function ritiEntranceCorrection(x,z){
+ if(x<437||x>481||z< -929||z> -874)return 0
+ const [a,b]=ritiDescentPath,dx=b[0]-a[0],dz=b[1]-a[1],len2=dx*dx+dz*dz
+ const t=((x-a[0])*dx+(z-a[1])*dz)/len2
+ if(t<=0||t>=1)return 0
+ const distance=Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)
+ if(distance>=14)return 0
+ return -12*t*t*(1-t)**3*(1-smooth((distance-4)/10))
+}
 export function eastTerrainOffset(x,z){
  const [a,b,c,d]=eastTerrainBounds
  if(x<=a||x>=b||z<=c||z>=d)return 0
@@ -109,5 +130,5 @@ export function eastTerrainOffset(x,z){
  const northFocus=smooth((-z-1155)/19)*(1-smooth((-z-1300)/110))*smooth((x-610)/75)*(1-smooth((x-815)/75))
  const focus=Math.max(northFocus,ritiTerrainWeight(x,z))
  const weight=normalWeight+(1-normalWeight)*focus
- return (eastSource(x,z)-terrainBase(x,z))*weight+gangammaBilalCorrection(x,z)
+ return (eastSource(x,z)-terrainBase(x,z))*weight+gangammaBilalCorrection(x,z)+ritiEntranceCorrection(x,z)
 }

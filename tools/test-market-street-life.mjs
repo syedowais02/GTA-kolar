@@ -15,7 +15,7 @@ let checks=0
 const clear=q=>{assert.ok(nearby(q).every(r=>gap(q,r)>Math.max(r.w,pavedWidth(r))/2+.20),JSON.stringify(q));checks++}
 function center(a,b){return [(a[0]+b[0])/2,(a[1]+b[1])/2]}
 function inside(p,r){let hit=false;for(let i=0,j=r.length-1;i<r.length;j=i++){const a=r[i],b=r[j];if((a[1]>p[1])!==(b[1]>p[1])&&p[0]<a[0]+(b[0]-a[0])*(p[1]-a[1])/(b[1]-a[1]))hit=!hit}return hit}
-const rings=roofs.map(r=>r[2][0]).concat([layout.theatre.ring,layout.burialGround.ring])
+const rings=roofs.map(r=>r[2][0]).concat([layout.theatre.ring,layout.burialGround.ring,...(layout.ksrtcRitiInfill?.reservedRings||[])])
 const bounds=rings.map(r=>{const x=r.map(p=>p[0]),z=r.map(p=>p[1]);return [r,Math.min(...x),Math.max(...x),Math.min(...z),Math.max(...z)]})
 function verify(q){clear(q);for(const [r,a,b,c,d] of bounds)if(q[0]>=a&&q[0]<=b&&q[1]>=c&&q[1]<=d)assert.ok(!inside(q,r),'source roof/yard intersection '+JSON.stringify(q))}
 for(const {ring:r} of p.surfaces)for(const q of [...r,center(r[0],r[1]),center(r[1],r[2]),center(r[2],r[3]),center(r[3],r[0]),center(r[0],r[2])])verify(q)

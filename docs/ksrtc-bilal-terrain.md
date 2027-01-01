@@ -64,8 +64,14 @@ For the 276.7 m mapped section of OSM 72102109 from [720,-879] to
 [756,-1153.3], the corrected candidate profile keeps the source height
 at each endpoint (-5.98 m and -12.54 m relative to Clock Tower). A
 continuously differentiable Hermite curve redistributes the fall so the
-first 138.3 m descend about 5.97 m (peak simulated grade 5.8%); the
-remaining 138.3 m fall only 0.60 m (maximum simulated grade 0.59%).
+first 138.3 m descend about 5.97 m; the remaining 138.3 m fall only
+0.60 m (maximum simulated grade 0.59%). On January 1, the resident
+requested a steeper initial descent while retaining the approved middle
+and end. A smooth, zero-endpoint correction front-loads the existing
+elevation drop: at 20 m the decline is now about 1.06 m (previously
+0.72 m), and at 40 m 2.49 m (previously 1.71 m). The peak modeled grade
+is 7.3% earlier in the first half, compared with the previous 5.8%.
+The midpoint and full second half are mathematically unchanged.
 These are model estimates chosen to match the resident description,
 not measured survey figures. Crossfall is preserved by applying the
 longitudinal correction uniformly across the carriageway, then smoothly
@@ -94,3 +100,14 @@ Defence and Space GmbH 2014–2018 provided under COPERNICUS by the European
 Union and ESA; all rights reserved. The organisations in charge of the
 Copernicus programme by law or by delegation do not incur any liability
 for any use of the Copernicus WorldDEM-30.
+
+## January 1 Riti/Jawa entrance refinement
+
+The resident also requested a sharper onset of descent on the road beside
+Manappuram/Jawa. On the same mapped 29.3 m entrance to the V-cross
+(way 792185986), the first 10 m now fall about 0.70 m, formerly 0.30 m;
+peak modeled slope is 9.2%. The original approximately 1.54 m total
+drop at the fork and the continuation beyond it are unchanged. The
+local correction vanishes at both endpoints and beyond a 14 m lateral
+envelope, with no change to navigation or independent car height.
+The exact road angle and elevation remain interpretive rather than surveyed.

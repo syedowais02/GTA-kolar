@@ -15,7 +15,10 @@ first 138.3 m, then 0.60 m over the rest. The original source endpoint
 elevations and centerline alignment are retained; exact grade is
 interpretive and not a surveyed measurement. All geometry and physics
 share `grade()`; correction is smoothly blended into nearby shop parcels
-and the source terrain.
+and the source terrain. January 1 resident follow-up: the first
+40 m now fall about 2.49 m rather than 1.71 m. The previous midpoint
+and the entire second half remain identical; no road discontinuity,
+new terrain data or surveyed elevation claim is introduced.
 
 ## Route frontage
 

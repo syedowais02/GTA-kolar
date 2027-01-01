@@ -14,6 +14,10 @@ export function nearby(p,r=1){
  neighbourhoods.set(key,result)
  return result.slice()
 }
+// Source way 792961353 is mapped as a service road, but resident
+// clarifies it is an internal cemetery footpath. Retain raw source in data
+// while excluding it from all vehicle routing and road geometry.
+export const isVehicleRoad=r=>r[4]!=='792961353'
 export function init(roads){
  // Estimated bends from the tank yard references. Preserve every junction
  // and the narrow passage under the bank. The minimap uses this array too.
@@ -29,7 +33,7 @@ export function init(roads){
  if(!graph.has(a+''))graph.set(a+'',{p:a,links:[]})
  graph.get(a+'').links.push([b+'',dist(a,b)])
  }
- for(const [type,points,w,source,id,name,oneway] of roads)for(let i=1;i<points.length;i++){
+ for(const [type,points,w,source,id,name,oneway] of roads.filter(isVehicleRoad))for(let i=1;i<points.length;i++){
  const a=points[i-1],b=points[i],length=dist(a,b)
  if(!length)continue
  link(a,b);link(b,a)

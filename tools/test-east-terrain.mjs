@@ -4,7 +4,7 @@ import * as T from 'three'
 import {init,dist,mix,nearby,gap} from '../src/roads.js'
 import {grade,visualGround,slopeGround,slopeRegions} from '../src/antaragange.js'
 
-import {eastSource,eastTerrainOffset,gangammaBilalCorrection,gangammaBilalPath,gangammaBilalPoint,gangammaBilalTarget,gangammaBilalLength} from '../src/east-terrain.js'
+import {eastSource,eastTerrainOffset,gangammaBilalCorrection,gangammaBilalPath,gangammaBilalPoint,gangammaBilalTarget,gangammaBilalLength,ritiDescentPath,ritiEntranceCorrection} from '../src/east-terrain.js'
 import {elevation} from '../src/bridge.js'
 import {buildGround,tunnelGround,underpassDepth,tunnelCenter} from '../src/underpass.js'
 import {station} from '../src/drive.js'
@@ -62,7 +62,18 @@ for(let s=1;s<=gangammaBilalLength;s++){
  if(previousSlope!==null)maxStep=Math.max(maxStep,Math.abs(slope-previousSlope))
  previousSlope=slope;prior=h
 }
-assert.ok(maxFirst<.07&&maxFirst>.045)
+assert.ok(maxFirst<.075&&maxFirst>.07,'initial descent should now be steeper')
+const drop=s=>initial-grade(...gangammaBilalPoint(s))
+assert.ok(drop(20)>1.0&&drop(40)>2.4,'steepen the first 40m, not the halfway point')
+assert.ok(drop(10)>.40,'initial turn must descend sooner')
+// Exact continuity with the previous approved midpoint and latter profile.
+const sourceEnd=eastSource(...gangammaBilalPoint(gangammaBilalLength))
+const sourceMiddle=sourceEnd+.60, length=gangammaBilalLength-half
+for(let s=half;s<=gangammaBilalLength;s+=.5){
+ const t=(s-half)/length,t2=t*t,t3=t2*t
+ const old=(2*t3-3*t2+1)*sourceMiddle+(t3-2*t2+t)*(-.60/length)*length+(-2*t3+3*t2)*sourceEnd+(t3-t2)*length*(-.006)
+ assert.ok(Math.abs(grade(...gangammaBilalPoint(s))-old)<.001,'approved second-half profile changed')
+}
 assert.ok(maxSecond<.01,'second half is not nearly level')
 assert.ok(maxStep<.004,'slope change is abrupt')
 for(const s of [15,40,90,half,half+25,gangammaBilalLength-10]){
@@ -77,6 +88,24 @@ for(const s of [15,40,90,half,half+25,gangammaBilalLength-10]){
  }
 }
 console.log('Gangamma→Bilal resident profile:',gangammaBilalLength.toFixed(1)+'m, first half drops '+(initial-middle).toFixed(2)+'m (max slope '+(maxFirst*100).toFixed(1)+'%), remaining half '+(middle-end).toFixed(2)+'m (max '+(maxSecond*100).toFixed(2)+'%).')
+// The Riti/Jawa turn keeps its old junction and fork height but
+// descends earlier. Samples exercise actual vehicle and terrain height.
+const [ra,rb]=ritiDescentPath,rl=dist(ra,rb),rp=s=>mix(ra,rb,s/rl)
+const rstart=grade(...ra),rfinish=grade(...rb)
+assert.ok(Math.abs(rstart+4.850)<.003&&Math.abs(rfinish+6.390)<.003)
+assert.ok(rstart-grade(...rp(5))>.24&&rstart-grade(...rp(10))>.65)
+let rPrev=rstart,rSlope=0,rPrior=null
+for(let s=.25;s<rl;s+=.25){
+ const q=rp(s),h=grade(...q),delta=(rPrev-h)*4
+ assert.ok(Math.abs(h-elevation(q,0))<1e-8,'driver grade mismatch at Jawa')
+ assert.ok(delta>-.005&&delta<.105,'unexpected steep step')
+ if(rPrior!==null)assert.ok(Math.abs(delta-rPrior)<.018,'abrupt grade discontinuity at Jawa')
+ rSlope=Math.max(rSlope,delta);rPrior=delta;rPrev=h
+}
+assert.ok(rSlope>.085)
+for(const p of ritiDescentPath.slice(1))assert.ok(Math.abs(ritiEntranceCorrection(...p))<1e-9)
+console.log('Riti/Jawa entrance: first 10m drops '+(rstart-grade(...rp(10))).toFixed(2)+'m, max slope '+(rSlope*100).toFixed(1)+'%, unchanged V-cross drop '+(rstart-rfinish).toFixed(2)+'m.')
+
 // Mesh patches are disjoint, and flat surrounding terrain never overlaps.
 const scene=new T.Scene();slopeGround(scene,new T.MeshLambertMaterial())
 assert.equal(scene.children.length,slopeRegions.length)

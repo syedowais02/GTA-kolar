@@ -193,3 +193,42 @@ larger indicative road-aligned extent, historical canopy, representative
 anonymous grave surrounds and low border detail. Exact compound wall/gate
 locations are not confirmed. The [road hierarchy](road-hierarchy.md) and
 [street life](market-street-life.md) notes describe the added street work.
+
+## January 1 follow-up: tight Riti frontage and gated Jawa forecourt
+
+A [January 2023 MB Road panorama](https://www.google.com/maps/@?api=1&map_action=pano&pano=AYQiMVn8OrmeZt2okU69pQ&heading=330&pitch=0)
+and the [official Kolar branch photograph](https://www.manappuramjewellers.com/public_html/upload/showroom_gallery/Kolar.jpg)
+show Riti immediately behind a narrow paved threshold, with a side
+parking sign, green entrance step and adjacent side lane; not a broad
+forecourt. The accepted source ring had put the modeled facade much
+farther back. Retain the archived original ring and previous render ring
+in `sources`, and add a 12 m **provisional** forward envelope on the same
+building, terminating about 3.95 m from the nearest mapped main lane edge.
+The apparent depth of the modeled envelope is interpretive, not a
+survey of the building. The maximum paved apron depth is now 3.1 m.
+No road or lane centerline was moved, no extra named tenant was invented.
+
+Jawa's [March 2025 dealer exterior photograph](https://www.google.com/maps/place/Jawa+Yezdi+Motorcycles+-+Affine+Automotives/@13.1400864,78.1307139,3a,75y,90t/data=!3m8!1e2!3m6!1sCIABIhAGbyfQ8RSz0WfiTIQAC_Wc!2e10!3e12)
+shows a paver forecourt, two open dark vertical-bar metal gate leaves,
+side posts and glass entrance, matching resident description. The
+[November 2025 storefront photo](https://www.google.com/maps/place/Jawa+Yezdi+Motorcycles+-+Affine+Automotives/@13.1400864,78.1307139,3a,75y,90t/data=!3m8!1e2!3m6!1sCIABIhAkIhNbo39zPYzBnyNUR4kp!2e10!3e12)
+shows a wide white motorcycle promotion across the upper entrance,
+on a bronze/terracotta fascia. It corroborates an entrance advertisement,
+not a detached rooftop hoarding. The model uses its own motorcycle
+illustration, narrow 6.8 m maximum court, open metal gates and side borders,
+gold/bronze sign panel and a projecting banner above the glazed doorway.
+These are visual architectural approximations; precise gate positions,
+poster dimensions and future artwork are not verified. No reference
+photograph pixels or proprietary advertising artwork are included.
+The independent showroom mesh regression checks all generated vertices
+against mapped carriageways and preserves the original source geometry
+as provenance.
+
+After reviewing the preview, the resident confirmed that a separate large
+motorcycle poster billboard was newly installed above Jawa's roof after
+the dated listing photos. Added a separate approximately 5.4 m wide,
+2.15 m high dark metal-framed board with original motorcycle artwork,
+two roof supports and rear braces. Keep the November 2025 entrance
+banner and compound gates. The new billboard's existence is
+resident-confirmed; its exact size and advertisement are not independently
+verified. No new footprint or road data is derived from that report.

@@ -18,8 +18,18 @@ function roofLookup(roofs,layout){
  // scene; their local artists own those boundaries.
  rings.push(layout.theatre.ring)
  if(layout.burialGround?.ring)rings.push(layout.burialGround.ring)
- for(const r of rings){const xs=r.map(p=>p[0]),zs=r.map(p=>p[1]);for(let x=Math.floor((Math.min(...xs)-12)/s);x<=Math.floor((Math.max(...xs)+12)/s);x++)for(let z=Math.floor((Math.min(...zs)-12)/s);z<=Math.floor((Math.max(...zs)+12)/s);z++){const k=x+','+z;if(!cells.has(k))cells.set(k,[]);cells.get(k).push(r)}}
+ rings.push(...(layout.ksrtcRitiInfill?.reservedRings||[]))
+ for(const r of rings){const xs=r.map(p=>p[0]),zs=r.map(p=>p[1]);for(let x=Math.floor((Math.min(...xs)-20)/s);x<=Math.floor((Math.max(...xs)+20)/s);x++)for(let z=Math.floor((Math.min(...zs)-20)/s);z<=Math.floor((Math.max(...zs)+20)/s);z++){const k=x+','+z;if(!cells.has(k))cells.set(k,[]);cells.get(k).push(r)}}
  return p=>{const r=cells.get(Math.floor(p[0]/s)+','+Math.floor(p[1]/s))||[];return r.reduce((d,r)=>Math.min(d,ringDist(p,r)),Infinity)}
+}
+// 2019 imagery predates 2023 temporal heights / 2024 source roofs.
+ // Remove only canopy centers physically inside the 16 new roof polygons;
+ // do not cull nearby crowns or change the historical source files.
+export function marketInfillCanopyClear(layout){
+ const ids=new Set(layout?.ksrtcRitiInfill?.added_source_ids||[])
+ const rings=(layout?.buildings||[]).filter(b=>ids.has(b[0])).map(b=>b[2][0])
+ const bounds=rings.map(r=>{const x=r.map(p=>p[0]),z=r.map(p=>p[1]);return [r,Math.min(...x),Math.max(...x),Math.min(...z),Math.max(...z)]})
+ return p=>!bounds.some(([r,l,h,t,b])=>p[0]>=l&&p[0]<=h&&p[1]>=t&&p[1]<=b&&inside(p,r))
 }
 const roadClear=(p,pad=.22)=>nearby(p).every(s=>gap(p,s)>Math.max(s.w,pavedWidth(s))*.5+pad)
 function local(p,yaw,u,v){return [p[0]+Math.cos(yaw)*u+Math.sin(yaw)*v,p[1]-Math.sin(yaw)*u+Math.cos(yaw)*v]}
@@ -41,15 +51,22 @@ export function marketLifePlan(layout,roofs,edges,activity={bikes:[],poles:[]}){
  for(const [i,e] of edges.entries()){
   const {a,b,n,offset:o,width:w}=e,start=o+.16+w,point=mid(a,b)
   const nearest=roofDistance(add(point,n,start+.65))
-  const max=nearest<9?Math.min(7,nearest+1.5):4.0
-  for(let d=0;d<max;d+=.85){
-   const lo=start+d,hi=start+Math.min(max,d+.85)
+  // Fill the wider source-bounded setbacks of the first 400 m
+  // without pretending that the full yard is a sidewalk or parcel.
+  const infill=!!layout.ksrtcRitiInfill&&e.chain<405
+  const yard=infill&&e.chain>245&&e.chain<305&&n[0]<-.35
+  const max=infill?(nearest<19?Math.min(15,nearest+1.5):7.5):(nearest<9?Math.min(7,nearest+1.5):4)
+  // Use larger cells in deep setbacks, where small paving seams aren't
+  // visible; the graded boundary stays precise at the existing kerb.
+  for(let d=0;d<max;){
+   const step=d<3.4?.85:1.6,lo=start+d,hi=start+Math.min(max,d+step)
+   d+=step
    if(hi-lo<.2)break
    const ring=[add(a,n,lo),add(b,n,lo),add(b,n,hi),add(a,n,hi)]
    const check=[...ring,mid(ring[0],ring[1]),mid(ring[1],ring[2]),mid(ring[2],ring[3]),mid(ring[3],ring[0]),mid(ring[0],ring[2])]
    if(!check.every(q=>safe(q,.24)))break
    const p=mid(ring[0],ring[2]),rd=roofDistance(p),section=Math.floor(e.chain/11)
-   const type=rd<3.5||nearest<4.8?'concrete':hash(section+e.side*367)<.43?'gravel':'earth'
+   const type=!yard&&(rd<3.5||nearest<4.8||infill&&rd<6&&nearest<11)?'concrete':hash(section+e.side*367)<.53?'gravel':'earth'
    surfaces.push({p,ring,type,seed:i*13+d})
   }
   // Recessed-looking inspection covers rather than a continuous fabricated
@@ -59,7 +76,7 @@ export function marketLifePlan(layout,roofs,edges,activity={bikes:[],poles:[]}){
  // Activity is localized to compatible source-facing bays. Keep the
  // frontage centre open by placing merchandise next to one jamb.
  for(const [i,f] of layout.fronts.entries()){
-  if(f.signature||!f.projection_clear||shops(f)==='closed'||hash(i+8)<.24)continue
+  if(f.signature||f.unlabelled||!f.projection_clear||shops(f)==='closed'||hash(i+8)<.24)continue
   const k=shops(f),s=i+135
   let type=k==='repair'?'tyres':k==='food'?'tea':k==='electric'?'appliances':k==='textile'?'rack':k==='market'?'produce':hash(s)<.43?'board':'crates'
   const w=type==='tea'||type==='rack'?1.05: type==='appliances'?1.35:.87,l=type==='tea'?.82:type==='tyres'?.72:.6

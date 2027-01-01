@@ -77,9 +77,12 @@ function shopSign(kind){
    text(c,'SRI KAUSTHUBH',w*.74,h*.41,w*.45,64,'#fff9eb')
    text(c,'MOTORCYCLES  •  SCOOTERS  •  SERVICE',w*.74,h*.75,w*.46,23,'#fff4e3')
   }else{
-   band('#2b3640','#141b22')
-   text(c,'JAWA   |   YEZDI',w*.5,h*.36,w*.85,86,'#f7e1b9','bold','serif')
-   text(c,'AFFINE AUTOMOTIVES',w*.5,h*.77,w*.90,38,'#d6cfb9')
+   band('#ce9479','#b47b67')
+   text(c,'ಜಾವಾ ಯೆಜ್ಡಿ',w*.19,h*.32,w*.32,42,'#fff8ed','bold','Noto Sans Kannada, sans-serif')
+   text(c,'ಮೋಟಾರ್‌ಸೈಕಲ್ಸ್',w*.19,h*.69,w*.33,31,'#fff8ed','bold','Noto Sans Kannada, sans-serif')
+   text(c,'JAWA YEZDI',w*.65,h*.30,w*.58,76,'#fff8ed')
+   c.fillStyle='#a93332';c.fillRect(w*.40,h*.54,w*.51,8);c.fillRect(w*.44,h*.62,w*.43,5)
+   text(c,'MOTORCYCLES',w*.65,h*.78,w*.54,39,'#fff8ed')
   }
   // A little surface dust on signs, not photographic pixels.
   for(let i=0;i<1100;i++){c.fillStyle='rgba(255,255,230,.025)';c.fillRect(rand()*w,rand()*h,1+rand()*2,.8+rand()*2)}
@@ -96,6 +99,51 @@ function ritiBillboard(){
   text(c,'RITI',w*.71,104,w*.48,100,'#fff1ce','italic','serif')
   text(c,'GOLD & JEWELLERY',w*.70,195,w*.48,36,'#f5d79b')
   text(c,'KOLAR',w*.70,244,w*.44,24,'#e7d0a0')
+ },false)
+}
+// Original artwork inspired by the Nov 2025 photo of the white upper
+// entrance banner. No dealer photo, logo image or ad art copied.
+function jawaPoster(){
+ return canvasMap(768,192,(c,w,h)=>{
+  c.fillStyle='#edeae4';c.fillRect(0,0,w,h);c.fillStyle='#d4d1ca';c.fillRect(0,h-9,w,9)
+  text(c,'JAWA YEZDI',w*.16,h*.29,w*.27,36,'#42484a')
+  text(c,'ROADSTER',w*.39,h*.53,w*.39,56,'#41474b','italic')
+  text(c,'CLASSIC MOTORCYCLES',w*.39,h*.77,w*.42,23,'#626461')
+  const a=515,b=685,y=137
+  for(const x of [a,b]){c.fillStyle='#333738';c.beginPath();c.arc(x,y,37,0,Math.PI*2);c.fill();c.strokeStyle='#9c9e9b';c.lineWidth=3;c.beginPath();c.arc(x,y,24,0,Math.PI*2);c.stroke()}
+  c.strokeStyle='#2e3431';c.lineWidth=11;c.beginPath();c.moveTo(a,y);c.lineTo(585,84);c.lineTo(b-13,82);c.lineTo(b,y);c.stroke()
+  c.fillStyle='#597964';c.beginPath();c.ellipse(607,74,49,22,-.08,0,Math.PI*2);c.fill();c.fillStyle='#2f3435';c.fillRect(538,79,55,9)
+  c.strokeStyle='#777e79';c.lineWidth=5;c.beginPath();c.moveTo(660,89);c.lineTo(652,40);c.lineTo(676,33);c.stroke()
+ },false)
+}
+// Jan 1 resident identifies a newly installed rooftop billboard that
+// postdates the 2025 listing photos. Its design is original placeholder
+// motorcycle artwork; no claim of measured size, colour or exact campaign.
+function jawaRoofPoster(){
+ return canvasMap(896,384,(c,w,h)=>{
+  const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#222b2e');g.addColorStop(.58,'#454c48');g.addColorStop(1,'#6d4435');c.fillStyle=g;c.fillRect(0,0,w,h)
+  c.fillStyle='#bd8b5d';c.fillRect(0,h-9,w,9)
+  c.fillStyle='#b7a38d';c.fillRect(w*.05,h*.10,w*.10,4)
+  text(c,'JAWA YEZDI',w*.245,h*.24,w*.39,56,'#f4e7cf')
+  text(c,'ROADSTER',w*.245,h*.46,w*.39,69,'#fff1d8','italic')
+  text(c,'CLASSIC MOTORCYCLES',w*.245,h*.62,w*.38,28,'#d4c5ad')
+  text(c,'AFFINE AUTOMOTIVES  •  KOLAR',w*.245,h*.83,w*.43,25,'#e4d4b8')
+  // Original side-profile drawing with dark tyre, metallic rims, tank,
+  // seat, engine, forks and exhaust; low-res generated canvas only.
+  for(const x of [505,777]){
+   c.fillStyle='#1b2021';c.beginPath();c.arc(x,274,67,0,Math.PI*2);c.fill()
+   c.strokeStyle='#a8a39a';c.lineWidth=7;c.beginPath();c.arc(x,274,46,0,Math.PI*2);c.stroke()
+   c.strokeStyle='#686d6b';c.lineWidth=2;for(let a=0;a<Math.PI*2;a+=Math.PI/7){c.beginPath();c.moveTo(x,274);c.lineTo(x+Math.cos(a)*43,274+Math.sin(a)*43);c.stroke()}
+   c.fillStyle='#b3b1a4';c.beginPath();c.arc(x,274,11,0,Math.PI*2);c.fill()
+  }
+  c.strokeStyle='#1c2525';c.lineWidth=16;c.beginPath();c.moveTo(505,274);c.lineTo(598,161);c.lineTo(699,165);c.lineTo(651,268);c.lineTo(505,274);c.stroke()
+  c.fillStyle='#2f544b';c.beginPath();c.ellipse(664,150,79,36,-.07,0,Math.PI*2);c.fill()
+  c.fillStyle='#b5aa86';c.beginPath();c.ellipse(651,149,22,11,0,0,Math.PI*2);c.fill()
+  c.fillStyle='#222b29';c.fillRect(529,145,90,17);c.fillStyle='#a6aaa0';c.fillRect(603,206,69,59);c.fillStyle='#535b59'
+  for(let y=211;y<253;y+=8)c.fillRect(607,y,59,3)
+  c.strokeStyle='#b5b5a9';c.lineWidth=8;c.beginPath();c.moveTo(716,156);c.lineTo(777,274);c.moveTo(720,158);c.lineTo(717,94);c.lineTo(751,84);c.stroke()
+  c.fillStyle='#eee0b1';c.beginPath();c.arc(737,146,18,0,Math.PI*2);c.fill()
+  c.strokeStyle='#a7aaa2';c.lineWidth=10;c.beginPath();c.moveTo(653,267);c.lineTo(574,294);c.lineTo(486,293);c.stroke()
  },false)
 }
 function storefrontGlass(kind,seed){
@@ -175,7 +223,7 @@ function apron(root,f,layout,m){
  if(!f.projection_clear)return
  const [x,z]=f.p,c=Math.cos(f.yaw),s=Math.sin(f.yaw),base=grade(x,z),w=f.width
  const pos=(u,v)=>[x+c*u+s*v,z-s*u+c*v],safe=(u,v)=>{const p=pos(u,v);return clearance(p,.24)&&!nearBuildings(p,layout,f.building)}
- const n=Math.ceil(w/.42),x0=-w*.5+.09,dx=(w-.18)/n,dv=.46,depth=f.signature==='honda'?10.5:16.8,vertices=[],uv=[],edges=[]
+ const n=Math.ceil(w/.42),x0=-w*.5+.09,dx=(w-.18)/n,dv=.46,depth=f.apronDepth??(f.signature==='honda'?10.5:16.8),vertices=[],uv=[],edges=[]
  const height=(u,v)=>grade(...pos(u,v))-base+.042
  for(let i=0;i<n;i++){
   const a=x0+i*dx,b=a+dx;let last=.25
@@ -202,7 +250,7 @@ function apron(root,f,layout,m){
  for(let i=0;i<2;i++){
   const v=.40+i*.31,u=0,ww=w*(f.signature==='riti'?.72:.88)
   if(![[-ww/2,v],[ww/2,v],[-ww/2,v+.32],[ww/2,v+.32]].every(([u,v])=>safe(u,v)))continue
-  m.box(0,.135-i*.043,v,ww,.17-i*.055,.35,i%2?0xb3aba0:0xc3baa7)
+  m.box(0,.135-i*.043,v,ww,.17-i*.055,.35,f.signature==='riti'?(i%2?0x8aa786:0x5c9a6e):(i%2?0xb3aba0:0xc3baa7))
  }
  // Keep adjacent service-road edge visually defined but do not invent a
  // continuous barrier across entrances. Low paving bands hug the footprint.
@@ -212,6 +260,35 @@ function apron(root,f,layout,m){
  }
  // Decorative parked bikes only in proved clear apron pockets, never in
  // lane space or adjacent source roofs. Generic scene props, not observed IDs.
+ if(f.signature==='jawa'){
+  // March 2025 photo: brick paving and two open dark vertical-bar
+  // gates, withdrawing into the forecourt. Respect the mapped roads:
+  // keep a clear middle entry and omit any unsafe side rail.
+  const gd=Math.min(depth-.3,6.25),side=w*.46
+  const bar=(a,b,y)=>m.rod([a[0],height(...a)+y,a[1]],[b[0],height(...b)+y,b[1]],.027,0x272a28,.027,4)
+  for(const sign of [-1,1]){
+   const u=sign*side
+   for(const v of [gd,gd-1.0,gd-2.0,gd-3.0]){
+    if(v<.5||!safe(u,v))continue
+    m.box(u,height(u,v)+.77,v,.09,1.52,.09,0x333734)
+   }
+   for(let i=0;i<12;i++){
+    const v=gd-i*.25
+    if(!safe(u,v))continue
+    m.box(u,height(u,v)+.66,v,.032,1.25,.032,0x292d2a)
+   }
+   for(const y of [.15,1.27])if(safe(u,gd)&&safe(u,gd-2.75))bar([u,gd],[u,gd-2.75],y)
+   // Open gate leaf makes a short return at the entrance, as photographed.
+   const end=[sign*(side-.75),gd-.92],start=[u,gd]
+   if(safe(...start)&&safe(...end)){
+    for(let k=0;k<=5;k++){
+     const t=k/5,q=[start[0]+(end[0]-start[0])*t,start[1]+(end[1]-start[1])*t]
+     if(safe(...q))m.box(q[0],height(...q)+.69,q[1],.035,1.32,.035,0x262b28)
+    }
+    for(const y of [.13,1.30])bar(start,end,y)
+   }
+  }
+ }
  if(f.signature!=='riti'){
   const candidates=f.signature==='honda'?[[-w*.35,2.2],[w*.30,2.6],[w*.04,3.0]]:[[-w*.24,2.45],[w*.14,2.65]]
   let mesh
@@ -221,6 +298,89 @@ function apron(root,f,layout,m){
    const copy=mesh.clone();copy.position.set(u,height(u,v),v);copy.rotation.y=Math.PI/2;copy.scale.setScalar(.96);copy.castShadow=true;root.add(copy)
   }
  }
+}
+// Two unbranded rear roofs behind Jawa: resident and qualitative aerial
+// corroboration of built depth, not licensed footprint/ownership evidence.
+// Keep the generic body/collider (and map footprint) data-driven while
+// adding original sheet-metal detailing and a conservative shallow ridge.
+function rearContextRoofs(root,f,layout){
+ const sections=layout.jawaRearContext?.sections||[]
+ if(!sections.length)return
+ const group=new T.Group();group.name='Approximate rear roof context · ownership unverified';root.add(group)
+ const ca=Math.cos(f.yaw),sa=Math.sin(f.yaw),base=grade(...f.p)
+ const local=([x,z],y)=>[(x-f.p[0])*ca-(z-f.p[1])*sa,y-base,(x-f.p[0])*sa+(z-f.p[1])*ca]
+ const sheet=canvasMap(256,256,(c,W,H)=>{
+  c.fillStyle='#859fac';c.fillRect(0,0,W,H)
+  for(let k=0;k<16;k++){
+   const x=k*16
+   const g=c.createLinearGradient(x,0,x+16,0)
+   g.addColorStop(0,'#6c8795');g.addColorStop(.17,'#a7bac0');g.addColorStop(.5,'#8fa8b5');g.addColorStop(1,'#8098a5')
+   c.fillStyle=g;c.fillRect(x,0,16,H)
+  }
+  c.fillStyle='rgba(60,74,76,.18)';c.fillRect(0,0,W,2)
+  c.fillStyle='rgba(231,239,237,.21)';c.fillRect(0,3,W,1)
+  const rnd=random(435);for(let i=0;i<650;i++){c.fillStyle=rnd()<.5?'rgba(54,65,67,.045)':'rgba(228,234,237,.06)';c.fillRect(rnd()*W,rnd()*H,1+rnd()*2,1+rnd()*4)}
+ },true)
+ const roofMat=matte(0x8ba5b2,sheet,{side:T.DoubleSide})
+ const edgeMat=matte(0x70838c,null,{side:T.DoubleSide})
+ const sideMat=matte(0xbfc4bb,paintTexture('#c3c7bd',827,.3),{side:T.DoubleSide})
+ const trim=modelParts()
+ function mesh(pos,uv,mat,name){
+  if(!pos.length)return
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals()
+  const o=addMesh(group,geo,mat);o.name=name
+ }
+ // Piecewise roof planes need ridge vertices; clip ring at x midpoint
+ // so triangulation preserves both slopes instead of bridging the apex.
+ function half(r,m,sign){let out=[]
+  for(let j=0;j<r.length;j++){const a=r[j],b=r[(j+1)%r.length],insideA=(a[0]-m)*sign>=0,insideB=(b[0]-m)*sign>=0
+   if(insideA)out.push(a)
+   if(insideA!==insideB){const k=(m-a[0])/(b[0]-a[0]);out.push([m,a[1]+k*(b[1]-a[1])])}
+  }return out
+ }
+ for(const section of sections){
+  const r=layout.buildings.find(b=>b[0]===section.id)
+  if(!r)continue
+  const rr=r[2][0],center=rr.reduce((p,q)=>[p[0]+q[0]/rr.length,p[1]+q[1]/rr.length],[0,0])
+  const xs=rr.map(p=>p[0]),lo=Math.min(...xs),hi=Math.max(...xs),mid=(lo+hi)/2
+  const y0=grade(...center)+r[1]+.055,dy=Number(section.riseM)||.5
+  const roofY=p=>y0+dy*Math.max(0,1-Math.abs(p[0]-mid)/((hi-lo)/2))
+  const roofPos=[],roofUV=[],fasciaPos=[],fasciaUV=[],wallPos=[],wallUV=[]
+  for(const sign of [-1,1]){
+   const ring=half(rr,mid,sign)
+   for(const tri of T.ShapeUtils.triangulateShape(ring.map(p=>new T.Vector2(...p)),[])){
+    // Reverse a clockwise x/z triangle for upward facing roof normals.
+    const order=tri.map(i=>ring[i])
+    const [a,b,c]=order
+    if((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0])>0)order.reverse()
+    for(const p of order){roofPos.push(...local(p,roofY(p)));roofUV.push(p[0]/2.4,p[1]/4.6)}
+   }
+  }
+  const polyArea=rr.reduce((sum,a,j)=>{const b=rr[(j+1)%rr.length];return sum+a[0]*b[1]-b[0]*a[1]},0)
+  for(let j=0;j<rr.length;j++){
+   const a=rr[j],b=rr[(j+1)%rr.length],len=Math.hypot(b[0]-a[0],b[1]-a[1])
+   const points=[a]
+   if((a[0]-mid)*(b[0]-mid)<0){let t=(mid-a[0])/(b[0]-a[0]);points.push([mid,a[1]+t*(b[1]-a[1])])}
+   points.push(b)
+   // A thin weathered gable/fascia encloses roof above source-style
+   // body. Additional neutral paint skirt covers generic window motif.
+   const sign=polyArea>0?1:-1,out=[(b[1]-a[1])*sign/len,(a[0]-b[0])*sign/len]
+   for(let i=1;i<points.length;i++){
+    const u=points[i-1],v=points[i],l=Math.hypot(v[0]-u[0],v[1]-u[1])
+    const shift=p=>[p[0]+out[0]*.035,p[1]+out[1]*.035]
+    const aa=shift(u),bb=shift(v)
+    const ap=local(aa,roofY(u)),bp=local(bb,roofY(v)),ac=local(aa,y0-.24),bc=local(bb,y0-.24)
+    fasciaPos.push(...ap,...ac,...bp,...ac,...bc,...bp);fasciaUV.push(0,1,0,0,l,1,0,0,l,0,l,1)
+    const ag=local(aa,grade(...u)-.015),bg=local(bb,grade(...v)-.015)
+    wallPos.push(...ac,...ag,...bc,...ag,...bg,...bc);wallUV.push(0,1,0,0,l/3,1,0,0,l/3,0,l/3,1)
+    trim.rod(ap,bp,.035,0x71838a,.035,4)
+   }
+  }
+  mesh(roofPos,roofUV,roofMat,'Corrugated rear roof '+section.id)
+  mesh(fasciaPos,fasciaUV,edgeMat,'Neutral gable closure '+section.id)
+  mesh(wallPos,wallUV,sideMat,'Unbranded rear wall '+section.id)
+ }
+ const edging=trim.mesh();edging.name='Rear roof sheet edges';edging.castShadow=edging.receiveShadow=true;group.add(edging)
 }
 // One enhanced showroom per signature f. Replace the first-pass generic
 // signature branch with this; do not change the map footprint/collider.
@@ -257,7 +417,7 @@ export function buildSignatureShowroom(f,layout){
  }
  const fasciaH=kind==='riti'?.86:kind==='honda'?.83:.72
  const fasciaY=kind==='riti'?3.13:kind==='honda'?3.82:3.47
- const fasciaColor=kind==='riti'?0xf3ba41:kind==='honda'?0xc74849:0x242f39
+ const fasciaColor=kind==='riti'?0xf3ba41:kind==='honda'?0xc74849:0xb77d67
  b(0,fasciaY,.31,w,fasciaH,.28,fasciaColor)
  b(0,fasciaY-fasciaH/2-.03,.30,w,.075,.30,kind==='riti'?0x70372e:black)
  plane(root,w-.11,fasciaH-.10,0,fasciaY,.462,matte(fasciaColor,shopSign(kind)))
@@ -313,6 +473,27 @@ export function buildSignatureShowroom(f,layout){
   b(0,h-.04,.23,w,.16,.28,0x9ca2a0)
   b(0,2.97,.32,w,.13,.35,0x44494c)
   b(0,3.17,.42,w,.07,.45,0x363b3d)
+  // November 2025 photo confirms a wide white advertising banner over
+  // the entrance, projecting below the fascia rather than a free-standing
+  // roof hoarding. Dimensions and original poster artwork are approximate.
+  const posterW=w*.66,posterH=.62,posterX=w*.14,posterY=2.98
+  b(posterX,posterY,.61,posterW,posterH,.27,0xe2ded6)
+  plane(root,posterW-.05,posterH-.045,posterX,posterY,.753,matte(0xece9df,jawaPoster()))
+  b(posterX,posterY-posterH*.5,.60,posterW,.055,.32,0x434641)
+  // Separate new rooftop hoarding from the entrance banner. Keep it
+  // supported on the source roof, behind the facade's leading edge.
+  const roofBoard=f.roofBillboard
+  if(roofBoard){
+   const bw=w*roofBoard.widthFraction,bh=roofBoard.heightM,by=h+roofBoard.bottomAboveRoofM+bh*.5,z=-.29
+   for(const u of [-bw*.36,bw*.36]){
+    b(u,h+roofBoard.bottomAboveRoofM+.55,z-.08,.09,roofBoard.bottomAboveRoofM+1.1,.11,0x555b57)
+    m.rod([u,h+.02,-1.18],[u,h+roofBoard.bottomAboveRoofM+.82,z-.10],.045,0x555b57,.045,4)
+   }
+   b(0,by,z,bw,bh,.16,0x343b39)
+   plane(root,bw-.075,bh-.075,0,by,z+.085,matte(0x3c4842,jawaRoofPoster())).name='Jawa rooftop hoarding · resident-confirmed, approximate artwork'
+   for(const yy of [by-bh*.5,by+bh*.5])b(0,yy,z+.075,bw,.045,.12,0x89908a)
+  }
+  rearContextRoofs(root,f,layout)
   // Narrow low single-floor frontage attached to the rear candidate roof.
   for(const u of [-w*.45,w*.45])b(u,.10,.38,.17,.20,.45,0xa4a59c)
  }

@@ -4,7 +4,7 @@ import {dist,gap,nearby} from './roads.js'
 import {spatialBuckets} from './streaming.js'
 import {enhancedFrontages} from './market-frontage-enhancements.js'
 import {buildTalkiesEnhanced,buildSignatureShowroom} from './market-landmark-enhancements.js'
-import {burialGroundLandmark as burialEnhanced} from './market-burial-enhancements.js'
+import {burialGroundLandmark as burialEnhanced,cemeteryBoundaryPlan} from './market-burial-enhancements.js'
 import {marketStreetEntries} from './market-streets.js'
 export const burialCenter=[420.36,-1025.89],burialRoad=[404.7,-995.2]
 export const talkiesCenter=[647,-916.15],talkiesRoad=[641.6,-883.3]
@@ -25,7 +25,15 @@ export function marketCollisions(p,layout,collision){
   const x=(a[0]+b[0])/2,z=(a[1]+b[1])/2,l=dist(a,b),yaw=Math.atan2(b[0]-a[0],b[1]-a[1])
   if(dist(p,[x,z])<165&&roadClear([x,z],.51))collision.box(x,grade(x,z)+.22,z,.49,.44,l,yaw)
  }
- if(layout.burialGround&&dist(p,layout.burialGround.center)<140)for(const [x,z] of layout.burialGround.graves)collision.box(x,grade(x,z)+.18,z,1.12,.36,2.18)
+ if(layout.burialGround&&dist(p,layout.burialGround.center)<210){
+  for(const [x,z] of layout.burialGround.graves)collision.box(x,grade(x,z)+.18,z,1.12,.36,2.18)
+  for(const {a,b,width,height} of cemeteryBoundaryPlan(layout.burialGround)){
+   const x=(a[0]+b[0])/2,z=(a[1]+b[1])/2
+   collision.box(x,grade(x,z)+height/2,z,width,height,dist(a,b),Math.atan2(b[0]-a[0],b[1]-a[1]))
+  }
+  const u=layout.burialGround.utilityJunction?.p
+  if(u)collision.box(u[0],grade(...u)+.65,u[1],1.15,1.0,.8)
+ }
  if(dist(p,talkiesCenter)>150)return
  collision.outline(layout.theatre.ring)
  // Preserve previous source-safe physical fence, no collision through the

@@ -14,12 +14,10 @@ export const burialGroundLandmark=burialEnhanced
 export function theatreReserved(x,z){return x>632&&x<658&&z>-933&&z<-891}
 export function burialGroundReserved(x,z,record){
  if(!record)return false
- let inside=false
- const r=record.ring
- for(let i=0,j=r.length-1;i<r.length;j=i++){
-  const a=r[i],b=r[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])inside=!inside
- }
- return inside
+ const inside=r=>{let hit=false;for(let i=0,j=r.length-1;i<r.length;j=i++){
+  const a=r[i],b=r[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])hit=!hit
+ }return hit}
+ return inside(record.ring)&&!(record.holes||[]).some(inside)
 }
 export function marketCollisions(p,layout,collision){
  if(!layout)return
@@ -41,7 +39,7 @@ export function marketEntries(scene,layout,roofRecords=layout.buildings,{high=tr
  // and materials to the nearby real polygon roofs, not the whole city.
  const roofs=roofRecords.filter(b=>b?.[2]?.[0]?.some(([x,z])=>x>290&&x<830&&z<-460&&z>-1150))
  const e=[{key:'venkateshwara-talkies',bounds:[632,658,-934,-890],build:()=>talkiesLandmark(scene,layout.theatre)}]
- if(layout.burialGround)e.push({key:'riti-burial-ground',bounds:[390,450,-1057,-995],build:()=>burialGroundLandmark(scene,layout.burialGround)})
+ if(layout.burialGround){const xs=layout.burialGround.ring.map(p=>p[0]),zs=layout.burialGround.ring.map(p=>p[1]);e.push({key:'riti-burial-ground',bounds:[Math.min(...xs),Math.max(...xs),Math.min(...zs),Math.max(...zs)],build:()=>burialGroundLandmark(scene,layout.burialGround)})}
  for(const bucket of spatialBuckets(layout.fronts.filter(f=>!f.signature),f=>f.p,96)){
   const [a,b,c,d]=bucket.bounds
   const near=roofs.filter(([,,[r]])=>r.some(([x,z])=>x>a-24&&x<b+24&&z>c-24&&z<d+24))

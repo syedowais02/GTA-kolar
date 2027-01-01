@@ -28,7 +28,7 @@ const lineDist=(p,a,b)=>{
  return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dz)
 }
 const edgeDist=(p,ring)=>Math.min(...ring.map((v,i)=>lineDist(p,v,ring[(i+1)%ring.length])))
-const safe=(p,ring,pad=.10)=>inside(p,ring)&&nearby(p).every(s=>gap(p,s)>s.w*.5+pad)
+const safe=(p,ring,pad=.10,holes=[])=>inside(p,ring)&&!holes.some(h=>inside(p,h))&&nearby(p).every(s=>gap(p,s)>s.w*.5+pad)
 function materialTexture(soil){
  const n=128,data=new Uint8Array(n*n*4)
  for(let y=0;y<n;y++)for(let x=0;x<n;x++){
@@ -73,8 +73,8 @@ function builder(){
  return {tri,quad,mesh,positions}
 }
 function gradeSoil(record){
- const m=builder(),ring=record.ring,poly=ring.map(([x,z])=>new T.Vector2(x,z))
- const triangles=T.ShapeUtils.triangulateShape(poly,[]),palette=[0xc5a278,0xb5926b,0xb19e76,0x9d8b68].map(c=>new T.Color(c)),col=new T.Color()
+ const m=builder(),ring=record.ring,holes=record.holes||[],poly=ring.map(([x,z])=>new T.Vector2(x,z)),holePoly=holes.map(h=>h.map(([x,z])=>new T.Vector2(x,z)))
+ const pts=[...ring,...holes.flat()],triangles=T.ShapeUtils.triangulateShape(poly,holePoly),palette=[0xc5a278,0xb5926b,0xb19e76,0x9d8b68].map(c=>new T.Color(c)),col=new T.Color()
  const treeRecords=record.canopy||[]
  function soilColor(p){
   const broad=noise(p[0]*.17,p[1]*.17,11),grit=noise(p[0]*.65,p[1]*.65,13)
@@ -90,13 +90,13 @@ function gradeSoil(record){
  const out=[]
  function refine(a,b,c,depth=0){
   const ab=Math.hypot(a[0]-b[0],a[1]-b[1]),bc=Math.hypot(b[0]-c[0],b[1]-c[1]),ca=Math.hypot(c[0]-a[0],c[1]-a[1]),L=Math.max(ab,bc,ca)
-  if(L<1.8||depth>=13){out.push([a,b,c]);return}
+  if(L<(record.source?.area_m2>4500?3.6:1.8)||depth>=16){out.push([a,b,c]);return}
   const mid=(v,w)=>[(v[0]+w[0])/2,(v[1]+w[1])/2]
   if(ab===L){const p=mid(a,b);refine(a,p,c,depth+1);refine(p,b,c,depth+1)}
   else if(bc===L){const p=mid(b,c);refine(b,p,a,depth+1);refine(p,c,a,depth+1)}
   else {const p=mid(c,a);refine(c,p,b,depth+1);refine(p,a,b,depth+1)}
  }
- for(const t of triangles)refine(...t.map(i=>ring[i]))
+ for(const t of triangles)refine(...t.map(i=>pts[i]))
  const p=[],rgb=[],uv=[]
  for(const t of out){
   if(!t.every(q=>nearby(q).every(s=>gap(q,s)>s.w*.5+.02)))continue
@@ -122,7 +122,7 @@ function graveFrames(record){
   // Limit every grave to the envelope and clear the carriageway, including
   // its outline. This visual detail keeps the original collider size.
   const corners=[[-w/2,-len/2],[-w/2,len/2],[w/2,len/2],[w/2,-len/2]]
-  if(!corners.every(q=>safe(plan(...q),ring,.12)))continue
+  if(!corners.every(q=>safe(plan(...q),ring,.12,record.holes)))continue
   const face=(a,b,base,top,col)=>rock.quad(P(...a,base),P(...b,base),P(...b,top),P(...a,top),col,.16,true)
   const strip=(outer,inner,base,cap)=>{
    const [a,b]=outer,[c,d]=inner
@@ -163,18 +163,18 @@ function graveFrames(record){
 }
 function groundCover(record){
  const m=builder(),ring=record.ring,xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]),xmin=Math.min(...xs),zmin=Math.min(...zs),xmax=Math.max(...xs),zmax=Math.max(...zs)
- const canopy=record.canopy||[],graves=record.graves
+ const canopy=record.canopy||[],graves=record.graves,holes=record.holes||[]
  const away=p=>!graves.some(g=>Math.abs(p[0]-g[0])<.72&&Math.abs(p[1]-g[1])<1.43)
- for(let i=0;i<950;i++){
+ for(let i=0;i<(record.source?.area_m2>4500?2000:950);i++){
   const x=xmin+(xmax-xmin)*hash(i,9,43),z=zmin+(zmax-zmin)*hash(i,16,43),p=[x,z]
-  if(!safe(p,ring,.30)||!away(p))continue
+  if(!safe(p,ring,.30,holes)||!away(p))continue
   const edge=edgeDist(p,ring),under=canopy.some(t=>Math.hypot(x-t[0],z-t[1])<(t[3]||3)*1.2),r=hash(i,29,43)
   // Dry leaf litter/grit, tufts near shaded trees and natural patch edges.
   // No artificial fence: the source does not establish a boundary wall.
   if(r<.68&&(under||edge<2.0||r<.22)){
    const size=.025+.115*hash(i,9,75),angle=hash(i,8,75)*Math.PI*2,cs=Math.cos(angle),sn=Math.sin(angle),y=grade(x,z)+.065
    const a=[x-cs*size,y,z-sn*size],b=[x+sn*size*.44,y+.007,z-cs*size*.44],c=[x+cs*size,y+.018,z+sn*size],d=[x-sn*size*.35,y+.006,z+cs*size*.35]
-   if([a,b,c,d].every(q=>safe([q[0],q[2]],ring,.2)))m.quad(a,b,c,d,[0x816b44,0x9a7b52,0x6e6345,0xb19262][i%4],.18)
+   if([a,b,c,d].every(q=>safe([q[0],q[2]],ring,.2,holes)))m.quad(a,b,c,d,[0x816b44,0x9a7b52,0x6e6345,0xb19262][i%4],.18)
   }else if((edge<3.0&&r>.79)||(under&&r>.91)){
    const y=grade(x,z)+.06
    for(let j=0;j<5;j++){
@@ -190,9 +190,42 @@ function groundCover(record){
  if(!m.positions.length)return null
  const mesh=m.mesh(new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),'Scattered grit, dry leaves and sparse low growth');mesh.receiveShadow=true;return mesh
 }
+// Border treatments follow licensed road-buffer edges only. The public
+// view does not confirm a measured boundary wall or gate, so don't add one.
+// Dry, worn low shoulder edging gives the site a legible edge from the road
+// without creating a false continuous enclosure or blocking the access lane.
+function borderEdge(record){
+ const m=builder(),ring=record.ring,holes=record.holes||[]
+ let idx=0
+ for(const [a,b] of record.edgeSegments||[]){
+  const len=Math.hypot(b[0]-a[0],b[1]-a[1]);if(len<.45)continue
+  const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len,mid=[(a[0]+b[0])/2,(a[1]+b[1])/2]
+  let nx=-dz,nz=dx
+  if(!safe([mid[0]+nx*.32,mid[1]+nz*.32],ring,.75,holes)){nx=-nx;nz=-nz}
+  const count=Math.max(1,Math.ceil(len/.85))
+  for(let j=0;j<count;j++,idx++){
+   const start=len*j/count+.014,end=len*(j+1)/count-.014
+   if(end-start<.08)continue
+   const offset=.07,thick=.29+hash(idx,12)*.06,top=.12+hash(idx,21)*.075
+   const plan=(u,v)=>[a[0]+u*dx+v*nx,a[1]+u*dz+v*nz]
+   const corners=[plan(start,offset),plan(end,offset),plan(end,offset+thick),plan(start,offset+thick)]
+   if(!corners.every(p=>safe(p,ring,.65,holes)))continue
+   const base=corners.map(p=>[p[0],grade(...p)+.025,p[1]])
+   const upper=corners.map(p=>[p[0],grade(...p)+top,p[1]])
+   const pal=[0xa6a08b,0xb0a58e,0x908b78,0xb8ae96,0xa39a85]
+   const col=pal[Math.floor(hash(idx,44)*pal.length)],dark=new T.Color(col).multiplyScalar(.72)
+   m.quad(...upper,col,.15)
+   for(let k=0;k<4;k++){const n=(k+1)%4;m.quad(base[k],base[n],upper[n],upper[k],dark,.18,true)}
+  }
+ }
+ if(!m.positions.length)return null
+ const o=m.mesh(new T.MeshLambertMaterial({vertexColors:true,map:materialTexture(false),side:T.DoubleSide}),'Indicative weathered road shoulder edging · not surveyed wall')
+ o.receiveShadow=true;return o
+}
 export function burialGroundLandmark(scene,record){
- const g=new T.Group();g.name='Muslim burial ground · improved illustrative exterior; boundary unverified'
+ const g=new T.Group();g.name='Muslim burial ground · road-and-roof aligned exterior; parcel boundary unverified'
  g.add(gradeSoil(record),...graveFrames(record))
  const cover=groundCover(record);if(cover)g.add(cover)
+ const edging=borderEdge(record);if(edging)g.add(edging)
  scene.add(g);return g
 }

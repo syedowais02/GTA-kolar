@@ -6,6 +6,7 @@ import {dist,gap,nearby} from './roads.js'
 import {modelParts} from './model-parts.js'
 import {motorcycle} from './traffic.js'
 import {spatialBuckets} from './streaming.js'
+import {marketLifeEntries} from './market-street-life.js'
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const len=(a,b)=>Math.hypot(b[0]-a[0],b[1]-a[1])
 const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]
@@ -227,6 +228,7 @@ export function marketStreetEntries(layout,roofRecords=[]){
  const entries=[]
  const edges=marketEdgePlan(layout,roofRecords)
  const p=activityPlan(layout,roofRecords,edges)
+ entries.push(...marketLifeEntries(layout,roofRecords,edges,p))
  for(const e of spatialBuckets(p.bikes.concat(p.poles),f=>f.p,96))entries.push({...e,key:'market-activity-'+e.key,loadRadius:110,keepRadius:200,build:()=>activityGeometry(e.items)})
  for(const e of spatialBuckets(edges,f=>f.p,96))entries.push({...e,key:'market-edge-'+e.key,loadRadius:180,keepRadius:285,build:()=>edgeGeometry(e.items)})
  for(const e of spatialBuckets(marketMedianPlan(layout.medianPieces||[]),f=>f.p,96))entries.push({...e,key:'market-contiguous-median-'+e.key,loadRadius:220,keepRadius:340,build:()=>mergedMedian(e.items)})

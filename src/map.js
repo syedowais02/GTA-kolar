@@ -8,6 +8,7 @@ import {sites} from './places.js'
 import {project,landColor} from './city.js'
 import {crossing} from './bridge.js'
 import {nearby,gap} from './roads.js'
+import {roadClass,roadClassLabel,pavedWidth,roadMapColor} from './road-hierarchy.js'
 import {bilalCourtRing} from './bilal.js'
 import {drainPlanRing,bridgePlanRing,bridgeCenter,drainReserved} from './bilal-drain-plan.js'
 import {bilalApartmentReserved} from './bilal-route-apartments.js'
@@ -16,6 +17,8 @@ export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,path
  buildings=buildings.concat(outer.filter(([ring])=>ring.every(pt=>Math.hypot(...pt)>500)).map(([ring])=>['osm:outer',null,[ring]]))
  const names=areas.filter(([,kind,name])=>name&&kind!=='railway').map(([,,name,[ring]])=>[name,ring[0]])
  const tracks=Object.values(rail).filter(([kind])=>kind==='rail')
+ const roadOrder={service:0,local:1,collector:2,arterial:3}
+ const mapRoads=[...roads].sort((a,b)=>roadOrder[roadClass({type:a[0]})]-roadOrder[roadClass({type:b[0]})])
  const canvas=document.querySelector('#overview'),ctx=canvas.getContext('2d')
  const info=document.querySelector('#info'),dialog=document.querySelector('dialog')
  const select=document.querySelector('#visit')
@@ -98,13 +101,13 @@ export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,path
   }
   ctx.lineWidth=1.4/scale;ctx.strokeStyle='#af9890'
   for(const [,pts] of tracks){trace(pts);ctx.stroke()}
-  for(const [,pts,width,source,id] of roads){
-   trace(pts);ctx.strokeStyle=id==='792828021'?'#b99be4':crossing.has(id)?'#f0aa47':source==='estimate'?'#678083':source==='lanes'?'#edb270':'#abefb0'
-   ctx.lineWidth=Math.max(.7/scale,width);ctx.stroke()
+  for(const [type,pts,w,source,id,name,oneway] of mapRoads){
+   const road={type,w,source,oneway};trace(pts);ctx.strokeStyle=id==='792828021'?'#b99be4':crossing.has(id)?'#f0aa47':roadMapColor(road)
+   ctx.lineWidth=Math.max(.45/scale,pavedWidth(road));ctx.stroke()
   }
   if(detail){trace(median);ctx.strokeStyle="#e2b15e";ctx.lineWidth=Math.max(1,1/scale);ctx.stroke()}
   if(detail&&marketLayout){
-   if(marketLayout.burialGround){trace(marketLayout.burialGround.ring);ctx.closePath();ctx.fillStyle='#70815d';ctx.fill();ctx.strokeStyle='#b1b99a';ctx.setLineDash([3/scale,2/scale]);ctx.lineWidth=.7/scale;ctx.stroke();ctx.setLineDash([])}
+   if(marketLayout.burialGround){ctx.beginPath();for(const ring of [marketLayout.burialGround.ring,...(marketLayout.burialGround.holes||[])]){ctx.moveTo(...ring[0]);for(const q of ring)ctx.lineTo(...q);ctx.closePath()}ctx.fillStyle='#70815d';ctx.fill('evenodd');ctx.strokeStyle='#b1b99a';ctx.setLineDash([3/scale,2/scale]);ctx.lineWidth=.7/scale;ctx.stroke();ctx.setLineDash([])}
    ctx.beginPath();for(const [a,b] of marketLayout.medianPieces){ctx.moveTo(...a);ctx.lineTo(...b)}
    ctx.strokeStyle='#d1a24b';ctx.lineWidth=Math.max(.48,1/scale);ctx.stroke()
   }
@@ -161,7 +164,7 @@ export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,path
    }
    ctx.fillStyle='#73ffe3';ctx.fill();ctx.strokeStyle='#122827';ctx.lineWidth=1.5/scale;ctx.stroke()
   }
-  info.textContent=region?'Tap a neighbourhood to see individual streets.':all?'Green = estimated canopy · Outlines = unknown height · Tap to zoom.':detail?'Tap a mint pin for its name, a gold building for height or a road for width.':'Tap an area to zoom · OSM snapshot checked 28 Dec 2026'
+  info.textContent=region?'Tap a neighbourhood to see individual streets.':all?'Green = estimated canopy · Outlines = unknown height · Tap to zoom.':detail?'Tap a mint pin for its name, a gold building for height or a road for its class and width.':'Tap an area to zoom · OSM snapshot checked 28 Dec 2026'
  }
  document.querySelector('#map').onclick=()=>{dialog.showModal();render(false)}
  document.querySelector('#radius').onclick=()=>render(false,true)
@@ -202,6 +205,6 @@ export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,path
     jump.onclick=()=>{dialog.close();visit([s.name||s.type,pt,[pt[0]+s.b[0]-s.a[0],pt[1]+s.b[1]-s.a[1]]])}
    }
   }
-  info.textContent=s&&gap(p,s)<Math.max(10,6/scale)?(s.name||s.type)+' · '+s.w+' m · '+({lanes:'estimated from lanes',OSM:'OSM width',estimate:'estimated by type',survey:'local survey'})[s.source]+' · way '+s.id+' · OSM edit '+edits[s.id]:'No nearby road'
+  info.textContent=s&&gap(p,s)<Math.max(10,6/scale)?(s.name||roadClassLabel(s))+' · '+pavedWidth(s).toFixed(1)+' m modeled paved width · '+s.w+' m source width · '+({lanes:'estimated from lanes',OSM:'OSM width',estimate:'estimated by type',survey:'local survey'})[s.source]+' · way '+s.id+' · OSM edit '+edits[s.id]:'No nearby road'
  }
 }

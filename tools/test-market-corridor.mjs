@@ -28,7 +28,9 @@ for(const {build} of marketEntries(scene,layout)){
  const obj=build();obj.traverse(o=>{if(o.isMesh){const p=o.geometry.attributes.position;assert.ok(p.array.every(Number.isFinite));tile+=(o.geometry.index?.count??p.count)/3}})
  triangles+=tile;largest=Math.max(largest,tile)
 }
-assert.ok(triangles<200000&&largest<35000)
+// Extra detail is streamed, not all resident at once: budget for the
+// independently capped 42k street-life meshes and expanded burial scene.
+assert.ok(triangles<235000&&largest<35000,`market geometry budget: ${triangles} / ${largest}`)
 const edges=marketEdgePlan(layout,layout.buildings)
 assert.ok(edges.length>550&&marketMedianPlan(layout.medianPieces).filter(p=>p.light).length>12)
 for(const f of edges)for(const p of [f.a,f.b]){

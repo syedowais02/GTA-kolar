@@ -76,12 +76,16 @@ async function start(){
  }
 
  const artPromise=loadCityArt()
+ // Local OFL Kannada font: preload alongside map assets so the first
+ // generated storefront atlases contain actual Kannada glyphs even on
+ // devices without a system Kannada font. Bounded optional wait.
+ const localFont=typeof document.fonts?.load==='function'?Promise.race([document.fonts.load('700 16px KolarKannada','ಕೋಲಾರ').catch(()=>[]),new Promise(resolve=>setTimeout(resolve,2500))]):Promise.resolve()
  const [[roads,places,features,buildings],buffer,data,pilotBuildings,pins,samples,hidden,city,eidgahCanopy,stadiumCanopy,stadiumLayout,busLayout,mountainData,mission,stadiumContext,stadiumContextCanopy,parkCanopy,detailRoofs,detailFronts,detailCanopy,antarDetail,amarapeteDetail,bilalLayout,templeLayout,mbRoadside,gangammaLayout,marketLayout]=await Promise.all([
  asset('./kolar.json'), asset('./lots.bin','arrayBuffer'),asset('./places.json'),
  asset('./pilot/buildings.json'),asset('./pilot/pins.json'),
  asset('./pilot/canopy.json'),asset('./pilot/conflicts.json'),asset('./city.json'),asset('./landmarks/eidgah-canopy.json'),asset('./landmarks/stadium-canopy.json'),asset('./landmarks/stadium-layout.json'),asset('./landmarks/ksrtc-layout.json'),asset('./mountains.json').catch(()=>null),asset('./mission1/street.json'),asset('./landmarks/stadium-context.json'),asset('./landmarks/stadium-context-canopy.json'),asset('./landmarks/kuvempu-canopy.json'),asset('./mission1/street-detail-roofs.json'),asset('./mission1/street-detail-fronts.json'),asset('./mission1/street-detail-canopy.json'),asset('./landmarks/antaragange-context.json'),asset('./landmarks/amarapete-context.json'),asset('./landmarks/bilal-layout.json'),asset('./landmarks/amarapete-temple.json'),asset('./mission1/mb-roadside.json'),asset('./landmarks/gangamma-temple.json'),asset('./landmarks/market-corridor.json')
  ])
- const art=await artPromise
+ const [art]=await Promise.all([artPromise,localFont])
  stages.assetsMs=Math.round(performance.now()-bootStart)
  phase('Indexing map data and street geometry…',57);await yieldFrame()
  // SHOP-024 has a dedicated model at the split-level entrance.

@@ -18,6 +18,18 @@ const palettes=[
  {wall:'#ddc4b7',trim:'#ac9383',dark:'#71605a',sign:'#6b4254',ink:'#fae9d7',steel:'#a3a39b'},
  {wall:'#e4dac7',trim:'#bcb5a7',dark:'#756f64',sign:'#4e5e63',ink:'#faf1dc',steel:'#777c78'}
 ]
+// Kannada category lettering gives generic bays a locally appropriate sign
+// language without inventing an operating business or claiming a current logo.
+const kannada={
+ ELECTRICALS:'ಎಲೆಕ್ಟ್ರಿಕಲ್ಸ್',MEDICALS:'ಮೆಡಿಕಲ್ಸ್',TAILORS:'ಟೈಲರ್ಸ್',
+ 'GENERAL STORE':'ಜನರಲ್ ಸ್ಟೋರ್','AUTO REPAIRS':'ವಾಹನ ರಿಪೇರಿ',HARDWARE:'ಹಾರ್ಡ್‌ವೇರ್',
+ MEALS:'ಊಟ',HOMEWARE:'ಗೃಹೋಪಯೋಗಿ ವಸ್ತುಗಳು',FINANCE:'ಫೈನಾನ್ಸ್',
+ MOBILES:'ಮೊಬೈಲ್ಸ್',MENSWEAR:'ಪುರುಷರ ಉಡುಪುಗಳು',BAKERY:'ಬೇಕರಿ',
+ ELECTRONICS:'ಎಲೆಕ್ಟ್ರಾನಿಕ್ಸ್','AUTO SERVICE':'ವಾಹನ ಸರ್ವಿಸ್',
+ JEWELLERY:'ಆಭರಣಗಳು',CLINIC:'ಕ್ಲಿನಿಕ್',FITNESS:'ಫಿಟ್ನೆಸ್',
+ GROCERIES:'ದಿನಸಿ ಅಂಗಡಿ',BANK:'ಬ್ಯಾಂಕ್',PAINTS:'ಬಣ್ಣಗಳು',
+ 'MOTORCYCLE SHOWROOM':'ದ್ವಿಚಕ್ರ ವಾಹನಗಳು'
+}
 const hex=s=>Number.parseInt(s.slice(1),16)
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v))
 const hash=s=>Array.from(String(s)).reduce((h,c)=>Math.imul(h,31)+c.charCodeAt(0)|0,1973)>>>0
@@ -46,8 +58,10 @@ function palette(f){
  const q={...palettes[(f.style??hash(f.building))%palettes.length]}
  // Public business names are preserved as plain-text identifiers.
  // Colour combinations below are illustrative where not observed.
- if(f.name==='MEDPLUS'){q.sign='#9c3834';q.ink='#f9f4e5'}
+ if(/POORVIKA/i.test(f.name)){q.wall='#e4ddd1';q.trim='#dbd1c2';q.dark='#a1998a';q.sign='#e56923';q.ink='#fff7eb'}
+ else if(f.name==='MEDPLUS'){q.sign='#9c3834';q.ink='#f9f4e5'}
  else if(f.name==='AIRTEL STORE'){q.sign='#ae4238';q.ink='#fff5e9'}
+ else if(f.name==='SATHYA'){q.wall='#bf302c';q.trim='#9d2926';q.dark='#592a2b';q.sign='#bc2428';q.ink='#fff5e7';q.steel='#a89e9a'}
  else if(f.name==='UNILET APPLIANCES'){q.sign='#295a72';q.ink='#fff5e5'}
  else if(/MOBILE|MOBILES/.test(f.name)){q.sign='#2a4862';q.ink='#faf4e7'}
  else if(f.name==='JUST BAKE'){q.sign='#5e343d';q.ink='#f9ead6'}
@@ -79,7 +93,7 @@ function drawFacade(ctx,d,W,P){
  const {f,H,floor,k,q,seed}=d,rnd=random(seed),w=f.width
  const xs=W/w,ys=P/H,Y=y=>P-y*ys
  const r=(x,y,width,height,c)=>{ctx.fillStyle=c;ctx.fillRect(x*xs,Y(y+height),width*xs,height*ys)}
- const text=(word,y,size,color,bold=true)=>{ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=(bold?'bold ':'')+Math.round(size*ys)+'px sans-serif';ctx.fillText(word,W*.5,Y(y),W*.91)}
+ const text=(word,y,size,color,bold=true)=>{ctx.fillStyle=color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=(bold?'bold ':'')+Math.max(8,Math.round(size*ys))+'px '+(/[\u0C80-\u0CFF]/.test(word)?'KolarKannada, "Noto Sans Kannada", sans-serif':'sans-serif');ctx.fillText(word,W*.5,Y(y),W*.91)}
  const gradient=(x,y,width,height,stops)=>{
   const g=ctx.createLinearGradient(0,Y(y+height),0,Y(y));for(const [s,c] of stops)g.addColorStop(s,c)
   r(x,y,width,height,g)
@@ -183,8 +197,14 @@ function drawFacade(ctx,d,W,P){
  const word=f.name==='SHUTTERED UNIT'?'':f.name||f.label
  if(word){
   const actual=f.name!==f.label
-  text(word,signY+signH*(actual?.63:.52),Math.min(.32,signH*.40),q.ink)
-  if(actual)text(f.label,signY+signH*.235,Math.min(.14,signH*.23),q.ink,false)
+  const localName=kannada[f.label]
+  if(localName){
+   text(localName,signY+signH*.72,Math.min(.19,signH*.29),q.ink)
+   text(word,signY+signH*.36,Math.min(.27,signH*.36),q.ink)
+  }else{
+   text(word,signY+signH*(actual?.63:.52),Math.min(.32,signH*.40),q.ink)
+   if(actual)text(f.label,signY+signH*.235,Math.min(.14,signH*.23),q.ink,false)
+  }
  }else r(.1,signY+.09,w-.2,signH-.18,q.wall)
  // Upper levels preserve the source top elevation. Different architectural
  // typologies are tied to building, not randomized per storefront.
@@ -192,10 +212,25 @@ function drawFacade(ctx,d,W,P){
  if(H-y0>.43){
   const seedB=hash(f.building),rB=random(seedB),remaining=H-y0
   const floors=Math.max(1,Math.round(remaining/3.0)),fh=remaining/floors
-  const glassUpper=(seedB%5===0||k==='glass'&&w>4.4||k==='food'&&w>4.5)
+  const glassUpper=(f.name==='SATHYA'||seedB%5===0||k==='glass'&&w>4.4||k==='food'&&w>4.5)
   for(let level=0;level<floors;level++){
    const bottom=y0+level*fh,top=bottom+fh,wh=Math.min(1.55,fh*.58),wy=bottom+Math.max(.38,fh*.17)
    r(0,bottom,w,.075,q.trim);r(.02,top-.085,w-.04,.085,q.trim)
+   // Building-level architectural treatment rather than a random finish
+   // per shop. Thin panel lines, masonry pilasters and ventilators.
+   const architectural=seedB%6
+   if(architectural===0||architectural===4){
+    for(const x of [.10,w-.23]){r(x,bottom,.18,fh,q.trim);r(x+.025,bottom,.035,fh,'rgba(255,255,245,.28)')}
+    for(let z=0;z<4;z++)r(.31,bottom+.18+z*.105,w-.62,.014,'rgba(114,110,94,.23)')
+   }else if(architectural===1){
+    r(.12,bottom+.13,w-.24,.22,'rgba(220,211,194,.43)')
+    for(let z=0;z<5;z++)r(.12,bottom+.16+z*.045,w-.24,.009,'rgba(91,88,73,.13)')
+   }else if(architectural===5){
+    // Small textured honeycomb-type ventilation screen on upper spandrel.
+    const xx=.15,ww=Math.min(w-.30,1.14)
+    r(xx,top-.34,ww,.20,q.trim)
+    for(let j=0;j<Math.floor(ww/.10);j++){r(xx+.04+j*.10,top-.30,.05,.04,q.dark);r(xx+.01+j*.10,top-.21,.05,.04,q.dark)}
+   }
    const nc=w>5?3:w>3?2:1,bw=w/nc
    if(glassUpper&&fh>1.4){
     r(.20,wy,w-.4,wh+.10,q.dark)
@@ -211,6 +246,23 @@ function drawFacade(ctx,d,W,P){
      r(cx-ww*.5,wy+wh*.5,ww,.04,'#8e9687')
      if(seedB%3!==1)for(let p=1;p<5;p++)r(cx-ww*.5+p*ww/5,wy,.021,wh,'#686e63')
      r(cx-ww*.5-.11,wy-.085,ww+.22,.065,q.trim)
+     // A few shop-house bays have security grilles and bracketed window
+     // shades; represent this as painted detail on unchanged roof volume.
+     if(architectural===2){r(cx-ww*.5-.13,wy+wh+.06,ww+.26,.10,'#918d7d');r(cx-ww*.5-.13,wy+wh+.01,ww+.26,.045,'rgba(50,47,42,.28)')}
+     if(architectural===3){
+      r(cx-ww*.5-.12,wy-.09,ww+.24,.06,'#5c615b')
+      r(cx-ww*.5-.12,wy+.43,ww+.24,.04,'#72766a')
+      for(let z=0;z<7;z++)r(cx-ww*.5-.10+z*(ww+.2)/6,wy-.05,.025,.50,'#62685e')
+     }
+     if(architectural===4&&j===0){
+      const acX=Math.max(.13,cx-.35),acY=wy-.36
+      if(acY>bottom+.06){
+       r(acX-.04,acY-.04,.73,.34,'rgba(50,49,43,.21)')
+       r(acX,acY,.65,.29,'#c0bfb4');r(acX+.06,acY+.045,.30,.195,'#777e77')
+       for(let z=0;z<4;z++)r(acX+.085,acY+.065+z*.04,.25,.016,'#aaa99d')
+       for(let z=0;z<4;z++)r(acX+.42,acY+.05+z*.05,.16,.018,'#8e9289')
+      }
+     }
     }
    }
    // Realistic rain streaks at lintels, gentle signs of age without
@@ -310,7 +362,7 @@ function frontageRelief(root,records,source){
   // facade, using the same source floors/centroid as the backing model.
   if(H-floor>.55){
    const remaining=H-floor-.08,levels=Math.max(1,Math.round(remaining/3.0)),fh=remaining/levels
-   const seedB=hash(f.building),glassUpper=seedB%5===0||k==='glass'&&w>4.4||k==='food'&&w>4.5
+   const seedB=hash(f.building),glassUpper=f.name==='SATHYA'||seedB%5===0||k==='glass'&&w>4.4||k==='food'&&w>4.5
    for(let lev=0;lev<levels;lev++){
     const bottom=floor+.08+lev*fh,wh=Math.min(1.55,fh*.58),wy=bottom+Math.max(.38,fh*.17)
     part(0,bottom+.015,.125,w-.055,.13,.12,trim)
@@ -335,6 +387,24 @@ function frontageRelief(root,records,source){
   part(0,H-.065,.103,w-.03,.12,.15,trim)
   // Thin wall rainwater streak pipe on select bay ends (not utility poles).
   if((seed%5)===0&&H>4.5)part(w*.5-.12,H*.54,.118,.048,H-.34,.055,0x777d74)
+  // Sparse original switch boxes, conduit and external AC units sit on
+  // the existing facade envelope. They are attached to clear bays only and
+  // are illustrative fixtures, not a survey of utility installations.
+  if(seed%4===0&&f.projection_clear){
+   const u=w*.5-.27
+   if(part(u,1.36,.155,.27,.35,.13,0x858779)){
+    part(u,1.4,.230,.17,.15,.025,0x455452)
+    part(u,1.71,.132,.034,.38,.046,0x777c70)
+   }
+  }
+  if(seed%7===0&&H-floor>2.1&&f.projection_clear){
+   const u=-w*.25,y=floor+.55
+   if(part(u,y,.28,.63,.32,.34,0xc4c2b7)){
+    part(u-.13,y,.458,.29,.22,.026,0x7c8179)
+    for(let j=0;j<4;j++)part(u-.13,y-.08+j*.05,.48,.27,.017,.02,0xafb1a5)
+    part(u,y-.22,.19,.54,.065,.18,0x838378)
+   }
+  }
   // Physical canopies are actual-looking modest corrugated shop shades.
   // Only records with clearance allow projects over the source edge.
   if(f.awning&&f.projection_clear&&k!=='glass'){

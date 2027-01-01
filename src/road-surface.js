@@ -1,10 +1,11 @@
 import * as T from 'three'
 import {grade} from './antaragange.js'
 import {gap,dist,mix} from './roads.js'
+import {roadClass,pavedWidth,roadPalette} from './road-hierarchy.js'
 
-// Render-only road cross sections. All travel widths and centreline vertices
-// come from the existing road graph. Shoulder/curb treatments are illustrative,
-// not survey measurements, and never modify navigation.
+// Render-only road cross sections. Travel widths and centreline vertices
+// remain in the existing road graph. Estimated paved widths make the hierarchy
+// visible without extending outside the old road/shoulder footprint or altering navigation.
 const antar=new Set(['495847903','495847904','495847905','795920999','795921000','792828022','40006691'])
 const bazaar=new Set(['72102109','133638065','133639078','792510366','795931586'])
 const atBazaar=(s,p)=>bazaar.has(s.id)&&p[0]>295&&p[0]<850&&p[1]<-430&&p[1]>-1270
@@ -92,14 +93,14 @@ export function buildRoadSurface(segments,allSegments=segments,{photo=false}={})
  for(const k of nodes.keys()){
   const node=nodes.get(k)
   if(node.arms.length<2)continue
-  const widest=Math.max(...node.arms.map(s=>s.w))
+  const widest=Math.max(...node.arms.map(pavedWidth))
   // On sharp corners or narrow streets use a cap no farther than a
   // single carriageway width. Short mapped segments keep their centres.
   cuts.set(k,Math.min(3.0,widest*.55))
  }
  for(const s of segments){
   if(!(s.length>.025&&s.w>0))continue
-  const start=nodes.get(key(s.a)),end=nodes.get(key(s.b)),half=s.w/2
+  const start=nodes.get(key(s.a)),end=nodes.get(key(s.b)),sourceHalf=s.w/2,half=pavedWidth(s)/2
   const unit=direction(s),normal=[unit[1],-unit[0]]
   const trim=n=>Math.min(n||0,s.length*.28)
   const from=start.arms.length===1?-.14:trim(cuts.get(key(s.a))),to=end.arms.length===1?s.length+.14:s.length-trim(cuts.get(key(s.b)))
@@ -112,24 +113,18 @@ export function buildRoadSurface(segments,allSegments=segments,{photo=false}={})
    const crown=.018*clamp(Math.min(d-from,to-d)/1.5,0,1)
    // The road edge's last strip is dust-coloured but remains asphalt.
    const edgeWidth=Math.min(.29,half*.23),offsets=[-half,-half+edgeWidth,-half*.57,0,half*.57,half-edgeWidth,half]
-   const palette=atMarket(s,mid)
-    ? [0xb1a495,0x9f988b,0x96958f,0x9b9890,0x96958f,0xa19b90,0xb0a497].map(c=>new T.Color(c))
-    : photo?[colours.edge,colours.inner,colours.core,colours.inner,colours.core,colours.inner,colours.edge]:atBazaar(s,mid)
-    ? [0xa8957f,0x9c8977,0x8f8275,0x958477,0x8f8275,0x9c8977,0xa8957f].map(c=>new T.Color(c))
-    : antar.has(s.id)
-    ? [0x9f8d7b,0x8c8177,0x777370,0x827971,0x777370,0x8c8177,0x9f8d7b].map(c=>new T.Color(c))
-    : [colours.edge,colours.inner,colours.core,colours.inner,colours.core,colours.inner,colours.edge]
+   const palette=roadPalette(s).map(c=>new T.Color(c))
    const top=offsets.map((offset,i)=>{
     const pt=shift(mid,normal,offset)
-    const capColour=dist(pt,[0,0])<41?colours.inner:((j===0&&from>0)||(j===n&&to<s.length))?colours.inner:palette[i]
+    const capColour=dist(pt,[0,0])<41?colours.inner:palette[i]
     return vertex(pt,roadLevel+crown*(1-Math.abs(offset)/half),capColour)
    })
    const edges=[]
    for(const k of [-1,1]){
-    const curb=style.curbSide===k,off=k*(half+style.shoulder)
+    const curb=style.curbSide===k,off=k*(sourceHalf+style.shoulder)
     const edge=shift(mid,normal,off)
     const paved=clamp((38-dist(mid,[0,0]))/6,0,1)
-    const color=atMarket(s,mid)?new T.Color(0xb9a69a):colours.dirt.clone().lerp(colours.inner,paved)
+    const color=roadClass(s)==='arterial'?new T.Color(0x9c9183).lerp(colours.inner,paved):colours.dirt.clone().lerp(colours.inner,paved)
     const outer=shift(mid,normal,off+k*(curb?style.verge:0))
     edges.push({inner:vertex(shift(mid,normal,k*half),roadLevel-.012,paved===1?colours.inner:colours.edge),
      edge:vertex(edge,-.012+.035*paved,color),
@@ -181,7 +176,8 @@ export function buildRoadSurface(segments,allSegments=segments,{photo=false}={})
  for(const n of nodes.values())if(n.arms.length>1){
   const paved=clamp((38-dist(n.p,[0,0]))/6,0,1)
   fillCap(shoulders,n.shoulders.concat([n.p]),-.012+.035*paved,colours.dirt.clone().lerp(colours.inner,paved))
-  fillCap(asphalt,n.asphalt.concat([n.p]),roadLevel,colours.inner)
+  const dominant=[...n.arms].sort((a,b)=>pavedWidth(b)-pavedWidth(a))[0]
+  fillCap(asphalt,n.asphalt.concat([n.p]),roadLevel,dist(n.p,[0,0])<41?colours.inner:new T.Color(roadPalette(dominant)[3]))
  }
  // The OSM roundabout is a closed centreline, not a narrow floating
  // ring of black boxes. Fill the interior up to the existing fenced

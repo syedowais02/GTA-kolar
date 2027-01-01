@@ -166,3 +166,30 @@ tenant. No fabricated building footprints were added.
 The data remains local and original geometry/texture generation is
 streamed. The preview is a CPU render of the actual scene meshes under
 daylight; it is not a photo, a concept image, or a GPU benchmark.
+
+### Jan 1 bus-stand business corroboration
+
+[Poorvika's own store page](https://www.poorvika.com/stores/kolar/kolar/bkol)
+places its Kolar branch across from KSRTC. A public May 2023 exterior photo
+shows an orange and white ground-floor glass storefront with neighbouring
+phone retail and shade. The public place at 13.1372125,78.1299007 is about
+0.7m from the existing visible source facade [369.86,-557.7], independently
+near the archived Overture electronics point [371.13,-557.4]. The named
+facade is therefore updated within the existing source roof, without
+claiming exact tenancy edges, upper-floor use, or copying the photo.
+
+[Current Sathya official branch](https://locations.sathya.store/sathya-agencies-kolar-kolar)
+confirms the showroom opposite Honda, and the current public place record
+at 13.1401035,78.1312026 displays a broad red-panel, two-level glazed
+facade. Older Unilet reviews and Jan 2023 imagery correspond to this site.
+The model now uses one coherent electronics frontage spanning its three
+former generic bays within the same archived roof instead of a fictional
+restaurant/hardware split. Exact tenant unit boundaries and interior layouts
+remain unverified.
+
+The Jan 1 revision supersedes the earlier 98 illustrative-grave patch.
+The [separate cemetery evidence](burial-ground-evidence.md) documents the
+larger indicative road-aligned extent, historical canopy, representative
+anonymous grave surrounds and low border detail. Exact compound wall/gate
+locations are not confirmed. The [road hierarchy](road-hierarchy.md) and
+[street life](market-street-life.md) notes describe the added street work.

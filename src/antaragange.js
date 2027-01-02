@@ -1,5 +1,7 @@
 import * as T from 'three'
 import {createStreamer} from './streaming.js'
+import {hillBounds,hillOffset} from './hill-plan.js'
+import {hillGroundMaterial,colorHillGround} from './hill-ground.js'
 import {terrainBase,terrainBounds} from './mb-terrain.js'
 import {campusOffset,campusBounds} from './campus-terrain.js'
 import {eastTerrainOffset,eastTerrainRegions} from './east-terrain.js'
@@ -20,7 +22,7 @@ export function planDescent(driver){
  driver.end=lowerRoad
 }
 export const slopeBounds=terrainBounds
-export const slopeRegions=[terrainBounds,campusBounds,...eastTerrainRegions]
+export const slopeRegions=[terrainBounds,campusBounds,...eastTerrainRegions,hillBounds]
 function ease(t){
  const u=Math.min(1,Math.max(0,t))
  return u*u*(3-2*u)
@@ -38,10 +40,11 @@ export function splitLevelOffset(x,z){
  const lower=drop*ease((west-4)/14)+trench*ease((west-6)/4)*(1-ease((west-25)/24))
  return -lower*ease((x-64)/95)*(1-ease((north-10.7)/3.2))||0
 }
-export function grade(x,z){return terrainBase(x,z)+splitLevelOffset(x,z)+campusOffset(x,z)+eastTerrainOffset(x,z)}
+export function grade(x,z){return terrainBase(x,z)+splitLevelOffset(x,z)+campusOffset(x,z)+eastTerrainOffset(x,z)+hillOffset(x,z)}
 export function visualGround(x,z){return grade(x,z)+drainGroundOffset(x,z)}
 export function slopeGround(scene,material,{streamed=false}={}){
- function mesh(a,b,c,d,nx,nz){
+ const hillMaterial=hillGroundMaterial()
+ function mesh(a,b,c,d,nx,nz,hill=false){
   const g=new T.PlaneGeometry(b-a,d-c,nx,nz)
   g.rotateX(-Math.PI/2).translate((a+b)/2,0,(c+d)/2)
   const pos=g.attributes.position
@@ -54,14 +57,15 @@ export function slopeGround(scene,material,{streamed=false}={}){
    v.set(visualGround(x-h,z)-visualGround(x+h,z),2*h,visualGround(x,z-h)-visualGround(x,z+h)).normalize()
    normals.setXYZ(i,v.x,v.y,v.z)
   }}
-  const surface=new T.Mesh(g,material);surface.receiveShadow=true;return surface
+  const surface=new T.Mesh(hill?colorHillGround(g):g,hill?hillMaterial:material);if(hill)surface.userData.antaragangeHill=true;surface.receiveShadow=true;return surface
  }
- if(!streamed){for(const [a,b,c,d] of slopeRegions)scene.add(mesh(a,b,c,d,Math.ceil((b-a)/2.5),Math.ceil((d-c)/2.5)));return}
+ if(!streamed){for(const [a,b,c,d] of slopeRegions)scene.add(mesh(a,b,c,d,Math.ceil((b-a)/(a===hillBounds[0]?4:2.5)),Math.ceil((d-c)/(a===hillBounds[0]?4:2.5)),a===hillBounds[0]));return}
  const entries=[]
  for(const [i,[a,b,c,d]] of slopeRegions.entries()){
-  const nx=Math.ceil((b-a)/2.5),nz=Math.ceil((d-c)/2.5),sx=(b-a)/nx,sz=(d-c)/nz
-  for(let u=0;u<nx;u+=48)for(let v=0;v<nz;v+=48){
-   const w=Math.min(48,nx-u),h=Math.min(48,nz-v),l=a+u*sx,r=a+(u+w)*sx,t=c+v*sz,k=c+(v+h)*sz
+  const hill=a===hillBounds[0],spacing=hill?4:2.5,tile=hill?30:48
+  const nx=Math.ceil((b-a)/spacing),nz=Math.ceil((d-c)/spacing),sx=(b-a)/nx,sz=(d-c)/nz
+  for(let u=0;u<nx;u+=tile)for(let v=0;v<nz;v+=tile){
+   const w=Math.min(tile,nx-u),h=Math.min(tile,nz-v),l=a+u*sx,r=a+(u+w)*sx,t=c+v*sz,k=c+(v+h)*sz
    // Finer triangles along the steep embankment prevent soil crossing
    // the service road. Limit extra geometry to the affected tiles.
    const bank=i===0&&r>175&&l<260&&k> -430&&t< -260
@@ -72,7 +76,7 @@ export function slopeGround(scene,material,{streamed=false}={}){
    for(let j=0;j<parts;j++)for(let q=0;q<parts;q++){
     const x0=l+j*(r-l)/parts,x1=l+(j+1)*(r-l)/parts
     const z0=t+q*(k-t)/parts,z1=t+(q+1)*(k-t)/parts
-    entries.push({key:[i,u,v,j,q].join(),bounds:[x0,x1,z0,z1],build:()=>mesh(x0,x1,z0,z1,w,h)})
+    entries.push({key:[i,u,v,j,q].join(),bounds:[x0,x1,z0,z1],build:()=>mesh(x0,x1,z0,z1,w,h,hill)})
    }
   }
  }

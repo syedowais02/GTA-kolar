@@ -1,3 +1,4 @@
+import {hillBase,hillViews} from './hill-plan.js'
 import {tmSpec,tmLift,tmBridgeIds} from './tamaka-plan.js'
 import {bpSpec,bpLift,bpBridgeIds} from './bangarpet-plan.js'
 import {apmcBuildings} from './apmc-market.js'
@@ -95,10 +96,10 @@ async function start(){
  // generated storefront atlases contain actual Kannada glyphs even on
  // devices without a system Kannada font. Bounded optional wait.
  const localFont=typeof document.fonts?.load==='function'?Promise.race([document.fonts.load('700 16px KolarKannada','ಕೋಲಾರ').catch(()=>[]),new Promise(resolve=>setTimeout(resolve,2500))]):Promise.resolve()
- const [[roads,places,features,buildings],buffer,data,pilotBuildings,pins,samples,hidden,city,eidgahCanopy,stadiumCanopy,stadiumLayout,busLayout,mountainData,mission,stadiumContext,stadiumContextCanopy,parkCanopy,detailRoofs,detailFronts,detailCanopy,antarDetail,amarapeteDetail,bilalLayout,templeLayout,mbRoadside,gangammaLayout,marketLayout,quartersLayout,bmsLayout,churchLayout,miniVidhanaLayout,baldwinLayout,rangaLayout,mekkeLayout,oldStandLayout,heritageLayout,nh75Layout,apmcLayout,bangarpetLayout,tamakaLayout]=await Promise.all([
+ const [[roads,places,features,buildings],buffer,data,pilotBuildings,pins,samples,hidden,city,eidgahCanopy,stadiumCanopy,stadiumLayout,busLayout,mountainData,mission,stadiumContext,stadiumContextCanopy,parkCanopy,detailRoofs,detailFronts,detailCanopy,antarDetail,amarapeteDetail,bilalLayout,templeLayout,mbRoadside,gangammaLayout,marketLayout,quartersLayout,bmsLayout,churchLayout,miniVidhanaLayout,baldwinLayout,rangaLayout,mekkeLayout,oldStandLayout,heritageLayout,nh75Layout,apmcLayout,bangarpetLayout,tamakaLayout,hillLayout]=await Promise.all([
  asset('./kolar.json'), asset('./lots.bin','arrayBuffer'),asset('./places.json'),
  asset('./pilot/buildings.json'),asset('./pilot/pins.json'),
- asset('./pilot/canopy.json'),asset('./pilot/conflicts.json'),asset('./city.json'),asset('./landmarks/eidgah-canopy.json'),asset('./landmarks/stadium-canopy.json'),asset('./landmarks/stadium-layout.json'),asset('./landmarks/ksrtc-layout.json'),asset('./mountains.json').catch(()=>null),asset('./mission1/street.json'),asset('./landmarks/stadium-context.json'),asset('./landmarks/stadium-context-canopy.json'),asset('./landmarks/kuvempu-canopy.json'),asset('./mission1/street-detail-roofs.json'),asset('./mission1/street-detail-fronts.json'),asset('./mission1/street-detail-canopy.json'),asset('./landmarks/antaragange-context.json'),asset('./landmarks/amarapete-context.json'),asset('./landmarks/bilal-layout.json'),asset('./landmarks/amarapete-temple.json'),asset('./mission1/mb-roadside.json'),asset('./landmarks/gangamma-temple.json'),asset('./landmarks/market-corridor.json'),asset('./landmarks/police-quarters.json'),asset('./landmarks/bms-school.json'),asset('./landmarks/immaculate-church.json'),asset('./landmarks/mini-vidhana.json'),asset('./landmarks/baldwin-school.json'),asset('./landmarks/rangamandira.json'),asset('./landmarks/mekke-context.json'),asset('./landmarks/old-bus-stand.json'),asset('./landmarks/heritage-temples.json'),asset('./landmarks/nh75-context.json'),asset('./landmarks/apmc-market.json'),asset('./landmarks/bangarpet-highway.json'),asset('./landmarks/tamaka-highway.json')
+ asset('./pilot/canopy.json'),asset('./pilot/conflicts.json'),asset('./city.json'),asset('./landmarks/eidgah-canopy.json'),asset('./landmarks/stadium-canopy.json'),asset('./landmarks/stadium-layout.json'),asset('./landmarks/ksrtc-layout.json'),asset('./mountains.json').catch(()=>null),asset('./mission1/street.json'),asset('./landmarks/stadium-context.json'),asset('./landmarks/stadium-context-canopy.json'),asset('./landmarks/kuvempu-canopy.json'),asset('./mission1/street-detail-roofs.json'),asset('./mission1/street-detail-fronts.json'),asset('./mission1/street-detail-canopy.json'),asset('./landmarks/antaragange-context.json'),asset('./landmarks/amarapete-context.json'),asset('./landmarks/bilal-layout.json'),asset('./landmarks/amarapete-temple.json'),asset('./mission1/mb-roadside.json'),asset('./landmarks/gangamma-temple.json'),asset('./landmarks/market-corridor.json'),asset('./landmarks/police-quarters.json'),asset('./landmarks/bms-school.json'),asset('./landmarks/immaculate-church.json'),asset('./landmarks/mini-vidhana.json'),asset('./landmarks/baldwin-school.json'),asset('./landmarks/rangamandira.json'),asset('./landmarks/mekke-context.json'),asset('./landmarks/old-bus-stand.json'),asset('./landmarks/heritage-temples.json'),asset('./landmarks/nh75-context.json'),asset('./landmarks/apmc-market.json'),asset('./landmarks/bangarpet-highway.json'),asset('./landmarks/tamaka-highway.json'),asset('./landmarks/antaragange-hill.json')
  ])
  const [art]=await Promise.all([artPromise,localFont])
  stages.assetsMs=Math.round(performance.now()-bootStart)
@@ -111,7 +112,7 @@ async function start(){
  mission.antar={...antarDetail,median:[],billboards:[],tileScale:.5}
  const customRear=new Set(gangammaLayout.jamia?.rearSections?.map(r=>r.id)||[])
  const quartersIds=new Set(quartersLayout.sourceIds||[])
- mission.policeQuarters=quartersLayout;mission.bms=bmsLayout;mission.immaculateChurch=churchLayout;mission.oldStand=oldStandLayout;mission.mekke=mekkeLayout;mission.mekke.styles=mekkeStyles(mekkeLayout);mission.rangamandira=rangaLayout;mission.baldwin=baldwinLayout;mission.miniVidhana=miniVidhanaLayout;mission.heritage=heritageLayout;mission.nh75=nh75Layout;mission.apmc=apmcLayout;mission.bangarpet=bangarpetLayout;mission.tamaka=tamakaLayout
+ mission.policeQuarters=quartersLayout;mission.bms=bmsLayout;mission.immaculateChurch=churchLayout;mission.oldStand=oldStandLayout;mission.mekke=mekkeLayout;mission.mekke.styles=mekkeStyles(mekkeLayout);mission.rangamandira=rangaLayout;mission.baldwin=baldwinLayout;mission.miniVidhana=miniVidhanaLayout;mission.heritage=heritageLayout;mission.nh75=nh75Layout;mission.apmc=apmcLayout;mission.bangarpet=bangarpetLayout;mission.tamaka=tamakaLayout;mission.hill=hillLayout
  const bmsIds=new Set(bmsLayout.sourceIds),churchIds=new Set(churchLayout.sourceIds),oldStandIds=new Set(oldStandLayout.sourceIds),mekkeIds=new Set(mekkeLayout.sourceIds),rangaIds=new Set(rangaLayout.sourceIds),baldwinIds=new Set(baldwinLayout.sourceIds),miniVidhanaIds=new Set(miniVidhanaLayout.sourceIds)
  mission.bilalRoute=amarapeteDetail.bilalRoute||null
  mission.bilalApartment=amarapeteDetail.bilalApartment||null
@@ -128,10 +129,10 @@ async function start(){
  mission.amara.fronts=mission.amara.fronts.filter(f=>!marketRoofIds.has(f.building))
  mission.market={...marketLayout,styles:marketLayout.styles,pavedAprons:true}
 
- const replaced=new Set([...antarDetail.replaceOuter,...amarapeteDetail.replaceOuter,...bilalLayout.replaceOuter,...gangammaLayout.replaceOuter,...marketLayout.replaceOuter,...quartersLayout.replaceOuter,...bmsLayout.replaceOuter,...churchLayout.replaceOuter,...oldStandLayout.replaceOuter,...mekkeLayout.replaceOuter,...rangaLayout.replaceOuter,...baldwinLayout.replaceOuter,...miniVidhanaLayout.replaceOuter,...heritageLayout.replaceOuter,...nh75Layout.replaceOuter,...apmcLayout.replaceOuter,...bangarpetLayout.replaceOuter,...tamakaLayout.replaceOuter,...(mission.bilalRoute?.replaceOuter||[]),...(mission.bilalApartment?.replaceOuter||[])])
+ const replaced=new Set([...antarDetail.replaceOuter,...amarapeteDetail.replaceOuter,...bilalLayout.replaceOuter,...gangammaLayout.replaceOuter,...marketLayout.replaceOuter,...quartersLayout.replaceOuter,...bmsLayout.replaceOuter,...churchLayout.replaceOuter,...oldStandLayout.replaceOuter,...mekkeLayout.replaceOuter,...rangaLayout.replaceOuter,...baldwinLayout.replaceOuter,...miniVidhanaLayout.replaceOuter,...heritageLayout.replaceOuter,...nh75Layout.replaceOuter,...apmcLayout.replaceOuter,...bangarpetLayout.replaceOuter,...tamakaLayout.replaceOuter,...hillLayout.replaceOuter,...(mission.bilalRoute?.replaceOuter||[]),...(mission.bilalApartment?.replaceOuter||[])])
  const outerBuildings=buildings.filter((_,i)=>!replaced.has(i))
  const bilalBuildings=bilalContextRoofs(bilalLayout).filter(isGenericRoof).map(([id,h,r])=>[id,bilalLayout.renderOverrides?.[id]?.height_m??h,r]).concat((bilalLayout.visuallyCorroborated||[]).filter(b=>!apartmentReplacements.has(b.id)).map(b=>[b.id,b.render_height_m,[b.ring]]))
- const streetBuildings=yardBuildings(pilotBuildings.concat(mission.buildings,stadiumContextBuildings(stadiumContext),antarDetail.buildings,amaraBuildings,bilalBuildings,(gangammaLayout.context||[]).filter(isGenericRoof),routeReview,marketLayout.buildings,bmsLayout.context,baldwinLayout.context,mekkeBuildings(mekkeLayout),heritageLayout.context,nh75Layout.context,apmcLayout.context,bangarpetLayout.context,tamakaLayout.context,oldStandLayout.context.filter(b=>!mekkeIds.has(b[0])&&!quartersIds.has(b[0])&&!baldwinIds.has(b[0])&&!rangaIds.has(b[0])&&!miniVidhanaIds.has(b[0]))))
+ const streetBuildings=yardBuildings(pilotBuildings.concat(mission.buildings,stadiumContextBuildings(stadiumContext),antarDetail.buildings,amaraBuildings,bilalBuildings,(gangammaLayout.context||[]).filter(isGenericRoof),routeReview,marketLayout.buildings,bmsLayout.context,baldwinLayout.context,mekkeBuildings(mekkeLayout),heritageLayout.context,nh75Layout.context,apmcLayout.context,bangarpetLayout.context,tamakaLayout.context,hillLayout.context,oldStandLayout.context.filter(b=>!mekkeIds.has(b[0])&&!quartersIds.has(b[0])&&!baldwinIds.has(b[0])&&!rangaIds.has(b[0])&&!miniVidhanaIds.has(b[0]))))
  init(roads)
  const conflicts=new Set(hidden),canopy=samples.filter((sample,i)=>!conflicts.has(i)&&yardCanopy(sample)).concat(eidgahCanopy,stadiumCanopy.filter(p=>!onStadiumHardscape(p)),stadiumContextCanopy.filter(p=>!onStadiumHardscape(p,.5)),parkCanopy,detailCanopy,antarDetail.canopy,amarapeteDetail.canopy,bilalLayout.canopy)
  phase('Preparing your starting neighbourhood…',70);await yieldFrame()
@@ -190,6 +191,7 @@ async function start(){
  landmarkMapBuildings.push([marketLayout.theatre.id,marketLayout.theatre.sourceHeight,[marketLayout.theatre.ring]])
  setupMap(roads,features,streetBuildings.concat(landmarkMapBuildings),pins,canopy,city,data,outerBuildings,()=>d,([name,p,target])=>{
   d=new Driver();d.p=p;d.r=Math.atan2(p[0]-target[0],p[1]-target[1])
+  if(hillViews[name]){d.p=hillBase;d.height=grade(...hillBase);d.r=Math.atan2(hillBase[0]+2312.3,hillBase[1]+1021.7);d.site={name,p:hillBase,scenic:hillViews[name]};el('roam').click();return}
   if(p===fork||p===signalTurn){
    d.height=elevation(p);planDescent(d);waiting=false
    el('mode').hidden=false;el('panel').hidden=true
@@ -229,6 +231,7 @@ async function start(){
  }
  function move(dt){
  if(waiting||document.querySelector('dialog').open)return
+ if(d.site?.scenic){if(!(keys.go||keys.back||keys.left||keys.right))return;const parked=new Driver();parked.p=d.p;parked.height=d.height;parked.r=d.r;parked.assist=false;d=parked}
  while(dt>1e-7){
  if(d.site?.heading!=null&&(keys.go||keys.back)){
   const error=d.site.heading-d.r
@@ -249,7 +252,8 @@ async function start(){
  function map(){
  const {p,r,path}=d
  el('mode').textContent=d.assist?'Assisted':'Manual'
- if(!waiting&&!d.goal){
+ if(d.site?.scenic)el('task').textContent='Antaragange · View only · Drive to return to auto'
+ else if(!waiting&&!d.goal){
   let closest,meters=Infinity
   for(const s of d.roads()){
    const m=gap(p,s)

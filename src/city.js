@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {inside} from './places.js'
 import {mix} from './roads.js'
+import {hillBounds} from './hill-plan.js'
 import {grade} from './antaragange.js'
 
 const grass={park:0x89a65c,stadium:0x91ad60,pitch:0x9eaf69,playground:0xabb870,farmland:0xb4b969,scrub:0x999c5f}
@@ -17,9 +18,26 @@ export function districts(scene,areas){
   const indices=T.ShapeUtils.triangulateShape(outer,holes),points=outer.concat(...holes)
   const color=new T.Color(grass[kind]||paving[kind]||0xcbbba2)
   // The graded ground and station apron supply these surfaces.
-  if(!['496076047','496076059'].includes(id))for(const tri of indices)for(const i of tri){
-   positions.push(points[i].x,grade(points[i].x,points[i].y)-.012,points[i].y)
-   colors.push(color.r,color.g,color.b)
+  // Clip only the bounded hill terrain replacement; preserve the original
+  // land-use surface outside it (including the large scrub polygon).
+  const [x0,x1,z0,z1]=hillBounds
+  const clip=(ring,axis,bound,below)=>{
+   const out=[];for(let i=0;i<ring.length;i++){
+    const a=ring[i],b=ring[(i+1)%ring.length],av=a[axis],bv=b[axis],insideA=below?av<=bound:av>=bound,insideB=below?bv<=bound:bv>=bound
+    if(insideA)out.push(a)
+    if(insideA!==insideB){const t=(bound-av)/(bv-av);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}
+   }return out
+  }
+  if(!['496076047','496076059'].includes(id))for(const tri of indices){
+   const r=tri.map(i=>[points[i].x,points[i].y]),xs=r.map(p=>p[0]),zs=r.map(p=>p[1])
+   let pieces=[r]
+   if(Math.max(...xs)>x0&&Math.min(...xs)<x1&&Math.max(...zs)>z0&&Math.min(...zs)<z1){
+    const middle=clip(clip(r,0,x0,false),0,x1,true)
+    pieces=[clip(r,0,x0,true),clip(r,0,x1,false),clip(middle,1,z0,true),clip(middle,1,z1,false)]
+   }
+   for(const q of pieces)for(let i=1;i<q.length-1;i++)for(const [x,z] of [q[0],q[i],q[i+1]]){
+    positions.push(x,grade(x,z)-.012,z);colors.push(color.r,color.g,color.b)
+   }
   }
   const bounds=new T.Box2().setFromPoints(outer)
   limits.push({kind,rings,bounds})

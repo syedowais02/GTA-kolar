@@ -1,6 +1,7 @@
 // Geographically sourced Antaragange skyline. No physical colliders or road grades.
 // Data: Copernicus DEM GLO-30, see public/mountains.json + docs/mountains.md.
 import * as T from 'three'
+import {hillOffset} from './hill-plan.js'
 import {terrainBase} from './mb-terrain.js'
 import {campusOffset} from './campus-terrain.js'
 import {eastTerrainOffset} from './east-terrain.js'
@@ -122,14 +123,15 @@ export function mountains(scene,data){
  return cam=>{
   const {x,y,z}=cam.position
   // Near-ground panorama only; an elevated overview is not the driving view.
-  distant.mesh.visible=closer.mesh.visible=y<35
-  if(y>=35)return
+  const hill=hillOffset(x,z)>2
+  distant.mesh.visible=closer.mesh.visible=y<35||hill
+  if(y>=35&&!hill)return
   // Camera-centred backdrop, not physical geometry in the playable city.
   // Recompute as the driver moves so the measured angular outline shifts.
   if(Math.hypot(x-px,z-pz)>15||Math.abs(y-py)>1.5){
    // The backdrop already samples the DSM beneath the camera. Remove
    // the playable low-frequency DEM component to avoid double counting.
-   const {near,far}=mountainHorizon(grid,x,z,y-terrainBase(x,z)-campusOffset(x,z)-eastTerrainOffset(x,z))
+   const {near,far}=mountainHorizon(grid,x,z,y-terrainBase(x,z)-campusOffset(x,z)-eastTerrainOffset(x,z)-hillOffset(x,z))
    distant.draw(far);closer.draw(near);px=x;pz=z;py=y
   }
   distant.mesh.position.copy(cam.position)

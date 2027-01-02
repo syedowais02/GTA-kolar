@@ -1,3 +1,4 @@
+import {hillBase,hillApproach,hillGate,hillViews,hillViewName,hillStepViewName,hillLookName} from './hill-plan.js'
 import {talkiesRoad,talkiesCenter,burialCenter,burialRoad} from './market-corridor.js'
 import {gangammaCenter,gangammaRoad} from './gangamma-temple.js'
 import {jamiaCenter,jamiaRoad} from './jamia-barline.js'
@@ -20,6 +21,9 @@ import {parkRoadView,parkView,schoolRoadView,schoolPoint} from './kuvempu-park.j
 // Each viewpoint starts on a mapped road and looks towards the named site.
 export const sites=[
  ['Clock Tower',[-29.6,9.1],[0,0]],
+ ['Antaragange · hill approach',hillApproach,[-2233.3,-955.2]],
+ ['Antaragange · base entrance',hillBase,hillGate],
+ ...[hillStepViewName,hillViewName,hillLookName].map(name=>[name,hillBase,hillViews[name].position]),
  ['NH75 · APMC eastbound approach',[-1655.7,831.4],[-1597.7,801.7]],
  ['NH75 · APMC westbound approach',[-1647.6,840.7],[-1709.1,868.2]],
  ['NH75 · viaduct deck',[-1426.3,700.95],[-1389.4,681.9]],

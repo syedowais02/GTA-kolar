@@ -1,3 +1,4 @@
+import {hillPedestrianOnly} from './hill-plan.js'
 import {blocked} from './clearance.js'
 import {prayerLane} from './passage.js'
 import {rise,elevation} from './bridge.js'
@@ -107,6 +108,7 @@ export class Driver {
    if(Math.abs(x)+Math.abs(z)<1e-7)return false
    const q=[this.p[0]+x,this.p[1]+z]
    const onRoad=roads.some(s=>gap(q,s)<s.w/2)
+   if(!onRoad&&hillPedestrianOnly(q))return false
    const h=elevation(q,this.height)
    if(Math.abs(h-this.height)>.6||blocked(q,h,onRoad))return false
    const distance=Math.hypot(x,z)

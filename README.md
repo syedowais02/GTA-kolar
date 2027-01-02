@@ -109,3 +109,5 @@ The Kolar APMC produce-market revision is documented in [docs/apmc-market.md](do
 - [NH75–Bangarpet Road crossing and railway overbridge](docs/bangarpet-highway.md): source-mapped layered carriageways, slip roads and context.
 
 - [NH75 Tamaka / SH96 underpass](docs/tamaka-highway.md): sourced four-lane junction, industrial frontage and existing ground-level approach.
+
+- [Antaragange hill, approach and public exterior](docs/antaragange-hill.md): source DSM and land-cover, pedestrian steps and separate view-only cameras.

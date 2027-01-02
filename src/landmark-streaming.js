@@ -1,3 +1,4 @@
+import {heritageEntries} from './heritage-temples.js'
 import {oldStandEntries} from './old-bus-stand.js'
 import {mekkeEntries} from './mekke-context.js'
 import {rangaEntries} from './rangamandira.js'
@@ -48,6 +49,7 @@ export function landmarkStreaming(scene,stadiumLayout,busLayout,mission,textures
  if(mission.rangamandira)entries.push(...rangaEntries(mission.rangamandira,{high}))
  if(mission.baldwin)entries.push(...baldwinEntries(mission.baldwin,{high}))
  if(mission.miniVidhana)entries.push(...miniVidhanaEntries(mission.miniVidhana,{high}))
+ if(mission.heritage)entries.push(...heritageEntries(mission.heritage,{high}))
  if(mission.temple)entries.push({key:'temple',bounds:around(amarapeteTempleCenter,11),build:()=>amarapeteTempleLandmark(scene,mission.temple)})
  if(mission.gangamma){
   entries.push({key:'gangamma',bounds:around(gangammaCenter,9),build:()=>gangammaLandmark(scene,mission.gangamma)})

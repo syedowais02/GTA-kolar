@@ -93,3 +93,10 @@ now spatially culled using 64 m tiles instead of a fixed global box limit.
 
 - [Mekke Circle neighbourhood, roadside shops and median](docs/mekke-context.md)
 - [Old Bus Stand and flower market](docs/old-bus-stand.md)
+
+### Fort Area heritage temples
+Explore → Someshwara Temple or Kolaramma Temple. The two source compound
+polygons now contain photo-informed, distinct exterior models, open
+pillared halls, stone mouldings, courts and approximate walls. 34 nearby
+accepted source roofs replace overlapping synthetic lots. See
+[heritage references and accuracy limits](docs/heritage-temples.md).

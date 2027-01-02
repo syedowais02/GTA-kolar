@@ -1,3 +1,4 @@
+import {heritageReserved,heritageCollisions,heritageCanopyClear} from './heritage-temples.js'
 import {oldStandReserved,oldStandCollisions,oldStandCanopyClear} from './old-bus-stand.js'
 import {mekkeReserved,mekkeCollisions,mekkeCanopyClear,mekkeStyles} from './mekke-context.js'
 import {rangaReserved,rangaCollisions,rangaCanopyClear} from './rangamandira.js'
@@ -124,12 +125,12 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  const fronts=rightFrontages(leftFrontages(mission.fronts,mission.route),trafficRoads)
  mission={...mission,fronts,billboards:[...(mission.billboards??[]),...roofSigns(fronts)]}
  const roadside=leftRoadside(scene,mission.route,fronts)
- canopy=canopy.concat(roadside.trees,mission.market?.burialGround?.canopy||[],mission.mekke?.contextTrees||[]).filter(marketInfillCanopyClear(mission.market)).filter(quartersCanopyClear(mission.policeQuarters)).filter(bmsCanopyClear(mission.bms)).filter(immaculateCanopyClear(mission.immaculateChurch)).filter(oldStandCanopyClear(mission.oldStand)).filter(mekkeCanopyClear(mission.mekke)).filter(rangaCanopyClear(mission.rangamandira)).filter(baldwinCanopyClear(mission.baldwin)).filter(miniVidhanaCanopyClear(mission.miniVidhana))
+ canopy=canopy.concat(roadside.trees,mission.market?.burialGround?.canopy||[],mission.mekke?.contextTrees||[]).filter(marketInfillCanopyClear(mission.market)).filter(quartersCanopyClear(mission.policeQuarters)).filter(bmsCanopyClear(mission.bms)).filter(immaculateCanopyClear(mission.immaculateChurch)).filter(oldStandCanopyClear(mission.oldStand)).filter(mekkeCanopyClear(mission.mekke)).filter(rangaCanopyClear(mission.rangamandira)).filter(baldwinCanopyClear(mission.baldwin)).filter(miniVidhanaCanopyClear(mission.miniVidhana)).filter(heritageCanopyClear(mission.heritage))
  const baseStreetMask=missionStreet(scene,{...mission,tileScale:quality.shadows?1:.5},{streamed:true,art})
  const antarMask=mission.antar?missionStreet(scene,mission.antar,{streamed:true,art}):()=>false
  const amaraMask=mission.amara?missionStreet(scene,mission.amara,{streamed:true,art}):()=>false
  const marketMask=mission.market?missionStreet(scene,{...mission.market,fronts:[]},{streamed:true,art}):()=>false
- const populate=street(scene,lots,box,lines,canopy.filter(q=>clearFrontages(q)&&!drainReserved(q[0],q[1])&&(!mission.market||!theatreReserved(q[0],q[1]))&&(!mission.bilalApartment||!bilalApartmentReserved(q[0],q[1]))),districts(scene,areas),(x,z)=>baseStreetMask(x,z)||antarMask(x,z)||amaraMask(x,z)||bilalMask(x,z)||marketMask(x,z)||burialGroundReserved(x,z,mission.market?.burialGround)||!!mission.market&&theatreReserved(x,z)||drainReserved(x,z)||!!mission.bilalApartment&&bilalApartmentReserved(x,z)||amarapeteTempleReserved(x,z)||gangammaReserved(x,z)||quartersReserved(x,z,mission.policeQuarters)||bmsReserved(x,z,mission.bms)||immaculateReserved(x,z,mission.immaculateChurch)||oldStandReserved(x,z,mission.oldStand)||mekkeReserved(x,z,mission.mekke)||rangaReserved(x,z,mission.rangamandira)||baldwinReserved(x,z,mission.baldwin)||miniVidhanaReserved(x,z,mission.miniVidhana)||!!mission.gangamma?.market&&gangammaMarketReserved(x,z)||!!mission.gangamma?.jamia&&(jamiaReserved(x,z)||barlineInfillReserved(x,z)),{high:quality.shadows})
+ const populate=street(scene,lots,box,lines,canopy.filter(q=>clearFrontages(q)&&!drainReserved(q[0],q[1])&&(!mission.market||!theatreReserved(q[0],q[1]))&&(!mission.bilalApartment||!bilalApartmentReserved(q[0],q[1]))),districts(scene,areas),(x,z)=>baseStreetMask(x,z)||antarMask(x,z)||amaraMask(x,z)||bilalMask(x,z)||marketMask(x,z)||burialGroundReserved(x,z,mission.market?.burialGround)||!!mission.market&&theatreReserved(x,z)||drainReserved(x,z)||!!mission.bilalApartment&&bilalApartmentReserved(x,z)||amarapeteTempleReserved(x,z)||gangammaReserved(x,z)||quartersReserved(x,z,mission.policeQuarters)||bmsReserved(x,z,mission.bms)||immaculateReserved(x,z,mission.immaculateChurch)||oldStandReserved(x,z,mission.oldStand)||mekkeReserved(x,z,mission.mekke)||rangaReserved(x,z,mission.rangamandira)||baldwinReserved(x,z,mission.baldwin)||miniVidhanaReserved(x,z,mission.miniVidhana)||heritageReserved(x,z,mission.heritage)||!!mission.gangamma?.market&&gangammaMarketReserved(x,z)||!!mission.gangamma?.jamia&&(jamiaReserved(x,z)||barlineInfillReserved(x,z)),{high:quality.shadows})
  const light=daylight(scene,renderer,city,mat,groundPatch.material,fieldSurface(scene),textures)
  mbRoadsideSurface(scene,mission.mbRoadside,textures)
  const drawRoads=roadSurface(scene,textures,()=>new Worker(new URL('./road-worker.js',import.meta.url),{type:'module'}),streetShade(pilotBuildings,canopy.concat(shadeTrees)))
@@ -185,6 +186,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  rangaCollisions(p,scenery,mission.rangamandira)
  baldwinCollisions(p,scenery,mission.baldwin)
  miniVidhanaCollisions(p,scenery,mission.miniVidhana)
+ heritageCollisions(p,scenery,mission.heritage)
  busStandCollisions(p,scenery)
  buildUnderpass(p,box)
  yield

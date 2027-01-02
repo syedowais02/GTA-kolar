@@ -84,8 +84,10 @@ export const sites=[
  ['Bilal sewage channel · bridge',[750.8,-1180.3],[709,-1174]],
  ['Tippu Sultan Road · after bridge',[749.8,-1191.8],[738.1,-1218.4]],
  ['Kolar railway station',[710.3,908.5],[694,918]],
- ['Someshwara Temple',[1264.5,-630.3],[1287,-616]],
- ['Kolaramma Temple',[1327,-676.5],[1339,-693]],
+ ['Someshwara Temple',[1320.7,-584.2],[1304.5,-602.5]],
+ ['Someshwara Temple · west approach',[1264.5,-630.3],[1267,-602.5]],
+ ['Kolaramma Temple',[1377.14,-696.4],[1358,-695.9]],
+ ['Kolaramma Temple · south view',[1327,-676.5],[1329,-695.9]],
  ['Kolaramma Kere',[1439.4,-1005.6],[1445,-960]],
  ['Antaragange steps',[-2341.3,-1036.7],[-2351,-1046.8]],
  ['Masjid-e-Quba',[109.3,19.4],[90,18]],
@@ -205,30 +207,13 @@ export function tower(box){
 export function district(p,box,lines){
  const close=(x,z)=>dist(p,[x,z])<190
  rails(p,box,lines)
- for(const id of ['496076075','868202181','510645556']){
+ for(const id of ['510645556']){
   const path=zones[id]
   for(let i=1;i<path.length;i++){
    const a=path[i-1],b=path[i],r=Math.atan2(b[0]-a[0],b[1]-a[1])
    const [x,z]=mix(a,b,.5)
    if(close(x,z))box(x,.82,z,.38,1.64,dist(a,b),0xd3ac7d,r)
   }
- }
- if(close(1287,-616)){
-  for(const j of [-1,1])box(1287+j*4,3,-616,4,6,8,0xa58966)
-  for(let i=0;i<7;i++){
-   const y=6+i*1.58,w=13-i*1.25
-   box(1287,y,-616,w,.42,w*.65,0x997854)
-   box(1287,y+.82,-616,w-.94,1.23,w*.58,0xd8bd8a)
-   for(let j=-2;j<=2;j++)for(const side of [-1,1])box(1287+j*w*.16,y+.86,-616+side*w*.31,.52,1.15,.58,0xb59766)
-  }
-  for(let j=-2;j<=2;j++)box(1287+j,17.45,-616,.42,1,.45,0xc19a48)
- }
- if(close(1339,-693)){
-  box(1339,2.6,-693,24,5.2,17,0x988161)
-  for(let i=0;i<4;i++)box(1339,5.6+i,-686,12-i*2,1.1,6-i,0xb69979)
-  for(const k of [-1,1])box(1339+3*k,2.4,-682,3,4.8,6,0xb59e7d)
-  box(1339,5,-682,10,1,6,0xc9af80)
-  box(1339,2,-684,3,4,1,0x423a32)
  }
  if(close(-78,-15)){
   box(-80,3.8,-13,14,7.6,14,0xece1c7)

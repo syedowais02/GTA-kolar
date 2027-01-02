@@ -2,6 +2,7 @@ import * as T from 'three'
 import {grade} from './antaragange.js'
 import {modelParts} from './model-parts.js'
 import {dist} from './roads.js'
+import {grounds,inGround,clearFallback,groundsCollisions} from './civic-grounds.js'
 
 // Original exterior-only artistic reconstruction. Source roof and orientation
 // are retained; the columned, hipped-roof frontage is a photo-based estimate.
@@ -48,7 +49,7 @@ function rail(m,x,z,w,y,high){
 export function miniVidhanaLandmark(d,{high=true}={}){
  const root=new T.Group();root.name=d.name
  const {origin,yaw,length:L}=d.frame
- root.position.set(origin[0],grade(...d.pin),origin[1]);root.rotation.y=yaw
+ const building=new T.Group();building.position.set(origin[0],grade(...d.pin),origin[1]);building.rotation.y=yaw;root.add(building)
  const m=modelParts(),width=L,xc=width/2,front=-14,rear=11.63,dep=rear-front,zm=(front+rear)/2
  // Readable three-level civic mass with lower plinth and upper engaged columns.
  m.box(0,-.16,zm,width,.34,dep,C.plinth)
@@ -104,11 +105,12 @@ export function miniVidhanaLandmark(d,{high=true}={}){
    if(high)m.box(s*(xc+.10),y,z,.02,1.31,.04,C.mullion)
   }
  }
- const mesh=m.mesh();mesh.castShadow=mesh.receiveShadow=true;root.add(mesh)
+ const mesh=m.mesh();mesh.castShadow=mesh.receiveShadow=true;building.add(mesh)
+ const landscaping=modelParts();grounds(landscaping,d.grounds,{high});if(landscaping.count()){const g=landscaping.mesh();g.castShadow=g.receiveShadow=true;root.add(g)}
  return root
 }
 export const miniVidhanaBuildings=d=>d?[[d.sourceId,d.heightM,[d.ring]]]:[]
-export const miniVidhanaReserved=(x,z,d)=>!!d&&inside([x,z],d.visualReserve)
+export const miniVidhanaReserved=(x,z,d)=>!!d&&(clearFallback([x,z],d.grounds)||inside([x,z],d.visualReserve)||inGround([x,z],d.grounds?.reserve||[]))
 export const miniVidhanaCanopyClear=d=>p=>!d||!miniVidhanaReserved(p[0],p[1],d)
-export const miniVidhanaEntries=(d,{high=true}={})=>d?[{key:'mini-vidhana',bounds:bounds(d.visualReserve),loadRadius:high?300:230,keepRadius:high?430:350,build:()=>miniVidhanaLandmark(d,{high})}]:[]
-export function miniVidhanaCollisions(p,c,d){if(d&&dist(p,d.pin)<220)c.outline(d.exteriorOutline)}
+export const miniVidhanaEntries=(d,{high=true}={})=>d?[{key:'mini-vidhana',bounds:bounds(d.visualReserve.concat(d.grounds?.reserve||[])),loadRadius:high?300:230,keepRadius:high?430:350,build:()=>miniVidhanaLandmark(d,{high})}]:[]
+export function miniVidhanaCollisions(p,c,d){if(d&&dist(p,d.pin)<220){c.outline(d.exteriorOutline);groundsCollisions(c,d.grounds)}}

@@ -55,3 +55,5 @@ triangles); low contains 115,404 (38,468 triangles). These are CPU geometry
 counts, not actual mobile GPU benchmarks. `npm test` includes the targeted
 test; all 2,773 mapped road-centerline positions tested clear the new
 collision geometry. No browser/mobile FPS claim is made.
+
+January 2 revision: the rear and sides now have representative masonry wall spans coordinated with the existing exterior geometry, collision-tested against public mapped roads. They do not reconstruct actual security, gates, lot lines, or access arrangements.

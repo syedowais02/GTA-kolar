@@ -19,11 +19,11 @@ for(const high of [true,false]){
   assert.ok(nearby([v.x,v.z]).every(s=>gap([v.x,v.z],s)>s.w/2+.5),'geometry overlaps mapped road');checks++;n++
  }
  })
- assert.equal(draws,1);assert.ok(n<(high?60000:24000), 'mobile mesh budget')
+ assert.equal(draws,2);assert.ok(n<(high?95000:48000), 'mobile mesh budget')
  if(high)hi=n;else lo=n
 }
 assert.ok(hi>lo)
-assert.equal(miniVidhanaEntries(d).length,1)
+assert.equal(miniVidhanaEntries(d).length,1);assert.ok(d.grounds.surfaces.length>=5);assert.ok(d.grounds.fallbackClear.every(p=>miniVidhanaReserved(...p,d)))
 const got=[];miniVidhanaCollisions(d.pin,{outline:r=>got.push(r)},d)
 assert.deepEqual(got,[d.exteriorOutline])
 let laneChecks=0
@@ -34,4 +34,4 @@ for(const s of nearby(d.pin,3)){
  }
 }
 assert.ok(laneChecks>100)
-console.log('Mini Vidhana Soudha',hi,'high /',lo,'phone vertices;',checks,'mesh/road clearance checks;',laneChecks,'clear public-road points; one merged draw each.')
+console.log('Mini Vidhana Soudha',hi,'high /',lo,'phone vertices;',checks,'mesh/road clearance checks;',laneChecks,'clear public-road points; two merged draws each.')

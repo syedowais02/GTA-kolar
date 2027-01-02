@@ -209,6 +209,16 @@ export function quartersBoundaryPlan(layout){
    if([a,mid,b].every(p=>roadClear(p,.75)&&rings.every(r=>ringDist(p,r)>.65)))result.push({a,b,w:.25,h})
   }
  }
+ // Continue the visual compound enclosure on the sides and rear of the
+ // existing housing scenery. These short masonry spans are deliberately
+ // interpretive, not surveyed perimeter, gates, or security information.
+ for(const [a,b] of [[[813,-857],[813,-830]],[[813,-830],[821,-831.3]],[[821,-831.3],[849,-831.3]],[[849,-831.3],[850,-835]],[[850,-835],[899,-835]],[[899,-835],[905,-842]],[[905,-855],[905,-842]],[[917,-845],[966,-854]],[[966,-854],[974,-879]]]){
+  const n=Math.ceil(dist(a,b)/4)
+  for(let i=0;i<n;i++){
+   const p=point(a,b,i/n),q=point(a,b,(i+1)/n),mid=point(p,q,.5)
+   if([p,mid,q].every(v=>roadClear(v,.9)&&rings.every(r=>ringDist(v,r)>.9)))result.push({a:p,b:q,w:.25,h:1.32,rear:true})
+  }
+ }
  return result
 }
 // The Jan 2023 view also shows the divider continuing east of the

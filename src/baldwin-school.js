@@ -2,6 +2,7 @@ import * as T from 'three'
 import {grade} from './antaragange.js'
 import {dist,nearby,gap} from './roads.js'
 import {modelParts} from './model-parts.js'
+import {grounds,inGround,clearFallback,groundsCollisions,facadeLabel} from './civic-grounds.js'
 
 // Exterior only. Source roofs and the historic photograph inform scale and
 // visual language; finish and landscaping are original game interpretation.
@@ -37,31 +38,26 @@ function box(m,f,u,y0,y,d,w,h,depth,col){
  if(!roadClear(p,.1))return
  m.add(new T.BoxGeometry(w,h,depth).rotateY(f.yaw).translate(p[0],y0+y,p[1]),col)
 }
-function sign(root,f,y){
- if(typeof document==='undefined')return
- const c=document.createElement('canvas');c.width=1024;c.height=180;const ctx=c.getContext('2d');if(!ctx)return
- ctx.fillStyle='#efeee4';ctx.fillRect(0,0,1024,180);ctx.strokeStyle='#62737c';ctx.lineWidth=6;ctx.strokeRect(8,8,1008,164)
- ctx.fillStyle='#367a9d';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 70px sans-serif';ctx.fillText('BALDWIN SCHOOL, KOLAR',512,78,960)
- ctx.font='bold 34px sans-serif';ctx.fillText('B A L D W I N   S C H O O L',512,140,945)
- const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace
- const mesh=new T.Mesh(new T.PlaneGeometry(Math.min(9.0,f.L-.5),1.4),new T.MeshLambertMaterial({map:tex,side:T.DoubleSide}))
- mesh.rotation.y=Math.atan2(f.n[0],f.n[1]);const p=f.at(f.L*.5,.19);mesh.position.set(p[0],y,p[1]);root.add(mesh)
+function sign(m,f,y){
+ facadeLabel(m,f,y+.08,'BALDWIN SCHOOL',Math.min(8.8,f.L-.7),.65,0x286a91)
+ facadeLabel(m,f,y-.43,'KOLAR',Math.min(3.5,f.L-.7),.32,0x286a91)
 }
 function block(m,root,b,high){
  const r=b.ring,y=grade(...mean(r)),h=b.height
- const skin=b.role==='east-wing'?0xb4ad99:0x9e9985
+ const skin=b.role==='east-wing'?0xbab49f:0xaaa58e
  solid(m,r,y-.22,.53,0x7c796b)
  solid(m,r,y+.31,h-.52,skin)
  solid(m,r,y+h-.21,.21,0x827f76)
- let front=null,best=-Infinity
+ let front=null,best=-Infinity,streetFront=null,streetRank=-Infinity
  for(let i=0;i<r.length;i++){
   const a=r[i],q=r[(i+1)%r.length],f=frame(a,q,r),L=f.L
   if(L<1.5)continue
   const add=(u,Y,d,w,hh,dd,c)=>box(m,f,u,y,Y,d,w,hh,dd,c)
   // Simple horizontal plaster course lines and cream lintel strips.
   add(L/2,.46,.025,L,.22,.06,0x888675)
-  add(L/2,3.1,.035,L,.14,.09,0xb3ad9d)
-  add(L/2,h-.14,.04,L,.18,.15,0xb9b5a6)
+  add(L/2,3.09,.055,L,.25,.20,0xd8d2bf)
+  add(L/2,h-.14,.055,L,.24,.23,0xe3ddc9)
+  add(L/2,h-.37,.055,L,.11,.23,0x7d8175)
   if(L<4.2)continue
   const bays=Math.max(1,Math.floor((L-.8)/3.65)),bay=L/bays
   for(let j=0;j<bays;j++){
@@ -69,11 +65,12 @@ function block(m,root,b,high){
    const w=Math.min(bay*.75,2.35)
    for(const yy of [1.76,4.68]){
     if(yy+1.3>h)continue
-    add(u,yy,.033,w+.20,1.62,.07,0xddd9c7)
-    add(u,yy,.078,w,1.38,.035,0x414b4d)
+    add(u,yy,.035,w+.32,1.74,.10,0xe6e1ce)
+    add(u,yy,.096,w,1.38,.035,0x46595b)
     const num=high?4:2
-    for(let k=1;k<num;k++)add(u-w*.5+w*k/num,yy,.11,.047,1.38,.025,0xe6e1d0)
-    if(high)add(u,yy-.82,.095,w+.30,.10,.24,0xd0cbb8)
+    for(let k=1;k<num;k++)add(u-w*.5+w*k/num,yy,.13,.055,1.38,.025,0xe6e1d0)
+    add(u,yy-.82,.095,w+.35,.12,.26,0xd0cbb8)
+    if(high)add(u,yy+.87,.11,w+.38,.10,.24,0xd8d2bf)
    }
    if(high&&j%2===0)add(u,6.02,.034,Math.min(1.25,w),.13,.04,0x898678)
   }
@@ -82,12 +79,15 @@ function block(m,root,b,high){
   // closed exterior, not an actual entrance map.
   const rank=L*f.n[1]
   if(f.n[1]>.7&&rank>best){best=rank;front=f}
+  if(f.n[0]<-.6&&-L*f.n[0]>streetRank){streetRank=-L*f.n[0];streetFront=f}
  }
  if(front&&b.role==='west-main'){
   const L=front.L,u=L/2,Y=h-.74
-  box(m,front,u,y,Y,.025,Math.min(L-.5,9.5),1.7,.28,0xa3a090)
+  box(m,front,u,y,Y,.025,Math.min(L-.5,9.5),1.7,.28,0xded8c5)
   const f=front
-  sign(root,f,y+Y+.10)
+  sign(m,f,y+Y+.10)
+  // The street-facing wing also needs a readable name from the public road.
+  if(streetFront){box(m,streetFront,streetFront.L/2,y,Y,.025,Math.min(streetFront.L-.5,9.5),1.7,.28,0xded8c5);sign(m,streetFront,y+Y+.10)}
  }
  if(front&&b.role==='east-wing'){
   // The historical low roof edging has warm red trim; restrained stripe only.
@@ -95,13 +95,14 @@ function block(m,root,b,high){
  }
 }
 export function baldwinBuildings(l){return l?l.blocks.map(b=>[b.id,b.height,[b.ring]]):[]}
-export function baldwinReserved(x,z,l){return !!l&&(inside([x,z],l.dryGround)||l.blocks.some(b=>inside([x,z],b.ring))||l.context.some(b=>inside([x,z],b[2][0])))}
-export const baldwinCanopyClear=l=>p=>!l||(!inside(p,l.dryGround)&&!l.blocks.some(b=>inside(p,b.ring))&&!l.context.some(b=>inside(p,b[2][0])))
+export function baldwinReserved(x,z,l){return !!l&&(clearFallback([x,z],l.grounds)||inGround([x,z],l.grounds?.reserve||[])||inside([x,z],l.dryGround)||l.blocks.some(b=>inside([x,z],b.ring))||l.context.some(b=>inside([x,z],b[2][0])))}
+export const baldwinCanopyClear=l=>p=>!l||(!inGround(p,l.grounds?.reserve||[])&&!inside(p,l.dryGround)&&!l.blocks.some(b=>inside(p,b.ring))&&!l.context.some(b=>inside(p,b[2][0])))
 export function baldwinLandmark(l,{high=true}={}){
  const root=new T.Group();root.name='Baldwin School exterior'
  const m=modelParts()
  for(const b of l.blocks)block(m,root,b,high)
  surface(m,l.dryGround,.035,0xbdab8a)
+ grounds(m,l.grounds,{high,school:true})
  // A few representative small shade trees give the local streets the leafy
  // character visible from the exterior. No exact individual inventory.
  for(const [i,p] of l.trees.entries()){
@@ -117,8 +118,8 @@ export function baldwinLandmark(l,{high=true}={}){
 }
 export function baldwinEntries(l,{high=true}={}){
  if(!l)return []
- const all=l.blocks.flatMap(b=>b.ring).concat(l.dryGround,l.trees)
+ const all=l.blocks.flatMap(b=>b.ring).concat(l.dryGround,l.trees,l.grounds?.reserve||[])
  const xs=all.map(p=>p[0]),zs=all.map(p=>p[1])
- return [{key:'baldwin-school',bounds:[Math.min(...xs)-5,Math.max(...xs)+5,Math.min(...zs)-5,Math.max(...zs)+5],loadRadius:high?230:170,keepRadius:high?340:260,build:()=>baldwinLandmark(l,{high})}]
+ return [{key:'baldwin-school',bounds:[Math.min(...xs)-5,Math.max(...xs)+5,Math.min(...zs)-5,Math.max(...zs)+5],loadRadius:high?320:250,keepRadius:high?430:350,build:()=>baldwinLandmark(l,{high})}]
 }
-export function baldwinCollisions(p,scenery,l){if(!l||dist(p,l.pin)>220)return;for(const b of l.blocks)scenery.outline(b.ring)}
+export function baldwinCollisions(p,scenery,l){if(!l||dist(p,l.pin)>220)return;for(const b of l.blocks)scenery.outline(b.ring);groundsCollisions(scenery,l.grounds,{school:true})}

@@ -23,7 +23,7 @@ for(const [id,h,[ring]] of baldwinBuildings(l).concat(l.context)){
   }
  }
 }
-assert.equal(baldwinEntries(l).length,1)
+assert.equal(baldwinEntries(l).length,1);assert.ok(l.grounds.borders.length>=5);assert.ok(l.grounds.fallbackClear.every(p=>baldwinReserved(...p,l)));assert.ok(baldwinEntries(l,{high:false})[0].loadRadius>=250)
 let hi=0,lo=0
 for(const high of [true,false]){
  const g=baldwinLandmark(l,{high});g.updateMatrixWorld(true)

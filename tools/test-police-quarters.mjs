@@ -16,7 +16,7 @@ for(const [id,h,[r]] of quartersBuildings(layout)){
  for(const p of r)assert.ok(nearby(p).every(s=>gap(p,s)>s.w*.5+.32),id+' conflicts with a mapped road')
 }
 const plan=quartersSceneryPlan(layout)
-assert.ok(plan.walls.length>24&&plan.trees.length>6&&plan.cars.length>0)
+assert.ok(plan.walls.some(w=>w.rear));assert.ok(plan.walls.length>24&&plan.trees.length>6&&plan.cars.length>0)
 let vertices=0,draws=0,lowVertices=0,min=Infinity
 for(const high of [true,false]){
  const g=quartersLandmark(layout,{high});g.updateMatrixWorld(true)

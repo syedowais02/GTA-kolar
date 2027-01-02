@@ -2,6 +2,7 @@ import * as T from 'three'
 import {grade} from './antaragange.js'
 import {dist,nearby,gap} from './roads.js'
 import {modelParts} from './model-parts.js'
+import {grounds,clearFallback,inGround,groundsCollisions,facadeLabel} from './civic-grounds.js'
 
 // Source-envelope school exteriors only. Roof silhouettes are interpreted
 // from public aerial views, and the resident reports newer 3–4 storeys.
@@ -21,9 +22,9 @@ function surface(m,r,h,col){
 }
 function plate(m,pts,col){const g=new T.BufferGeometry(),p=pts.flat();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.computeVertexNormals();m.add(g,col)}
 export const bmsBuildings=layout=>layout?layout.blocks.map(b=>[b.id,b.height,[b.ring]]):[]
-export function bmsReserved(x,z,layout){return !!layout&&(inside([x,z],layout.ground)||layout.blocks.some(b=>inside([x,z],b.ring))||layout.context.some(b=>inside([x,z],b[2][0])))}
+export function bmsReserved(x,z,layout){return !!layout&&(clearFallback([x,z],layout.landscape)||inGround([x,z],layout.landscape?.reserve||[])||inGround([x,z],layout.landscape?.reserveNew||[])||inside([x,z],layout.ground)||layout.blocks.some(b=>inside([x,z],b.ring))||layout.context.some(b=>inside([x,z],b[2][0])))}
 export function bmsCanopyClear(layout){
- const rings=layout?layout.blocks.map(b=>b.ring).concat([layout.ground],layout.context.map(b=>b[2][0])):[]
+ const rings=layout?layout.blocks.map(b=>b.ring).concat([layout.ground,layout.landscape?.reserve||[],layout.landscape?.reserveNew||[]],layout.context.map(b=>b[2][0])):[]
  return p=>!rings.some(r=>inside(p,r))
 }
 function roofOld(m,r,base,h){
@@ -40,22 +41,14 @@ function roofOld(m,r,base,h){
   plate(m,[[p[0],base+h-.85,p[1]],[q[0],base+h-.85,q[1]],[q[0],elev(q),q[1]],[p[0],base+h-.85,p[1]],[q[0],elev(q),q[1]],[p[0],elev(p),p[1]]],0x71889b)
  }
 }
-function sign(root,f,base,old){
- if(typeof document==='undefined')return
- const c=document.createElement('canvas');c.width=768;c.height=128
- const ctx=c.getContext('2d');if(!ctx)return
- ctx.fillStyle=old?'#304e65':'#375768';ctx.fillRect(0,0,768,128);ctx.strokeStyle='#ded6c3';ctx.lineWidth=5;ctx.strokeRect(6,6,756,116)
- ctx.fillStyle='#fff6dc';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 45px sans-serif'
- ctx.fillText('BANGALORE MONTESSORI SCHOOL',384,50,710);ctx.font='bold 29px sans-serif';ctx.fillText(old?'BMS  •  KOLAR':'BMS  •  SCHOOL BLOCK',384,95,700)
- const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace
- const w=Math.min(old?9.5:11.5,f.L-.4),h=.78,p=f.at(f.L/2,.15)
- const mesh=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshLambertMaterial({map:tex,side:T.DoubleSide}))
- mesh.rotation.y=Math.atan2(f.n[0],f.n[1]);mesh.position.set(p[0],base,p[1]);root.add(mesh)
+function sign(m,f,base,old){
+ facadeLabel(m,f,base+.20,'BANGALORE MONTESSORI',Math.min(old?9.0:11.0,f.L-.7),.32,0xfff6dc,.16)
+ facadeLabel(m,f,base-.23,'SCHOOL - BMS',Math.min(7.0,f.L-.7),.30,0xfff6dc,.16)
 }
 function building(m,root,b,layout,high){
  const r=b.ring,old=b.kind==='old',base=grade(...mean(r)),h=b.height,wallH=old?h-.85:h-.22
  extrude(m,r,base-.18,.55,0x9e9a8a)
- extrude(m,r,base+.37,wallH-.37,old?0xd6c9ac:0xe1dfd6)
+ extrude(m,r,base+.37,wallH-.37,old?0xd4c3a2:0xe5e0ce)
  if(old)roofOld(m,r,base,h)
  else extrude(m,r,base+wallH,.22,0xc5c3b6)
  let signFrame=null,score=-1
@@ -70,21 +63,23 @@ function building(m,root,b,layout,high){
   if(L<2.5)continue
   const floor=wallH/b.floors,bays=Math.max(1,Math.floor((L-.6)/(old?2.8:2.75))),bay=L/bays
   for(let k=0;k<b.floors;k++){
-   if(k>0)add(L/2,k*floor,.035,L,.14,.10,old?0xc1b69d:0xb8c7c5)
+   if(k>0){add(L/2,k*floor,.075,L,.26,.27,old?0x9b8e72:0x718c93);add(L/2,k*floor+.17,.042,L,.065,.11,0xe5dfc9)}
    for(let j=0;j<bays;j++){
-    const u=bay*(j+.5),ww=Math.min(old?1.45:1.6,bay*.67),hh=old?1.50:1.33,y=k*floor+floor*.52
+    const u=bay*(j+.5),ww=Math.min(old?1.8:1.94,bay*.78),hh=old?1.72:1.53,y=k*floor+floor*.52
     // Repeated classroom-style windows; closed exteriors, no interior.
-    panel(u,y,.045,ww+.22,hh+.20,old?0xada587:0xaab8b6)
-    panel(u,y,.060,ww,hh,old?0x46595f:0x45646e)
-    panel(u,y,.076,.045,hh,0xc4cec3);panel(u,y+.16,.078,ww,.035,0xc4cec3)
-    if(old&&high)for(const a of [-.37,-.17,.17,.37])panel(u+ww*a,y,.082,.016,hh,0xb3b7a7)
+    add(u,y,.02,ww+.29,hh+.28,.12,old?0xc2b394:0x9fafa9)
+    panel(u,y,.092,ww+.16,hh+.14,old?0xada587:0xaab8b6)
+    panel(u,y,.105,ww,hh,old?0x46595f:0x45646e)
+    panel(u,y,.117,.045,hh,0xc4cec3);panel(u,y+.16,.119,ww,.035,0xc4cec3)
+    if(old&&high)for(const a of [-.37,-.17,.17,.37])panel(u+ww*a,y,.121,.016,hh,0xb3b7a7)
     if(high)add(u,y-hh/2-.08,.06,ww+.16,.11,.19,old?0xa89f83:0xb7c0bd)
     if(old&&high)add(u,y+hh/2+.07,.05,ww+.18,.09,.16,0xb3aa95)
    }
   }
+  if(old){add(L/2,wallH-.04,.06,L,.19,.26,0x71889b);add(L/2,wallH-.22,.045,L,.15,.17,0xa4b1b4)}
   if(!old)for(let j=0;j<=bays;j++){
    const u= Math.max(.07,Math.min(L-.07,L*j/bays))
-   add(u,wallH*.5,.015,.115,wallH,.07,j%2?0xb3bfba:0x98aba8)
+   add(u,wallH*.5,.035,.25,wallH,.15,j%2?0xb3bfba:0x98aba8)
   }
   // Select a public-road facing elevation for a decorative text fascia,
   // without modelling its actual entrances or access arrangements.
@@ -95,7 +90,7 @@ function building(m,root,b,layout,high){
    if(rank>score){signFrame=f;score=rank}
   }
  }
- if(signFrame)sign(root,signFrame,base+(old?wallH*.91:wallH*.91),old)
+ if(signFrame){const p=signFrame.at(signFrame.L/2,.05);oriented(m,p[0],base+wallH*.91,p[1],Math.min(signFrame.L-.4,old?9.5:11.5),1.05,.16,signFrame.yaw,0x375768);sign(m,signFrame,base+wallH*.91,old)}
 }
 export function bmsSceneryPlan(layout){
  const rings=layout.blocks.map(b=>b.ring).concat(layout.context.map(b=>b[2][0]),[layout.ground])
@@ -115,6 +110,7 @@ export function bmsLandmark(layout,{high=true}={}){
  const m=modelParts()
  for(const b of layout.blocks)building(m,root,b,layout,high)
  surface(m,layout.ground,.035,0xb2a591)
+ grounds(m,layout.landscape,{high,school:true})
  // Visual ground is open; no internal school activity or access is modelled.
  for(let i=0;i<layout.verges.length;i++)surface(m,layout.verges[i],.028,[0xb5a38a,0xa89b87,0xbcb0a0][i%3])
  const sc=bmsSceneryPlan(layout)
@@ -128,9 +124,9 @@ export function bmsLandmark(layout,{high=true}={}){
 }
 export function bmsEntries(layout,{high=true}={}){
  if(!layout)return []
- return [{key:'bms-school',bounds:[layout.pin[0]-76,layout.pin[0]+76,layout.pin[1]-76,layout.pin[1]+76],loadRadius:high?220:170,keepRadius:high?340:260,build:()=>bmsLandmark(layout,{high})}]
+ return [{key:'bms-school',bounds:[layout.pin[0]-76,layout.pin[0]+76,layout.pin[1]-76,layout.pin[1]+76],loadRadius:high?300:230,keepRadius:high?430:350,build:()=>bmsLandmark(layout,{high})}]
 }
 export function bmsCollisions(p,scenery,layout){
  if(!layout||dist(p,layout.pin)>205)return
- for(const b of layout.blocks)scenery.outline(b.ring)
+ for(const b of layout.blocks)scenery.outline(b.ring);groundsCollisions(scenery,layout.landscape,{school:true})
 }

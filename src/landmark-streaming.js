@@ -1,3 +1,4 @@
+import {nh75Entries} from './nh75-highway.js'
 import {heritageEntries} from './heritage-temples.js'
 import {oldStandEntries} from './old-bus-stand.js'
 import {mekkeEntries} from './mekke-context.js'
@@ -31,7 +32,7 @@ import {finishLandmark} from './city-art.js'
 export function landmarkStreaming(scene,stadiumLayout,busLayout,mission,textures={},roofRecords=[],{high=true}={}){
  const around=([x,z],r)=>[x-r,x+r,z-r,z+r]
  const bounds=ring=>[Math.min(...ring.map(p=>p[0])),Math.max(...ring.map(p=>p[0])),Math.min(...ring.map(p=>p[1])),Math.max(...ring.map(p=>p[1]))]
- const entries=[
+ const entries=[...nh75Entries({high}),
   {key:'eidgah',bounds:bounds(eidgahOutline),build:()=>eidgahLandmark(scene)},
   {key:'stadium',bounds:around(stadiumCenter,140),build:()=>stadiumLandmark(scene,stadiumLayout)},
   {key:'park',bounds:bounds(parkBoundary),build:()=>parkLandmark(scene)},

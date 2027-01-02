@@ -1,9 +1,11 @@
+import {nh75Service,nh75Lower} from './nh75-plan.js'
 // OSM highway classes describe network function, not surveyed carriageway
 // widths. Keep original geometry/source widths and adjust only the rendered
 // paved ribbon inside the already modelled road + shoulder envelope.
 const main=new Set(['motorway','trunk','primary','secondary'])
 export const roadClass=s=>main.has(s.type)?'arterial':s.type==='tertiary'||s.type==='unclassified'||s.type?.endsWith('_link')?'collector':s.type==='service'?'service':'local'
 export function pavedWidth(s){
+ if(nh75Service(s)||nh75Lower(s))return Math.max(s.w,6.4)
  const w=s.w
  if(s.source!=='estimate'||!Number.isFinite(w))return w
  const kind=roadClass(s)
@@ -22,5 +24,5 @@ const palettes={
  local:[0xb1a18e,0xada498,0x9e9b94,0xa5a198,0x9e9b94,0xada498,0xb1a18e],
  service:[0xb5a18b,0xb2a797,0xa39b8e,0xada497,0xa39b8e,0xb2a797,0xb5a18b]
 }
-export const roadPalette=s=>palettes[roadClass(s)]
+export const roadPalette=s=>(nh75Service(s)||nh75Lower(s))?[0xafa18d,0xa39e92,0x99968c,0x9e9b90,0x99968c,0xa39e92,0xafa18d]:palettes[roadClass(s)]
 export const roadMapColor=s=>({arterial:'#b6bcba',collector:'#899c9c',local:'#587579',service:'#455e61'})[roadClass(s)]

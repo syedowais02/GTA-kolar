@@ -1,3 +1,4 @@
+import {nh75Elevation} from './nh75-plan.js'
 import {grade} from './antaragange.js'
 import {underpassDepth,railElevation,railChainage,railCrossing,railDeckHalfSpan} from './underpass.js'
 // OSM ways 793000644 (outbound), 496076063 (inbound), railway 1296006604.
@@ -19,6 +20,7 @@ export function rise([x,z]){
 }
 export function elevation(p,previous=0){
  const under=underpassDepth(p);if(under!==null)return under
+ const nh=nh75Elevation(p,previous,grade(...p));if(nh!==null)return nh
  if(p[0]>-18||p[0]<-321)return grade(...p)
  const h=rise(p)
  if(Math.abs(h-previous)>.6)return grade(...p)

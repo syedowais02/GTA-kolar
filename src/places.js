@@ -20,6 +20,11 @@ import {parkRoadView,parkView,schoolRoadView,schoolPoint} from './kuvempu-park.j
 // Each viewpoint starts on a mapped road and looks towards the named site.
 export const sites=[
  ['Clock Tower',[-29.6,9.1],[0,0]],
+ ['NH75 · APMC eastbound approach',[-1655.7,831.4],[-1597.7,801.7]],
+ ['NH75 · APMC westbound approach',[-1647.6,840.7],[-1709.1,868.2]],
+ ['NH75 · viaduct deck',[-1426.3,700.95],[-1389.4,681.9]],
+ ['NH75 · APMC lower service road',[-1736.2,893.4],[-1697.3,879.5]],
+ ['Malur Road · beneath NH75',[-1410.3,735.7],[-1427.2,690]],
  ['Clock Tower bus stop',[-10.1,-2.8],[-21,15.8]],
  ['Shahi Eidgah',eidgahRoad,eidgahPoint],
  ['Eidgah · east view',[-379.9,228.2],[-478,297]],

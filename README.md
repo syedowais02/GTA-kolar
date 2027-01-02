@@ -100,3 +100,6 @@ polygons now contain photo-informed, distinct exterior models, open
 pillared halls, stone mouldings, courts and approximate walls. 34 nearby
 accepted source roofs replace overlapping synthetic lots. See
 [heritage references and accuracy limits](docs/heritage-temples.md).
+
+### NH75 and APMC frontage
+Explore now includes the two highway directions, the elevated viaduct and lower service/Malur Road junction. See [source evidence and modeling limits](docs/nh75-apmc-frontage.md). The existing market itself is not modified by this road revision.

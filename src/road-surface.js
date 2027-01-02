@@ -1,3 +1,4 @@
+import {nh75Main,nh75Service,nh75Lower} from './nh75-plan.js'
 import * as T from 'three'
 import {grade} from './antaragange.js'
 import {gap,dist,mix} from './roads.js'
@@ -18,7 +19,7 @@ const key=p=>p.join(',')
 const direction=s=>[(s.b[0]-s.a[0])/s.length,(s.b[1]-s.a[1])/s.length]
 const shift=(p,normal,d)=>[p[0]+normal[0]*d,p[1]+normal[1]*d]
 function profile(s,p){
- const shoulder=atMarket(s,p) ? .75 : atBazaar(s,p) ? .75 : antar.has(s.id) ? 1.04 : focus(s) ? .82 : s.type==='residential' ? .46 : .52
+ const shoulder=nh75Service(s)?1.15:nh75Lower(s)?.90:atMarket(s,p) ? .75 : atBazaar(s,p) ? .75 : antar.has(s.id) ? 1.04 : focus(s) ? .82 : s.type==='residential' ? .46 : .52
  // On the long stadium-facing approach use a verge and low upstand, not a
  // painted stripe or a sidewalk occupying the travel lane. Leave the
  // mapped underpass approaches themselves to their own geometry.
@@ -81,8 +82,9 @@ function fillCap(buffer,points,height,color){
 }
 
 export function buildRoadSurface(segments,allSegments=segments,{photo=false}={}){
+ segments=segments.filter(s=>!nh75Main(s))
  const colours=photo?photoColours:baseColours
- const asphalt=meshBuffer(),shoulders=meshBuffer(),kerbs=meshBuffer(),marks=meshBuffer()
+ const asphalt=meshBuffer(),serviceAsphalt=meshBuffer(),serviceShoulders=meshBuffer(),shoulders=meshBuffer(),kerbs=meshBuffer(),marks=meshBuffer()
  const nodes=new Map()
  for(const s of segments)for(const end of ['a','b']){
   const k=key(s[end])
@@ -100,7 +102,7 @@ export function buildRoadSurface(segments,allSegments=segments,{photo=false}={})
  }
  for(const s of segments){
   if(!(s.length>.025&&s.w>0))continue
-  const start=nodes.get(key(s.a)),end=nodes.get(key(s.b)),sourceHalf=s.w/2,half=pavedWidth(s)/2
+  const start=nodes.get(key(s.a)),end=nodes.get(key(s.b)),sourceHalf=Math.max(s.w/2,(nh75Service(s)||nh75Lower(s))?pavedWidth(s)/2:0),half=pavedWidth(s)/2
   const unit=direction(s),normal=[unit[1],-unit[0]]
   const trim=n=>Math.min(n||0,s.length*.28)
   const from=start.arms.length===1?-.14:trim(cuts.get(key(s.a))),to=end.arms.length===1?s.length+.14:s.length-trim(cuts.get(key(s.b)))
@@ -124,9 +126,10 @@ export function buildRoadSurface(segments,allSegments=segments,{photo=false}={})
     const curb=style.curbSide===k,off=k*(sourceHalf+style.shoulder)
     const edge=shift(mid,normal,off)
     const paved=clamp((38-dist(mid,[0,0]))/6,0,1)
-    const color=roadClass(s)==='arterial'?new T.Color(0x9c9183).lerp(colours.inner,paved):colours.dirt.clone().lerp(colours.inner,paved)
+    const scoped=nh75Service(s)||nh75Lower(s)
+    const color=scoped?new T.Color(0xb5a38b):roadClass(s)==='arterial'?new T.Color(0x9c9183).lerp(colours.inner,paved):colours.dirt.clone().lerp(colours.inner,paved)
     const outer=shift(mid,normal,off+k*(curb?style.verge:0))
-    edges.push({inner:vertex(shift(mid,normal,k*half),roadLevel-.012,paved===1?colours.inner:colours.edge),
+    edges.push({inner:vertex(shift(mid,normal,k*half),roadLevel-.012,scoped?new T.Color(0xa6a194):paved===1?colours.inner:colours.edge),
      edge:vertex(edge,-.012+.035*paved,color),
      outer:vertex(outer,-.02,curb?colours.verge:colours.dirt),curb,off})
    }
@@ -134,10 +137,10 @@ export function buildRoadSurface(segments,allSegments=segments,{photo=false}={})
   }
   for(let j=1;j<sections.length;j++){
    const a=sections[j-1],b=sections[j]
-   for(let k=1;k<a.top.length;k++)asphalt.quad(a.top[k-1],a.top[k],b.top[k],b.top[k-1])
+   for(let k=1;k<a.top.length;k++)(nh75Service(s)||nh75Lower(s)?serviceAsphalt:asphalt).quad(a.top[k-1],a.top[k],b.top[k],b.top[k-1])
    for(let k=0;k<2;k++){
-    const u=a.edges[k],v=b.edges[k]
-    shoulders.quad(u.inner,u.edge,v.edge,v.inner)
+    const u=a.edges[k],v=b.edges[k];
+    (nh75Service(s)||nh75Lower(s)?serviceShoulders:shoulders).quad(u.inner,u.edge,v.edge,v.inner)
     if(u.curb||v.curb)shoulders.quad([u.edge[0],u.edge[1],colours.verge],u.outer,v.outer,[v.edge[0],v.edge[1],colours.verge])
     // Physical curb only in the stadium-side visual verge; omit at side
     // road intersections. Every sample is beyond the mapped asphalt.
@@ -166,7 +169,7 @@ export function buildRoadSurface(segments,allSegments=segments,{photo=false}={})
   // corridors only, and keep it discontinuous and faded. The observed
   // MB Road and Antaragange alignments have uncertain paint: no invented
   // zebra crossings, arrows, stop lines or solid edge stripes.
-  if(!focus(s)&&s.w>=6&&s.oneway!==true&&s.length>15){
+  if(!nh75Service(s)&&!nh75Lower(s)&&!focus(s)&&s.w>=6&&s.oneway!==true&&s.length>15){
    for(let d=from+4;d+1.8<to-4;d+=7){
     const p=pAt(d),q=pAt(d+1.8),w=.055
     marks.quad(vertex(shift(p,normal,-w),roadLevel+.023,colours.oldPaint),vertex(shift(p,normal,w),roadLevel+.023,colours.oldPaint),vertex(shift(q,normal,w),roadLevel+.023,colours.oldPaint),vertex(shift(q,normal,-w),roadLevel+.023,colours.oldPaint))
@@ -175,10 +178,13 @@ export function buildRoadSurface(segments,allSegments=segments,{photo=false}={})
  }
  for(const n of nodes.values())if(n.arms.length>1){
   const paved=clamp((38-dist(n.p,[0,0]))/6,0,1)
-  fillCap(shoulders,n.shoulders.concat([n.p]),-.012+.035*paved,colours.dirt.clone().lerp(colours.inner,paved))
+  fillCap(n.arms.some(s=>nh75Service(s)||nh75Lower(s))?serviceShoulders:shoulders,n.shoulders.concat([n.p]),-.012+.035*paved,n.arms.some(s=>nh75Service(s)||nh75Lower(s))?new T.Color(0xb0a28b):colours.dirt.clone().lerp(colours.inner,paved))
   const dominant=[...n.arms].sort((a,b)=>pavedWidth(b)-pavedWidth(a))[0]
-  fillCap(asphalt,n.asphalt.concat([n.p]),roadLevel,dist(n.p,[0,0])<41?colours.inner:new T.Color(roadPalette(dominant)[3]))
+  fillCap(nh75Service(dominant)||nh75Lower(dominant)?serviceAsphalt:asphalt,n.asphalt.concat([n.p]),roadLevel,dist(n.p,[0,0])<41?colours.inner:new T.Color(roadPalette(dominant)[3]))
  }
+ // The photographed lower Malur junction is an open paved apron beneath
+ // the two elevated source decks. Fill only the mapped lower-road envelope.
+ if(segments.some(s=>s.id==="793000649"||s.id==="1049927585"))fillCap(serviceAsphalt,[[-1410,724.9],[-1395.5,718],[-1413.1,682.3],[-1427.2,690]],roadLevel-.006,new T.Color(0xa19c8f))
  // The OSM roundabout is a closed centreline, not a narrow floating
  // ring of black boxes. Fill the interior up to the existing fenced
  // plinth with original continuous asphalt. The apron does not modify
@@ -192,7 +198,7 @@ export function buildRoadSurface(segments,allSegments=segments,{photo=false}={})
   const base=Array.from({length:64},(_,i)=>[4.94*Math.cos(i*Math.PI/32),4.94*Math.sin(i*Math.PI/32)])
   fillCap(kerbs,base,.075,colours.kerb)
  }
- return {asphalt:asphalt.build(),shoulders:shoulders.build(),kerbs:kerbs.build(),marks:marks.build()}
+ return {asphalt:asphalt.build(),serviceAsphalt:serviceAsphalt.build(),serviceShoulders:serviceShoulders.build(),shoulders:shoulders.build(),kerbs:kerbs.build(),marks:marks.build()}
 }
 
 // Seeded, original aggregate texture: no source image copied. The UV is
@@ -245,7 +251,7 @@ export function roadSurface(scene,textures={},createWorker,shade){
    diffuseColor.rgb*=mix(vec3(1.22,1.16,1.09),vec3(.39,.51,.69),mask);
   `)
  }
- const mats={asphalt:asphaltMat,
+ const mats={asphalt:asphaltMat,serviceAsphalt:new T.MeshLambertMaterial({vertexColors:true,map:aggregateTexture(),side:T.DoubleSide}),serviceShoulders:new T.MeshLambertMaterial({vertexColors:true,map:aggregateTexture(),side:T.DoubleSide}),
   shoulders:new T.MeshLambertMaterial({vertexColors:true,map:textures.soil||map,side:T.DoubleSide}),
   kerbs:new T.MeshLambertMaterial({vertexColors:true,map:textures.pavers||map,side:T.DoubleSide}),
   marks:new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})}

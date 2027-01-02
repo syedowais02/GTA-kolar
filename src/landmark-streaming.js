@@ -1,3 +1,4 @@
+import {apmcEntries} from './apmc-market.js'
 import {nh75Entries} from './nh75-highway.js'
 import {heritageEntries} from './heritage-temples.js'
 import {oldStandEntries} from './old-bus-stand.js'
@@ -50,6 +51,7 @@ export function landmarkStreaming(scene,stadiumLayout,busLayout,mission,textures
  if(mission.rangamandira)entries.push(...rangaEntries(mission.rangamandira,{high}))
  if(mission.baldwin)entries.push(...baldwinEntries(mission.baldwin,{high}))
  if(mission.miniVidhana)entries.push(...miniVidhanaEntries(mission.miniVidhana,{high}))
+ if(mission.apmc)entries.push(...apmcEntries(mission.apmc,{high}))
  if(mission.heritage)entries.push(...heritageEntries(mission.heritage,{high}))
  if(mission.temple)entries.push({key:'temple',bounds:around(amarapeteTempleCenter,11),build:()=>amarapeteTempleLandmark(scene,mission.temple)})
  if(mission.gangamma){

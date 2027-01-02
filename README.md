@@ -103,3 +103,5 @@ accepted source roofs replace overlapping synthetic lots. See
 
 ### NH75 and APMC frontage
 Explore now includes the two highway directions, the elevated viaduct and lower service/Malur Road junction. See [source evidence and modeling limits](docs/nh75-apmc-frontage.md). The existing market itself is not modified by this road revision.
+
+The Kolar APMC produce-market revision is documented in [docs/apmc-market.md](docs/apmc-market.md), with mapped market roads/roof sources, corrected roadside frontage, original streamed market scenery and explicit visual uncertainty.

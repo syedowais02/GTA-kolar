@@ -1,3 +1,4 @@
+import {bpCustom,bpLower,bpService} from './bangarpet-plan.js'
 import {nh75Main,nh75Service,nh75Lower} from './nh75-plan.js'
 import * as T from 'three'
 import {grade} from './antaragange.js'
@@ -19,7 +20,7 @@ const key=p=>p.join(',')
 const direction=s=>[(s.b[0]-s.a[0])/s.length,(s.b[1]-s.a[1])/s.length]
 const shift=(p,normal,d)=>[p[0]+normal[0]*d,p[1]+normal[1]*d]
 function profile(s,p){
- const shoulder=nh75Service(s)?1.15:nh75Lower(s)?.90:atMarket(s,p) ? .75 : atBazaar(s,p) ? .75 : antar.has(s.id) ? 1.04 : focus(s) ? .82 : s.type==='residential' ? .46 : .52
+ const shoulder=nh75Service(s)?1.15:nh75Lower(s)?.90:bpLower(s)?.85:bpService(s)?.75:atMarket(s,p) ? .75 : atBazaar(s,p) ? .75 : antar.has(s.id) ? 1.04 : focus(s) ? .82 : s.type==='residential' ? .46 : .52
  // On the long stadium-facing approach use a verge and low upstand, not a
  // painted stripe or a sidewalk occupying the travel lane. Leave the
  // mapped underpass approaches themselves to their own geometry.
@@ -82,7 +83,7 @@ function fillCap(buffer,points,height,color){
 }
 
 export function buildRoadSurface(segments,allSegments=segments,{photo=false}={}){
- segments=segments.filter(s=>!nh75Main(s))
+ segments=segments.filter(s=>!nh75Main(s)&&!bpCustom(s))
  const colours=photo?photoColours:baseColours
  const asphalt=meshBuffer(),serviceAsphalt=meshBuffer(),serviceShoulders=meshBuffer(),shoulders=meshBuffer(),kerbs=meshBuffer(),marks=meshBuffer()
  const nodes=new Map()

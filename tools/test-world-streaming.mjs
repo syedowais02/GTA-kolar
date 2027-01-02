@@ -1,3 +1,4 @@
+import {bpNearest} from '../src/bangarpet-plan.js'
 import {mekkeBuildings} from '../src/mekke-context.js'
 // Exercise the actual world startup + Explore-equivalent jumps using real
 // Three.js meshes, source data and Driver, with a CPU-only renderer stub.
@@ -48,6 +49,7 @@ const oldStand=mission.oldStand=load('landmarks/old-bus-stand.json'),oldStandIds
 const heritage=mission.heritage=load('landmarks/heritage-temples.json')
 const nh75=mission.nh75=load('landmarks/nh75-context.json')
 const apmc=mission.apmc=load('landmarks/apmc-market.json')
+const bp=mission.bangarpet=load('landmarks/bangarpet-highway.json')
 const rearIds=new Set(mission.gangamma.jamia.rearSections.map(s=>s.id))
 mission.bilalRoute=amara.bilalRoute;mission.bilalApartment=amara.bilalApartment
 const replacements=new Set(mission.bilalApartment?.replaceIds||[]),frontIds=new Set(mission.bilalRoute?.sourceIds||[])
@@ -59,11 +61,11 @@ const bilal=mission.bilal=load('landmarks/bilal-layout.json');mission.temple=loa
 const market=load('landmarks/market-corridor.json'),marketRoofIds=new Set(market.fronts.map(f=>f.building))
 mission.amara.fronts=mission.amara.fronts.filter(f=>!marketRoofIds.has(f.building))
 mission.market={...market,styles:market.styles,pavedAprons:true}
-const removed=new Set([...antar.replaceOuter,...amara.replaceOuter,...bilal.replaceOuter,...mission.gangamma.replaceOuter,...market.replaceOuter,...quarters.replaceOuter,...bms.replaceOuter,...church.replaceOuter,...oldStand.replaceOuter,...mekke.replaceOuter,...ranga.replaceOuter,...baldwin.replaceOuter,...miniVidhana.replaceOuter,...heritage.replaceOuter,...nh75.replaceOuter,...apmc.replaceOuter,...(mission.bilalRoute.replaceOuter||[]),...(mission.bilalApartment.replaceOuter||[])])
+const removed=new Set([...antar.replaceOuter,...amara.replaceOuter,...bilal.replaceOuter,...mission.gangamma.replaceOuter,...market.replaceOuter,...quarters.replaceOuter,...bms.replaceOuter,...church.replaceOuter,...oldStand.replaceOuter,...mekke.replaceOuter,...ranga.replaceOuter,...baldwin.replaceOuter,...miniVidhana.replaceOuter,...heritage.replaceOuter,...nh75.replaceOuter,...apmc.replaceOuter,...bp.replaceOuter,...(mission.bilalRoute.replaceOuter||[]),...(mission.bilalApartment.replaceOuter||[])])
 const outer=buildings.filter((_,i)=>!removed.has(i))
 const bilalBuildings=bilalContextRoofs(bilal).filter(generic).map(([id,h,r])=>[id,bilal.renderOverrides?.[id]?.height_m??h,r]).concat((bilal.visuallyCorroborated||[]).filter(b=>!replacements.has(b.id)).map(b=>[b.id,b.render_height_m,[b.ring]]))
-const roofs=yardBuildings(pilot.concat(mission.buildings,stadiumContextBuildings(load('landmarks/stadium-context.json')),antar.buildings,amaraBuildings,bilalBuildings,mission.gangamma.context.filter(generic),routeReview,market.buildings,bms.context,baldwin.context,mekkeBuildings(mekke),heritage.context,nh75.context,apmc.context,oldStand.context.filter(b=>!mekkeIds.has(b[0])&&!quartersIds.has(b[0])&&!baldwinIds.has(b[0])&&!rangaIds.has(b[0])&&!miniVidhanaIds.has(b[0]))))
-const trees=canopy.filter((p,i)=>!conflicts.has(i)&&yardCanopy(p)).concat(load('landmarks/eidgah-canopy.json'),load('landmarks/stadium-canopy.json').filter(p=>!onStadiumHardscape(p)),load('landmarks/stadium-context-canopy.json').filter(p=>!onStadiumHardscape(p,.5)),load('landmarks/kuvempu-canopy.json'),load('mission1/street-detail-canopy.json'),antar.canopy,amara.canopy,bilal.canopy,nh75.trees)
+const roofs=yardBuildings(pilot.concat(mission.buildings,stadiumContextBuildings(load('landmarks/stadium-context.json')),antar.buildings,amaraBuildings,bilalBuildings,mission.gangamma.context.filter(generic),routeReview,market.buildings,bms.context,baldwin.context,mekkeBuildings(mekke),heritage.context,nh75.context,apmc.context,bp.context,oldStand.context.filter(b=>!mekkeIds.has(b[0])&&!quartersIds.has(b[0])&&!baldwinIds.has(b[0])&&!rangaIds.has(b[0])&&!miniVidhanaIds.has(b[0]))))
+const trees=canopy.filter((p,i)=>!conflicts.has(i)&&yardCanopy(p)).concat(load('landmarks/eidgah-canopy.json'),load('landmarks/stadium-canopy.json').filter(p=>!onStadiumHardscape(p)),load('landmarks/stadium-context-canopy.json').filter(p=>!onStadiumHardscape(p,.5)),load('landmarks/kuvempu-canopy.json'),load('mission1/street-detail-canopy.json'),antar.canopy,amara.canopy,bilal.canopy,nh75.trees,bp.trees)
 let renders=0,size,verifiedShader=false
 const rendererFactory=options=>({domElement:options.canvas,shadowMap:{},info:{render:{calls:0,triangles:0},memory:{geometries:0,textures:0}},setPixelRatio(){},setSize(w,h){size=[w,h]},render(scene,camera){renders++;assert.ok(scene instanceof T.Scene&&camera instanceof T.PerspectiveCamera);assert.ok(camera.position.toArray().every(Number.isFinite));scene.updateMatrixWorld(true)
  if(!verifiedShader){scene.traverse(o=>{const m=o.material;if(!m||Array.isArray(m)||!m.onBeforeCompile.toString().includes('artSoil'))return
@@ -76,10 +78,10 @@ const t=performance.now(),draw=world(places,features,outer,new Int16Array(lots.b
 const d=new Driver();draw(d,0);const first=performance.now()-t
 assert.equal(renders,1);assert.ok(verifiedShader);assert.ok(draw.metrics().landmarks.resident<6)
 draw.skipIntro();draw.setQuality('phone');assert.ok(size[0]<1000&&!draw.metrics().shadows)
-const teleports=[[-1736.2,893.4],[-1592.1,962.5],[-1657.8,1077.6],[-1655.7,831.4],[-1647.6,840.7],[-1426.3,700.95],[-1736.2,893.4],[-1410.3,735.7],[1320.7,-584.2],[1377.14,-696.4],[1264.5,-630.3],[234,-546],[362.4,-569.2],[399.1,-704.2],[435.3,-815],[466.1,-888.9],[451.1,-914.1],[-305.1,-465.7],amarapeteTempleRoad,gangammaRoad,jamiaRoad,[824.4,-892],[999,-932.7],[805,-789.88],[1040,-944.22],[1074.2,-834],[1052, -947.65],[1059.3, -723],[1077.5, -871.1],[1146.7, -972.8],gangammaBilalPoint(65),gangammaBilalPoint(gangammaBilalLength/2),bilalApartmentRoad,bilalRoad,bridgeCenter,[749.8,-1191.8],[-29.6,9.1]]
+const teleports=[[1095.1,1868.1],[1374,1887.9],[1196.6,1838.5],[1371.7,2039.5],[1357.3,1862.4],[-1736.2,893.4],[-1592.1,962.5],[-1657.8,1077.6],[-1655.7,831.4],[-1647.6,840.7],[-1426.3,700.95],[-1736.2,893.4],[-1410.3,735.7],[1320.7,-584.2],[1377.14,-696.4],[1264.5,-630.3],[234,-546],[362.4,-569.2],[399.1,-704.2],[435.3,-815],[466.1,-888.9],[451.1,-914.1],[-305.1,-465.7],amarapeteTempleRoad,gangammaRoad,jamiaRoad,[824.4,-892],[999,-932.7],[805,-789.88],[1040,-944.22],[1074.2,-834],[1052, -947.65],[1059.3, -723],[1077.5, -871.1],[1146.7, -972.8],gangammaBilalPoint(65),gangammaBilalPoint(gangammaBilalLength/2),bilalApartmentRoad,bilalRoad,bridgeCenter,[749.8,-1191.8],[-29.6,9.1]]
 const culling=[]
 for(const p of teleports){
- const e=new Driver();e.p=p;const nh=nh75Nearest(p);e.height=grade(...p)+(nh&&nh.d<.25?nh.lift:0);draw(e,1/60)
+ const e=new Driver();e.p=p;const nh=nh75Nearest(p),bh=bpNearest(p);e.height=grade(...p)+(nh&&nh.d<.25?nh.lift:bh&&bh.d<.25?bh.lift:0);draw(e,1/60)
  const metrics=draw.metrics();assert.ok(metrics.terrain.resident<=metrics.terrain.total)
  const t=metrics.boxTiles;assert.ok(t.visibleInstances<=t.instances&&t.visibleTiles<=t.tiles);if(t.instances&&t.visibleInstances<t.instances)culling.push([t.instances,t.visibleInstances])
 }

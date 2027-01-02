@@ -1,3 +1,5 @@
+import {tmCollisions,tmTraffic,tmIndustrialStyles} from './tamaka-highway.js'
+import {tmReserved} from './tamaka-plan.js'
 import {bpCollisions,bpTraffic} from './bangarpet-highway.js'
 import {bpReserved} from './bangarpet-plan.js'
 import {apmcReserved,apmcCollisions,apmcCanopyClear} from './apmc-market.js'
@@ -99,12 +101,12 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  campusSign(scene)
  water(scene,features)
  const outerStream=footprints(scene,buildings.filter(([pts])=>pts.every(pt=>Math.hypot(...pt)>500)&&!busStandFootprint(pts)),{streamed:true})
- const routeFacadeIds=new Set(mission.bilalRoute?.sourceIds||[])
+ const routeFacadeIds=new Set(mission.bilalRoute?.sourceIds||[]),tamakaIndustrialIds=new Set((mission.tamaka?.industrial||[]).map(v=>v.id))
  const marketFacing=new Map()
  for(const f of mission.market?.fronts||[]){if(!marketFacing.has(f.building))marketFacing.set(f.building,[]);marketFacing.get(f.building).push(f)}
  const shopIds=new Set([showroom,...mission.fronts.map(f=>f.building),...(mission.antar?.fronts||[]).map(f=>f.building),...(mission.amara?.fronts||[]).map(f=>f.building),...routeFacadeIds,...(mission.market?.fronts||[]).map(f=>f.building)])
- pilot(scene,pilotBuildings,shopIds,{...mission.styles,...mission.antar?.styles,...mission.amara?.styles,...mission.market?.styles,...mekkeStyles(mission.mekke)},art)
- const facadeStream=facadeStreaming(scene,pilotBuildings.filter(b=>!routeFacadeIds.has(b[0])),shopIds,{high:quality.shadows,streetFacing:marketFacing})
+ pilot(scene,pilotBuildings,shopIds,{...mission.styles,...mission.antar?.styles,...mission.amara?.styles,...mission.market?.styles,...mekkeStyles(mission.mekke),...tmIndustrialStyles(mission.tamaka)},art)
+ const facadeStream=facadeStreaming(scene,pilotBuildings.filter(b=>!routeFacadeIds.has(b[0])&&!tamakaIndustrialIds.has(b[0])),shopIds,{high:quality.shadows,streetFacing:marketFacing})
  scene.add(cam)
  const interior=cab(cam)
  const groundPatch=tunnelGround(scene)
@@ -135,11 +137,11 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  const antarMask=mission.antar?missionStreet(scene,mission.antar,{streamed:true,art}):()=>false
  const amaraMask=mission.amara?missionStreet(scene,mission.amara,{streamed:true,art}):()=>false
  const marketMask=mission.market?missionStreet(scene,{...mission.market,fronts:[]},{streamed:true,art}):()=>false
- const populate=street(scene,lots,box,lines,canopy.filter(q=>clearFrontages(q)&&!drainReserved(q[0],q[1])&&(!mission.market||!theatreReserved(q[0],q[1]))&&(!mission.bilalApartment||!bilalApartmentReserved(q[0],q[1]))),districts(scene,areas),(x,z)=>baseStreetMask(x,z)||antarMask(x,z)||amaraMask(x,z)||bilalMask(x,z)||marketMask(x,z)||burialGroundReserved(x,z,mission.market?.burialGround)||!!mission.market&&theatreReserved(x,z)||drainReserved(x,z)||!!mission.bilalApartment&&bilalApartmentReserved(x,z)||amarapeteTempleReserved(x,z)||gangammaReserved(x,z)||quartersReserved(x,z,mission.policeQuarters)||bmsReserved(x,z,mission.bms)||immaculateReserved(x,z,mission.immaculateChurch)||oldStandReserved(x,z,mission.oldStand)||mekkeReserved(x,z,mission.mekke)||rangaReserved(x,z,mission.rangamandira)||baldwinReserved(x,z,mission.baldwin)||miniVidhanaReserved(x,z,mission.miniVidhana)||heritageReserved(x,z,mission.heritage)||apmcReserved(x,z,mission.apmc)||nh75Reserved(x,z)||bpReserved(x,z,mission.bangarpet)||(x>-2150&&x<-990&&z>545&&z<1120&&mission.nh75?.context.some(([,,[ring]])=>{const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]);return x>=Math.min(...xs)-4&&x<=Math.max(...xs)+4&&z>=Math.min(...zs)-4&&z<=Math.max(...zs)+4}))||!!mission.gangamma?.market&&gangammaMarketReserved(x,z)||!!mission.gangamma?.jamia&&(jamiaReserved(x,z)||barlineInfillReserved(x,z)),{high:quality.shadows})
+ const populate=street(scene,lots,box,lines,canopy.filter(q=>clearFrontages(q)&&!drainReserved(q[0],q[1])&&(!mission.market||!theatreReserved(q[0],q[1]))&&(!mission.bilalApartment||!bilalApartmentReserved(q[0],q[1]))),districts(scene,areas),(x,z)=>baseStreetMask(x,z)||antarMask(x,z)||amaraMask(x,z)||bilalMask(x,z)||marketMask(x,z)||burialGroundReserved(x,z,mission.market?.burialGround)||!!mission.market&&theatreReserved(x,z)||drainReserved(x,z)||!!mission.bilalApartment&&bilalApartmentReserved(x,z)||amarapeteTempleReserved(x,z)||gangammaReserved(x,z)||quartersReserved(x,z,mission.policeQuarters)||bmsReserved(x,z,mission.bms)||immaculateReserved(x,z,mission.immaculateChurch)||oldStandReserved(x,z,mission.oldStand)||mekkeReserved(x,z,mission.mekke)||rangaReserved(x,z,mission.rangamandira)||baldwinReserved(x,z,mission.baldwin)||miniVidhanaReserved(x,z,mission.miniVidhana)||heritageReserved(x,z,mission.heritage)||apmcReserved(x,z,mission.apmc)||nh75Reserved(x,z)||bpReserved(x,z,mission.bangarpet)||tmReserved(x,z,mission.tamaka)||(x>-2150&&x<-990&&z>545&&z<1120&&mission.nh75?.context.some(([,,[ring]])=>{const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]);return x>=Math.min(...xs)-4&&x<=Math.max(...xs)+4&&z>=Math.min(...zs)-4&&z<=Math.max(...zs)+4}))||!!mission.gangamma?.market&&gangammaMarketReserved(x,z)||!!mission.gangamma?.jamia&&(jamiaReserved(x,z)||barlineInfillReserved(x,z)),{high:quality.shadows})
  const light=daylight(scene,renderer,city,mat,groundPatch.material,fieldSurface(scene),textures)
  mbRoadsideSurface(scene,mission.mbRoadside,textures)
  const drawRoads=roadSurface(scene,textures,()=>new Worker(new URL('./road-worker.js',import.meta.url),{type:'module'}),streetShade(pilotBuildings,canopy.concat(shadeTrees)))
- const animate=activity(scene,trafficRoads),highwayTraffic=nh75Traffic(scene),bangarpetTraffic=bpTraffic(scene)
+ const animate=activity(scene,trafficRoads),highwayTraffic=nh75Traffic(scene),bangarpetTraffic=bpTraffic(scene),tamakaTraffic=tmTraffic(scene)
  let centre=null,pending=null
  document.getElementById('lots').onchange=()=>{centre=null;pending=null}
  function* build(p,immediate){
@@ -193,7 +195,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  miniVidhanaCollisions(p,scenery,mission.miniVidhana)
  heritageCollisions(p,scenery,mission.heritage)
  apmcCollisions(p,scenery,mission.apmc)
- nh75Collisions(p,scenery);bpCollisions(p,scenery)
+ nh75Collisions(p,scenery);bpCollisions(p,scenery);tmCollisions(p,scenery)
  busStandCollisions(p,scenery)
  buildUnderpass(p,box)
  yield
@@ -309,7 +311,7 @@ export function world(places,features,buildings,lots,data,pilotBuildings,canopy,
  scene.fog.density=.0075-.0038*visibility
  light(p,cam,rebuilt,quality.shadows)
  roadside.update(p)
- animate(p,dt);highwayTraffic(p,dt);bangarpetTraffic(p,dt)
+ animate(p,dt);highwayTraffic(p,dt);bangarpetTraffic(p,dt);tamakaTraffic(p,dt)
  drawMountains(cam)
  renderer.render(scene,cam)
  }

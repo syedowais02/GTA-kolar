@@ -1,3 +1,4 @@
+import {tmEntries} from './tamaka-highway.js'
 import {bpEntries} from './bangarpet-highway.js'
 import {apmcEntries} from './apmc-market.js'
 import {nh75Entries} from './nh75-highway.js'
@@ -34,7 +35,7 @@ import {finishLandmark} from './city-art.js'
 export function landmarkStreaming(scene,stadiumLayout,busLayout,mission,textures={},roofRecords=[],{high=true}={}){
  const around=([x,z],r)=>[x-r,x+r,z-r,z+r]
  const bounds=ring=>[Math.min(...ring.map(p=>p[0])),Math.max(...ring.map(p=>p[0])),Math.min(...ring.map(p=>p[1])),Math.max(...ring.map(p=>p[1]))]
- const entries=[...nh75Entries({high}),...bpEntries({high,layoutData:mission.bangarpet}),
+ const entries=[...nh75Entries({high}),...bpEntries({high,layoutData:mission.bangarpet}),...tmEntries({high,layoutData:mission.tamaka}),
   {key:'eidgah',bounds:bounds(eidgahOutline),build:()=>eidgahLandmark(scene)},
   {key:'stadium',bounds:around(stadiumCenter,140),build:()=>stadiumLandmark(scene,stadiumLayout)},
   {key:'park',bounds:bounds(parkBoundary),build:()=>parkLandmark(scene)},

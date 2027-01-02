@@ -53,7 +53,7 @@ export function pilot(scene,buildings,shops=new Set(),styles={},art=null){
   const h=estimate,school=schoolContextIds.has(id),mother=motherCampusIds.has(id),mainSchool=id===motherSchoolId
   const center=ring.reduce((a,b)=>[a[0]+b[0]/ring.length,a[1]+b[1]/ring.length],[0,0]),base=grade(...center),style=styles[id]
   const tint=new T.Color(palette[Array.from(id).reduce((n,c)=>n+c.charCodeAt(0),0)%palette.length])
-  if(style)tint.set([0xd9ccad,0xe1ad93,0xadaeac,0xa3bfaf,0xf0e0ca,0xbed0bf,0xc9baca][style.style%7])
+  if(style?.industrial)tint.set(0xb9bab1);else if(style)tint.set([0xd9ccad,0xe1ad93,0xadaeac,0xa3bfaf,0xf0e0ca,0xbed0bf,0xc9baca][style.style%7])
   if(campusBlocks.has(id))tint.set(0xffe0ae)
   // Near the directory-reported government school: neutral cream/pink
   // context treatment. Exact school block identity is not confirmed.
@@ -78,7 +78,7 @@ export function pilot(scene,buildings,shops=new Set(),styles={},art=null){
     const [x,z]=mix(a,b,.5)
     walls.push([x,z,h,length,Math.atan2(a[1]-b[1],b[0]-a[0]),fronts.has(id)||shops.has(id),campusBlocks.has(id),base,style,school,mother,mainSchool])
    }
-   const blank=length<2.4
+   const blank=length<2.4||style?.industrial
    const U=blank ? .1 : u,V=blank ? .65 : v
    function wall(pt,top,right){vertex(pt,top?h:0,blank||right?U:0,blank||top?V:0,top?1:.82)}
    wall(a,false,false);wall(b,false,true);wall(b,true,true)

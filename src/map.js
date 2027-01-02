@@ -1,3 +1,4 @@
+import {tmBridgeIds} from './tamaka-plan.js'
 import {bpBridgeIds} from './bangarpet-plan.js'
 import {fieldCenter,fieldEdge} from './alameen.js'
 import {worshipOutline,pinNotes,dargah,masjid,frontagePoint} from './passage.js'
@@ -103,7 +104,7 @@ export function setupMap(roads,features,buildings,pins,canopy,[areas,labels,path
   ctx.lineWidth=1.4/scale;ctx.strokeStyle='#af9890'
   for(const [,pts] of tracks){trace(pts);ctx.stroke()}
   for(const [type,pts,w,source,id,name,oneway] of mapRoads){
-   const road={type,w,source,oneway};trace(pts);ctx.strokeStyle=id==='792828021'?'#b99be4':(crossing.has(id)||bpBridgeIds.has(id))?'#f0aa47':roadMapColor(road)
+   const road={type,w,source,oneway};trace(pts);ctx.strokeStyle=id==='792828021'?'#b99be4':(crossing.has(id)||bpBridgeIds.has(id)||tmBridgeIds.has(id))?'#f0aa47':roadMapColor(road)
    ctx.lineWidth=Math.max(.45/scale,pavedWidth(road));ctx.stroke()
   }
   if(detail){trace(median);ctx.strokeStyle="#e2b15e";ctx.lineWidth=Math.max(1,1/scale);ctx.stroke()}

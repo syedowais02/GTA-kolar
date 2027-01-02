@@ -1,3 +1,4 @@
+import {tmLower,tmService} from './tamaka-plan.js'
 import {bpLower,bpService} from './bangarpet-plan.js'
 import {nh75Service,nh75Lower} from './nh75-plan.js'
 // OSM highway classes describe network function, not surveyed carriageway
@@ -7,7 +8,7 @@ const main=new Set(['motorway','trunk','primary','secondary'])
 export const roadClass=s=>main.has(s.type)?'arterial':s.type==='tertiary'||s.type==='unclassified'||s.type?.endsWith('_link')?'collector':s.type==='service'?'service':'local'
 export function pavedWidth(s){
  if(nh75Service(s)||nh75Lower(s))return Math.max(s.w,6.4)
- if(bpLower(s)||bpService(s))return s.w
+ if(tmLower(s)||tmService(s)||bpLower(s)||bpService(s))return s.w
  const w=s.w
  if(s.source!=='estimate'||!Number.isFinite(w))return w
  const kind=roadClass(s)
@@ -26,5 +27,5 @@ const palettes={
  local:[0xb1a18e,0xada498,0x9e9b94,0xa5a198,0x9e9b94,0xada498,0xb1a18e],
  service:[0xb5a18b,0xb2a797,0xa39b8e,0xada497,0xa39b8e,0xb2a797,0xb5a18b]
 }
-export const roadPalette=s=>(nh75Service(s)||nh75Lower(s))?[0xafa18d,0xa39e92,0x99968c,0x9e9b90,0x99968c,0xa39e92,0xafa18d]:bpLower(s)?[0x827e76,0x656565,0x535657,0x595b59,0x535657,0x656565,0x827e76]:bpService(s)?[0xada08a,0x84817a,0x747775,0x797974,0x747775,0x84817a,0xada08a]:palettes[roadClass(s)]
+export const roadPalette=s=>(nh75Service(s)||nh75Lower(s))?[0xafa18d,0xa39e92,0x99968c,0x9e9b90,0x99968c,0xa39e92,0xafa18d]:(tmLower(s)||bpLower(s))?[0x827e76,0x656565,0x535657,0x595b59,0x535657,0x656565,0x827e76]:(tmService(s)||bpService(s))?[0xada08a,0x84817a,0x747775,0x797974,0x747775,0x84817a,0xada08a]:palettes[roadClass(s)]
 export const roadMapColor=s=>({arterial:'#b6bcba',collector:'#899c9c',local:'#587579',service:'#455e61'})[roadClass(s)]

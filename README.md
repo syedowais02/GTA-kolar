@@ -107,3 +107,5 @@ Explore now includes the two highway directions, the elevated viaduct and lower 
 The Kolar APMC produce-market revision is documented in [docs/apmc-market.md](docs/apmc-market.md), with mapped market roads/roof sources, corrected roadside frontage, original streamed market scenery and explicit visual uncertainty.
 
 - [NH75–Bangarpet Road crossing and railway overbridge](docs/bangarpet-highway.md): source-mapped layered carriageways, slip roads and context.
+
+- [NH75 Tamaka / SH96 underpass](docs/tamaka-highway.md): sourced four-lane junction, industrial frontage and existing ground-level approach.
